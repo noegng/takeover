@@ -1,0 +1,382 @@
+{
+ "results": [
+  {
+   "issueKey": "KAFKA-21738",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21726",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21699",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21698",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21697",
+   "answers": [
+    "group-coordinator",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21671",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21614",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21591",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21583",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21566",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21493",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21447",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21409",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21339",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21325",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21309",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21308",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21306",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21302",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21298",
+   "answers": [
+    "group-coordinator",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21297",
+   "answers": [
+    "group-coordinator",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21279",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21278",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21273",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21254",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21251",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21244",
+   "answers": [
+    "group-coordinator",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21229",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21220",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21180",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21171",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21166",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21156",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21140",
+   "answers": [
+    "group-coordinator",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21088",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21070",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21059",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21043",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21034",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21024",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21009",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21008",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20980",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20927",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20926",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20925",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20924",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20923",
+   "answers": [
+    "clients",
+    "clients"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20894",
+   "answers": [
+    "group-coordinator",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20876",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20875",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20846",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20843",
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-20792",
+   "answers": [
+    "streams",
+    "streams"
+   ]
+  }
+ ]
+}

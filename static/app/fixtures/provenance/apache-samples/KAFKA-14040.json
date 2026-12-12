@@ -1,0 +1,17 @@
+{
+ "key": "KAFKA-14040",
+ "changelog": {
+  "histories": [
+   {
+    "created": "2022-07-03T15:18:02.559+0000",
+    "items": [
+     {
+      "field": "priority",
+      "fromString": "Critical",
+      "toString": "Major"
+     }
+    ]
+   }
+  ]
+ }
+}

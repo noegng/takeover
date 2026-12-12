@@ -1,10 +1,13 @@
 // Offline rehearsal using browser captures from check-project.mjs. macOS say, ffmpeg and ffprobe required.
+// Reads and writes in FRAMES_DIR (same default as check-project.mjs: dist/validation/frames/ in this repository);
+// the video lands in its parent folder.
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
-const frames = fileURLToPath(new URL('../../design/validation/frames/',import.meta.url));
+const frames = process.env.FRAMES_DIR ?? fileURLToPath(new URL('../dist/validation/frames/',import.meta.url));
+if (!process.env.CHROME_PATH) throw new Error('Set CHROME_PATH to a local Chrome or Chromium executable.');
 process.chdir(frames);
 const script = [
   ['06-home','Would you ship a better AI if it broke a decision your team already made? Takeover helps software teams catch that risk before changing how they route Jira tickets.'],

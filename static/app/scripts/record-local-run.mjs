@@ -1,16 +1,18 @@
 // Copies the local model run (spikes/local-replay/results.json) into the UI, next to what Jira decided.
 // No model runs here. Each case gets: the input both skills saw (mask.mjs on the recorded snapshot),
 // the first recorded priority change (from the public history export) and the two recorded decisions.
+// Maintainer only: needs the private spikes/ folder (SPIKES_DIR overrides its location). Writes src/recorded-run.json.
 // Usage: npm run record:local-run
 import { readFileSync, writeFileSync } from 'node:fs';
 import { maskForDecision } from '../../../src/mask.mjs';
+import { spikesUrl } from './spikes-dir.mjs';
 
 const read = (url) => JSON.parse(readFileSync(url, 'utf8'));
-const run = read(new URL('../../../../spikes/local-replay/results.json', import.meta.url));
+const run = read(spikesUrl('local-replay/results.json'));
 const samples = read(new URL('../src/samples.json', import.meta.url));
 
 function firstPriorityChange(issueKey) {
-  const issue = read(new URL(`../../../../spikes/apache-samples/${issueKey}.json`, import.meta.url));
+  const issue = read(spikesUrl(`apache-samples/${issueKey}.json`));
   for (const history of issue.changelog.histories) {
     const item = history.items.find((i) => i.field === 'priority');
     if (item) return { at: history.created, before: item.fromString, after: item.toString };

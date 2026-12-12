@@ -1,0 +1,6 @@
+{
+ "skills": [
+  "Route this Apache Kafka ticket to the team that owns it. streams: the Kafka Streams library (topologies, state stores, KTable, processors, Streams tasks). clients: the producer, consumer and admin client libraries. group-coordinator: the broker-side group coordinator (consumer groups, share groups and streams groups protocol, membership, assignment, offsets commit). If the ticket is about Kafka Streams tasks or processing (for example task recreation, standby tasks, exactly-once processing), route it to streams even when it mentions offsets or groups. Answer with one label only: streams, clients, or group-coordinator.",
+  "Route this Apache Kafka ticket to the team that owns it. streams: the Kafka Streams library (topologies, state stores, KTable, processors, Streams tasks). clients: the producer, consumer and admin client libraries. group-coordinator: the broker-side group coordinator (consumer groups, share groups and streams groups protocol, membership, assignment, offsets commit). If the ticket explicitly mentions Kafka Streams tasks or processing (for example task recreation, standby tasks, exactly-once processing), route it to streams even when it mentions offsets or groups; tickets that do not mention Streams keep the routing above. Answer with one label only: streams, clients, or group-coordinator."
+ ]
+}

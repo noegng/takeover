@@ -7,6 +7,7 @@ import { compareCase, readLabel, scoreRun } from './comparison.ts';
 const maskPath: string = '../../../src/mask.mjs';
 const { maskForDecision } = (await import(maskPath)) as { maskForDecision: (replay: unknown) => unknown };
 
+// Trimmed copies of the private spikes/ sources, with their SHA-256: fixtures/provenance/sources.json.
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const recorded = read('./recorded-run.json');
 const LABELS = ['Minor', 'Major', 'Critical', 'Blocker'] as const;
@@ -40,7 +41,7 @@ test('the recorded run reads as: one fix, no regression, the targeted case still
 });
 
 test('recorded-run.json matches the spike output, the Jira history and the masking, untouched', () => {
-  const spike = read('../../../../spikes/local-replay/results.json');
+  const spike = read('../fixtures/provenance/local-replay/results.json');
   const samples = read('./samples.json');
   assert.deepEqual(recorded.skills, spike.skills);
   assert.deepEqual(recorded.cases.map((c: { issueKey: string; decisions: unknown }) => ({ issueKey: c.issueKey, decisions: c.decisions })), spike.results);
@@ -49,7 +50,7 @@ test('recorded-run.json matches the spike output, the Jira history and the maski
     assert.deepEqual(c.modelInput, maskForDecision(sample.recordedInput), `${c.issueKey}: input differs from mask.mjs`);
     assert.equal(c.jira.before, sample.recordedInput.fields.priority.name, `${c.issueKey}: priority before the change`);
     assert.equal(Date.parse(sample.cutoff), Date.parse(c.jira.at.replace(/(\d{2})(\d{2})$/, '$1:$2')) - 1, `${c.issueKey}: cutoff is 1 ms before the change`);
-    const history = read(`../../../../spikes/apache-samples/${c.issueKey}.json`);
+    const history = read(`../fixtures/provenance/apache-samples/${c.issueKey}.json`);
     const change = history.changelog.histories.flatMap((h: { created: string; items: { field: string; toString: string }[] }) => h.items.filter((i) => i.field === 'priority').map((i) => ({ at: h.created, after: i.toString })))[0];
     assert.deepEqual({ at: c.jira.at, after: c.jira.after }, change);
     assert.equal(JSON.stringify(c.modelInput).includes(c.jira.after) && c.jira.after !== c.modelInput.issueType, false, `${c.issueKey}: the decision leaks into the input`);

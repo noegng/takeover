@@ -1,0 +1,1066 @@
+{
+ "labels": [
+  "Optimizer",
+  "Storage Engine - InnoDB",
+  "Replication",
+  "JSON"
+ ],
+ "results": [
+  {
+   "issueKey": "MDEV-42910",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42743",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42733",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42731",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42730",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42727",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42632",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42631",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42630",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42629",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42515",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42441",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42307",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42290",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42286",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42261",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42133",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42130",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42126",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42116",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42113",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42105",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42104",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42103",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42100",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42099",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42095",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42065",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42057",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42014",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41975",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41974",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41972",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41938",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41934",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41933",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41931",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41928",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41922",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41921",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41920",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41918",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41798",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41796",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41795",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41784",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41782",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41781",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41746",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41561",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41547",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41516",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41433",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41378",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41367",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41353",
+   "human": "Optimizer",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41316",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41303",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41264",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41242",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41236",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41089",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-41006",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40987",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40986",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40984",
+   "human": "JSON",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40982",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40981",
+   "human": "JSON",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40980",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40979",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40976",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40975",
+   "human": "JSON",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40972",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40971",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40970",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40969",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40966",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40934",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40923",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40896",
+   "human": "Optimizer",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40895",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40893",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40882",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40864",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40863",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40798",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40797",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40795",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40780",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40779",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40778",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40748",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40822",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40740",
+   "human": "Optimizer",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40731",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40698",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40679",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40632",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40612",
+   "human": "JSON",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40556",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40485",
+   "human": "Replication",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40457",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40402",
+   "human": "Replication",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40344",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40307",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40289",
+   "human": "Replication",
+   "answers": [
+    "Replication",
+    "Replication"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40235",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40199",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40154",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40098",
+   "human": "Optimizer",
+   "answers": [
+    "JSON",
+    "JSON"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40087",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-40007",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39948",
+   "human": "Optimizer",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39947",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39946",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39882",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39876",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39874",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39873",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39869",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39868",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39867",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39865",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39864",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-42557",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39802",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39792",
+   "human": "Storage Engine - InnoDB",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39791",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39787",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39786",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39785",
+   "human": "Optimizer",
+   "answers": [
+    "Optimizer",
+    "Optimizer"
+   ]
+  },
+  {
+   "issueKey": "MDEV-39757",
+   "human": "Replication",
+   "answers": [
+    "Storage Engine - InnoDB",
+    "Storage Engine - InnoDB"
+   ]
+  }
+ ]
+}

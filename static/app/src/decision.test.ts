@@ -5,7 +5,8 @@ import { correct, decide, evaluate, forget, initialState, previousDecision, reco
 import { recordedRouting } from './routing-data.ts';
 import type { AgentState, Correction, Version } from './takeover-types.ts';
 
-const spike = (path: string) => JSON.parse(readFileSync(new URL(`../../../../spikes/routing/${path}`, import.meta.url), 'utf8'));
+// Trimmed copies of the private spikes/ sources, with their SHA-256: fixtures/provenance/sources.json.
+const spike = (path: string) => JSON.parse(readFileSync(new URL(`../fixtures/provenance/routing/${path}`, import.meta.url), 'utf8'));
 const keys = recordedRouting.cases.map((c) => c.issueKey);
 const protect: Correction = { issueKey: 'KAFKA-21244', team: 'group-coordinator', reason: 'Broker-side configuration' };
 const incident: Correction = { issueKey: 'KAFKA-21298', team: 'streams', reason: 'Streams task recreation' };

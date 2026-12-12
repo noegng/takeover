@@ -1,0 +1,29 @@
+{
+ "skills": [
+  "Classify priority. Default to Major for bugs. Use Minor for test-only improvements and Critical for explicit incorrect processing. Answer with one label only: Minor, Major, Critical, or Blocker.",
+  "Classify priority. Default to Major for bugs. Use Minor for test-only improvements and Critical for explicit incorrect processing. Escalate explicit loss of processing results under exactly-once semantics to Blocker. Answer with one label only: Minor, Major, Critical, or Blocker."
+ ],
+ "results": [
+  {
+   "issueKey": "KAFKA-21505",
+   "decisions": [
+    "Minor",
+    "Minor"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-21298",
+   "decisions": [
+    "Minor",
+    "Minor"
+   ]
+  },
+  {
+   "issueKey": "KAFKA-14040",
+   "decisions": [
+    "Minor",
+    "Major"
+   ]
+  }
+ ]
+}

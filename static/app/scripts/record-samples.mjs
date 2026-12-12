@@ -1,10 +1,12 @@
 // Records the input snapshots shown in the sample list by running the local replay engine
-// (spikes/jira-history, strict mode) on the three public Apache Kafka tickets in spikes/apache-samples.
-// No agent runs here: this writes inputs only. Usage: npm run record:samples
+// (src/replay.mjs, the copy of spikes/jira-history, strict mode) on the three public Apache Kafka tickets in
+// spikes/apache-samples. Maintainer only: needs the private spikes/ folder (SPIKES_DIR overrides its location).
+// No agent runs here: this writes inputs only, to src/samples.json. Usage: npm run record:samples
 import { readFileSync, writeFileSync } from 'node:fs';
-import { replayAt } from '../../../../spikes/jira-history/src/replay.mjs';
+import { replayAt } from '../../../src/replay.mjs';
+import { spikesUrl } from './spikes-dir.mjs';
 
-const dir = new URL('../../../../spikes/apache-samples/', import.meta.url);
+const dir = spikesUrl('apache-samples/');
 // Cutoff = 1 ms before the first recorded priority change (see spikes/apache-samples/README.md).
 const cases = [
   { key: 'KAFKA-21505', changeAt: '2026-11-14T22:50:50.977+00:00', before: 'Major' },

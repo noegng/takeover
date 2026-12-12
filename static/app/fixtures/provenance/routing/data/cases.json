@@ -1,0 +1,340 @@
+{
+ "cases": [
+  {
+   "issueKey": "KAFKA-21767",
+   "cutoff": "2026-12-08T03:31:05.394Z",
+   "component": "producer",
+   "inputSha256": "d6b47050c584d57fcd1a1e1c0cab0aa8b65f72a0b6ec0e7c57e06fbda6dc2779"
+  },
+  {
+   "issueKey": "KAFKA-21738",
+   "cutoff": "2026-12-09T20:11:03.418Z",
+   "component": "clients",
+   "inputSha256": "34291ef26f2168061e4be54763ab9f368e8c49307df0381f493dedb800368c04"
+  },
+  {
+   "issueKey": "KAFKA-21726",
+   "cutoff": "2026-12-02T22:50:30.263Z",
+   "component": "group-coordinator",
+   "inputSha256": "90d77da9f30d8f189504b1125f8e13c8558401c2585414ef84ad52d30275ee9a"
+  },
+  {
+   "issueKey": "KAFKA-21692",
+   "cutoff": "2026-12-01T15:51:37.741Z",
+   "component": "admin",
+   "inputSha256": "50c2988d6ea6c5fef4006ab1cd27cab545aea31201a84e2504eb5816129f398f"
+  },
+  {
+   "issueKey": "KAFKA-21671",
+   "cutoff": "2026-11-30T22:39:18.309Z",
+   "component": "clients",
+   "inputSha256": "1eabef391382bbe648240f62e585817b81d6b241144dabf91d86c788f9354101"
+  },
+  {
+   "issueKey": "KAFKA-21665",
+   "cutoff": "2026-11-30T22:22:37.084Z",
+   "component": "producer",
+   "inputSha256": "163c5513d85805030e4cab7c8e58737d8dfef8b08c0130327c932496f4f698ac"
+  },
+  {
+   "issueKey": "KAFKA-21614",
+   "cutoff": "2026-12-09T20:06:40.434Z",
+   "component": "clients",
+   "inputSha256": "bd41b7931e06934ca87679d970897d36d427e7bbe2f2c37886002e28a3e073f0"
+  },
+  {
+   "issueKey": "KAFKA-21591",
+   "cutoff": "2026-11-20T12:35:20.447Z",
+   "component": "streams",
+   "inputSha256": "273fd88d882e93a5d27e96d9d46bfe9e1a504e03819c4ce6b657e8d2d2613ba3"
+  },
+  {
+   "issueKey": "KAFKA-21583",
+   "cutoff": "2026-11-19T15:56:56.319Z",
+   "component": "group-coordinator",
+   "inputSha256": "7dc0f4dc0782c5cc37b5c7d90cad6dea06ac52bfcfbd469441bbb047f19225cd"
+  },
+  {
+   "issueKey": "KAFKA-21566",
+   "cutoff": "2026-11-18T07:36:15.658Z",
+   "component": "group-coordinator",
+   "inputSha256": "8a7a4eb3248c064bb22e7facc88d475862dc4fd8d2e2a3d3039b085a2ffdf281"
+  },
+  {
+   "issueKey": "KAFKA-21493",
+   "cutoff": "2026-11-13T16:40:35.809Z",
+   "component": "streams",
+   "inputSha256": "f7ec8bf33e039f9db42fe20127750afd4549d5d7e55b4149f9368a6351be7bb5"
+  },
+  {
+   "issueKey": "KAFKA-21447",
+   "cutoff": "2026-11-09T14:46:51.822Z",
+   "component": "clients",
+   "inputSha256": "2019e21d5c55be719809019dc946a4a07b82276bd74c90f10af841c65d4ee8c0"
+  },
+  {
+   "issueKey": "KAFKA-21409",
+   "cutoff": "2026-11-03T13:57:51.347Z",
+   "component": "group-coordinator",
+   "inputSha256": "44e32ae9985dd8991b490e163615634676adfa9b118d26466a0dc1fee7dcc905"
+  },
+  {
+   "issueKey": "KAFKA-21339",
+   "cutoff": "2026-10-23T08:49:08.591Z",
+   "component": "clients",
+   "inputSha256": "64490b46f3a8a742e49441742fef30439777ba5b6147407aa86fcba77609611f"
+  },
+  {
+   "issueKey": "KAFKA-21327",
+   "cutoff": "2026-11-06T19:53:58.185Z",
+   "component": "build",
+   "inputSha256": "eeed6a2e67959688c0b57735a8ecc4c75ba97c1b96a84309676cb27220389acb"
+  },
+  {
+   "issueKey": "KAFKA-21325",
+   "cutoff": "2026-10-22T13:05:30.528Z",
+   "component": "clients",
+   "inputSha256": "3fddd6e81077b1781068807064a12534674b1c0690777a5c519c816ac7daead8"
+  },
+  {
+   "issueKey": "KAFKA-21309",
+   "cutoff": "2026-10-19T18:23:33.779Z",
+   "component": "clients",
+   "inputSha256": "f37e99cf0874bc9c6bf7833c82db8e91f2a385d71edf5c5721c9e220b58ddf07"
+  },
+  {
+   "issueKey": "KAFKA-21308",
+   "cutoff": "2026-10-19T16:37:46.983Z",
+   "component": "streams",
+   "inputSha256": "66598c62e869e11c1b198b1a97201f37b046f3600209b22e1c7bb493612cbabb"
+  },
+  {
+   "issueKey": "KAFKA-21302",
+   "cutoff": "2026-10-19T18:01:32.882Z",
+   "component": "streams",
+   "inputSha256": "93cb3a1acfd0b147bccc982ea21be933982312dd5b3621e9444e42348917a1c8"
+  },
+  {
+   "issueKey": "KAFKA-21298",
+   "cutoff": "2026-10-19T18:06:21.345Z",
+   "component": "streams",
+   "inputSha256": "f8bbdd16e2671c09032dcd2a4228212f6ac2e5338580dcf7f275b5fffd54d417"
+  },
+  {
+   "issueKey": "KAFKA-21297",
+   "cutoff": "2026-10-19T18:08:26.688Z",
+   "component": "streams",
+   "inputSha256": "1930271f1bf413abf04aa4094aa3518dd06802e3d1e800bcaaa6a9f7e9d01b89"
+  },
+  {
+   "issueKey": "KAFKA-21279",
+   "cutoff": "2026-10-19T16:29:53.360Z",
+   "component": "group-coordinator",
+   "inputSha256": "cba64c83f77bb38c164b448637422b05f003581e1ba98c8f1fad0ad2514b5438"
+  },
+  {
+   "issueKey": "KAFKA-21278",
+   "cutoff": "2026-10-19T17:35:36.094Z",
+   "component": "streams",
+   "inputSha256": "fe529a45b7de20e041127421d6ff5806734d9d599717e70ece49ec31b6df269a"
+  },
+  {
+   "issueKey": "KAFKA-21273",
+   "cutoff": "2026-11-30T20:06:14.168Z",
+   "component": "streams",
+   "inputSha256": "28f3ea5a0ecd66b0381faa82f92f0e0797cc7b20d4c2b9bc41b84440255759cc"
+  },
+  {
+   "issueKey": "KAFKA-21254",
+   "cutoff": "2026-10-09T15:49:11.990Z",
+   "component": "group-coordinator",
+   "inputSha256": "d7888ea02d54bc083c123c4f6a9ecd3a87d8b89aea9a4e2d72802b199b1a009e"
+  },
+  {
+   "issueKey": "KAFKA-21251",
+   "cutoff": "2026-10-09T11:49:03.766Z",
+   "component": "streams",
+   "inputSha256": "7856f0e471f82f02356feeb591aab7a125c2bee2e23a23ae358a2be5fde63ff6"
+  },
+  {
+   "issueKey": "KAFKA-21244",
+   "cutoff": "2026-10-08T14:18:43.235Z",
+   "component": "group-coordinator",
+   "inputSha256": "8d902de1ab99a25c829d42813e66050112658820867048027398feafcdb9b64d"
+  },
+  {
+   "issueKey": "KAFKA-21229",
+   "cutoff": "2026-10-06T12:56:43.699Z",
+   "component": "clients",
+   "inputSha256": "fcc66f0289ca04a7adad98eea0f9737236c34d7d2f530c4d8400f691f96a92d2"
+  },
+  {
+   "issueKey": "KAFKA-21220",
+   "cutoff": "2026-10-05T17:39:02.313Z",
+   "component": "clients",
+   "inputSha256": "253ec7dca89e5b904332e51f6e8181ca4beb1bbd029e4d4067e2f43c6ec36e58"
+  },
+  {
+   "issueKey": "KAFKA-21180",
+   "cutoff": "2026-10-13T13:22:15.419Z",
+   "component": "streams",
+   "inputSha256": "cc8a9c771196e06ad318b551d39d60d2e7d16cf17bfd7f9c586c0c07a0feac6f"
+  },
+  {
+   "issueKey": "KAFKA-21171",
+   "cutoff": "2026-10-13T13:25:54.299Z",
+   "component": "streams",
+   "inputSha256": "e6da0660783e7ef955296eb4b2895fc690c2abe66dde0c1d48eb0b04c168e07d"
+  },
+  {
+   "issueKey": "KAFKA-21166",
+   "cutoff": "2026-09-25T21:04:31.935Z",
+   "component": "streams",
+   "inputSha256": "4ca4e33c87cfaed3f3b4d5a9080ef9a74b78bb273cbf38e78c976024a512c5d0"
+  },
+  {
+   "issueKey": "KAFKA-21156",
+   "cutoff": "2026-10-13T13:41:29.665Z",
+   "component": "streams",
+   "inputSha256": "ef725c255d5e101d9f7d9a176cb1787b9717971969e7f428d99d0f5b084c0dc3"
+  },
+  {
+   "issueKey": "KAFKA-21140",
+   "cutoff": "2026-09-21T20:17:36.649Z",
+   "component": "streams",
+   "inputSha256": "a036f4caa512fe0e83210c16fe459628bc2adc98982182ba72edf943286be23f"
+  },
+  {
+   "issueKey": "KAFKA-21096",
+   "cutoff": "2026-09-15T08:56:45.422Z",
+   "component": "core",
+   "inputSha256": "80b9a0d37a29fd6c8df0ed8334be2337cc83f2d1817b6b1428549b82221137d0"
+  },
+  {
+   "issueKey": "KAFKA-21088",
+   "cutoff": "2026-09-13T23:50:33.169Z",
+   "component": "clients",
+   "inputSha256": "06c47e5bc5a7a6afe99511316d72db4925e6b4d3bbf605a98be76237db77a154"
+  },
+  {
+   "issueKey": "KAFKA-21070",
+   "cutoff": "2026-09-11T09:16:14.623Z",
+   "component": "streams",
+   "inputSha256": "c4611fe4ebc93659786c4d222a6e1e8e9e6a9f5e68f329dc9926d89e72ade75b"
+  },
+  {
+   "issueKey": "KAFKA-21059",
+   "cutoff": "2026-09-17T13:24:34.304Z",
+   "component": "clients",
+   "inputSha256": "39a0c94730c7b2ef92e4edaf1a2d9d22da9b425176cbf3530a53685b9801e703"
+  },
+  {
+   "issueKey": "KAFKA-21043",
+   "cutoff": "2026-09-07T07:35:18.697Z",
+   "component": "clients",
+   "inputSha256": "90758dc6afcc3bf57b7945a91695c47af4fae6e112db1aa1c82fc42175529798"
+  },
+  {
+   "issueKey": "KAFKA-21034",
+   "cutoff": "2026-09-05T10:06:55.312Z",
+   "component": "streams",
+   "inputSha256": "fffd1dc7de2b817931dd9181ed9dd8b3f0059daa6aeb67fdbdddb35e4071818c"
+  },
+  {
+   "issueKey": "KAFKA-21024",
+   "cutoff": "2026-09-03T18:19:23.822Z",
+   "component": "streams",
+   "inputSha256": "9caf27a47d53e568e324d8ccd3cba21bb121fb8303f93a298c45312e99111ae0"
+  },
+  {
+   "issueKey": "KAFKA-21009",
+   "cutoff": "2026-09-07T23:08:57.983Z",
+   "component": "streams",
+   "inputSha256": "39cba622a90399d071686a56592617c231b356550b6d9588bb0db0ecb2cd9e99"
+  },
+  {
+   "issueKey": "KAFKA-21008",
+   "cutoff": "2026-09-07T23:09:07.018Z",
+   "component": "streams",
+   "inputSha256": "2800c4ef6aa2b300bc95046ddd541a8a46dddcb7b7e0d949719178a86c44121c"
+  },
+  {
+   "issueKey": "KAFKA-20980",
+   "cutoff": "2026-09-07T23:09:17.296Z",
+   "component": "streams",
+   "inputSha256": "dfbe33053b849caf5826f9e84476b11efc019b1ba3cfdacb1c24960b968b1fe0"
+  },
+  {
+   "issueKey": "KAFKA-20927",
+   "cutoff": "2026-09-14T17:43:42.342Z",
+   "component": "clients",
+   "inputSha256": "34bb0326ab8103ae177e65151412cb4ff642b7648da4dd23457e6dd348a34816"
+  },
+  {
+   "issueKey": "KAFKA-20926",
+   "cutoff": "2026-09-14T17:43:31.689Z",
+   "component": "clients",
+   "inputSha256": "0ee31b4653e7d7cffeba47e7f81dc00d8db09422eee341c4c2745acdf4e352c8"
+  },
+  {
+   "issueKey": "KAFKA-20925",
+   "cutoff": "2026-09-14T17:43:24.785Z",
+   "component": "clients",
+   "inputSha256": "572966730f2f288a8530025c6a1b361b64974e2aab1ce5b9dae357290fe51341"
+  },
+  {
+   "issueKey": "KAFKA-20924",
+   "cutoff": "2026-09-14T17:43:16.523Z",
+   "component": "clients",
+   "inputSha256": "a11a6f07904b3722d917001b9fefb03228b877ddb80a76480045231cd9187658"
+  },
+  {
+   "issueKey": "KAFKA-20923",
+   "cutoff": "2026-09-10T19:06:18.251Z",
+   "component": "clients",
+   "inputSha256": "758d23f1e506be9ce43f3b4022a041982a4bc7c7101b3e7e8bf0f42599dc7e1a"
+  },
+  {
+   "issueKey": "KAFKA-20909",
+   "cutoff": "2026-08-09T13:43:39.063Z",
+   "component": "consumer",
+   "inputSha256": "b2e174560f2e70712fb664b7aeb5f4560f63b9704565fa1b5e7a61470c4e6a64"
+  },
+  {
+   "issueKey": "KAFKA-20908",
+   "cutoff": "2026-08-09T13:33:59.966Z",
+   "component": "tools",
+   "inputSha256": "3ba34960646bd3bb16baa63a552f06a68132e67044cb50dbb7f6a4f5b9821f30"
+  },
+  {
+   "issueKey": "KAFKA-20876",
+   "cutoff": "2026-07-31T20:27:15.231Z",
+   "component": "streams",
+   "inputSha256": "2c4d73b001f3f9245abc1a034dfbf351d5bde7b833a8084aa42416083f8b9c30"
+  },
+  {
+   "issueKey": "KAFKA-20875",
+   "cutoff": "2026-07-31T20:27:08.239Z",
+   "component": "streams",
+   "inputSha256": "40e5f3e68ff58c5290a50761a01dd62d021b9d98dae9902933299bdb78fabfcd"
+  },
+  {
+   "issueKey": "KAFKA-20846",
+   "cutoff": "2026-07-28T14:40:32.092Z",
+   "component": "streams",
+   "inputSha256": "1df835bdbde8a7304e33b0f991f62016373ad1a0b8c82e9f1bec38bd26058570"
+  },
+  {
+   "issueKey": "KAFKA-20843",
+   "cutoff": "2026-07-27T20:27:17.791Z",
+   "component": "group-coordinator",
+   "inputSha256": "52f7ff2f760959a27d9953ef83dab8c8eb239e642f25ba1551955616fa167844"
+  },
+  {
+   "issueKey": "KAFKA-20792",
+   "cutoff": "2026-07-09T17:39:29.173Z",
+   "component": "streams",
+   "inputSha256": "497ca80412d135e0e7d49dcba3856a851fa2c986403f4cb730284412965b9c71"
+  }
+ ]
+}

@@ -1,0 +1,818 @@
+{
+ "labels": [
+  "Shell",
+  "Win32SS",
+  "Setup",
+  "NTCore"
+ ],
+ "results": [
+  {
+   "issueKey": "CORE-20874",
+   "human": "Win32SS",
+   "answers": [
+    "Setup",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20870",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20868",
+   "human": "Win32SS",
+   "answers": [
+    "NTCore",
+    "NTCore"
+   ]
+  },
+  {
+   "issueKey": "CORE-20861",
+   "human": "Win32SS",
+   "answers": [
+    "NTCore",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20844",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20843",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20837",
+   "human": "NTCore",
+   "answers": [
+    "NTCore",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20807",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20789",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20781",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20773",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20769",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20767",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20762",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20755",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20753",
+   "human": "NTCore",
+   "answers": [
+    "NTCore",
+    "NTCore"
+   ]
+  },
+  {
+   "issueKey": "CORE-20745",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20741",
+   "human": "NTCore",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20737",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20736",
+   "human": "Shell",
+   "answers": [
+    "Setup",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20735",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20730",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20720",
+   "human": "Win32SS",
+   "answers": [
+    "NTCore",
+    "NTCore"
+   ]
+  },
+  {
+   "issueKey": "CORE-20706",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20705",
+   "human": "Win32SS",
+   "answers": [
+    "NTCore",
+    "NTCore"
+   ]
+  },
+  {
+   "issueKey": "CORE-20694",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20690",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20685",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20683",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20671",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20663",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20662",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20661",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20657",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20643",
+   "human": "NTCore",
+   "answers": [
+    "NTCore",
+    "NTCore"
+   ]
+  },
+  {
+   "issueKey": "CORE-20585",
+   "human": "Setup",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20581",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20580",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20577",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20575",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20565",
+   "human": "NTCore",
+   "answers": [
+    "NTCore",
+    "NTCore"
+   ]
+  },
+  {
+   "issueKey": "CORE-20562",
+   "human": "NTCore",
+   "answers": [
+    "NTCore",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20543",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20525",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20507",
+   "human": "Win32SS",
+   "answers": [
+    "NTCore",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20504",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20503",
+   "human": "Win32SS",
+   "answers": [
+    "NTCore",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20502",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20500",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20473",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20472",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20470",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20467",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20465",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20464",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20460",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20459",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20446",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20445",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20444",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20443",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20442",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20441",
+   "human": "Shell",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20435",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20422",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20411",
+   "human": "NTCore",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20409",
+   "human": "Setup",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20406",
+   "human": "Setup",
+   "answers": [
+    "NTCore",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20403",
+   "human": "Setup",
+   "answers": [
+    "Win32SS",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20398",
+   "human": "Setup",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20387",
+   "human": "Win32SS",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20385",
+   "human": "NTCore",
+   "answers": [
+    "NTCore",
+    "NTCore"
+   ]
+  },
+  {
+   "issueKey": "CORE-20380",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20379",
+   "human": "NTCore",
+   "answers": [
+    "Setup",
+    "NTCore"
+   ]
+  },
+  {
+   "issueKey": "CORE-20374",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20365",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20363",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20344",
+   "human": "NTCore",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20336",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20308",
+   "human": "NTCore",
+   "answers": [
+    "Setup",
+    "Setup"
+   ]
+  },
+  {
+   "issueKey": "CORE-20303",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20298",
+   "human": "Win32SS",
+   "answers": [
+    "NTCore",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20289",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20286",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20273",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20270",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20269",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20261",
+   "human": "Win32SS",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20260",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20257",
+   "human": "NTCore",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20256",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20251",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20250",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20247",
+   "human": "NTCore",
+   "answers": [
+    "NTCore",
+    "NTCore"
+   ]
+  },
+  {
+   "issueKey": "CORE-20238",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20233",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20231",
+   "human": "Win32SS",
+   "answers": [
+    "Win32SS",
+    "Win32SS"
+   ]
+  },
+  {
+   "issueKey": "CORE-20221",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20220",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20219",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  },
+  {
+   "issueKey": "CORE-20217",
+   "human": "Shell",
+   "answers": [
+    "Shell",
+    "Shell"
+   ]
+  }
+ ]
+}

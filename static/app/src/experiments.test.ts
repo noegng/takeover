@@ -5,7 +5,8 @@ import { otherExperiments, summarize } from './experiments.ts';
 import { classify } from './routing.ts';
 import { recordedRouting as rec } from './routing-data.ts';
 
-const run = (name: string) => JSON.parse(readFileSync(new URL(`../../../../spikes/routing-projects/runs/${name}`, import.meta.url), 'utf8')) as {
+// Trimmed copies of the private spikes/ sources, with their SHA-256: fixtures/provenance/sources.json.
+const run = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/provenance/routing-projects/runs/${name}`, import.meta.url), 'utf8')) as {
   labels: string[]; results: { issueKey: string; human: string; answers: [string, string] }[];
 };
 

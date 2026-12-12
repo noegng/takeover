@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-const spike = (path: string) => read(`../../../../spikes/routing/${path}`);
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+// Trimmed copies of the private spikes/ sources, with their SHA-256: fixtures/provenance/sources.json.
+const spike = (path: string) => read(`../fixtures/provenance/routing/${path}`);
 
 interface Case { issueKey: string; cutoff: string; jira: string; input: { asOf: string; summary: string }; answers: string[]; today: { components: string[]; status: string; priority: string; summary: string }; priority: { atDecision: string; next: { at: string; to: string } | null } }
 const run = read('./routing-run.json') as { labels: string[]; skills: string[]; incident: string; repeats: string; cases: Case[] };
@@ -16,7 +19,7 @@ test('routing-run.json holds exactly the 49 clean cases of the three main compon
     const source = clean.find((s: { issueKey: string }) => s.issueKey === c.issueKey);
     assert.equal(c.jira, source.component, c.issueKey);
     assert.equal(c.cutoff, source.cutoff, c.issueKey);
-    assert.deepEqual(c.input, source.input, `${c.issueKey}: input differs from the spike`);
+    assert.equal(sha256(JSON.stringify(c.input, Object.keys(c.input).sort())), source.inputSha256, `${c.issueKey}: input differs from the spike`);
     assert.equal(c.input.asOf, c.cutoff, `${c.issueKey}: input not taken at the cutoff`);
   }
 });

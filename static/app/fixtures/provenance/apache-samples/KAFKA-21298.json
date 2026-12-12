@@ -1,0 +1,17 @@
+{
+ "key": "KAFKA-21298",
+ "changelog": {
+  "histories": [
+   {
+    "created": "2026-10-19T18:07:05.292+0000",
+    "items": [
+     {
+      "field": "priority",
+      "fromString": "Major",
+      "toString": "Blocker"
+     }
+    ]
+   }
+  ]
+ }
+}

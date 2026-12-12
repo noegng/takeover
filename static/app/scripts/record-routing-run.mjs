@@ -1,9 +1,11 @@
 // Copies the recorded 7 B routing run (spikes/routing) into the UI: the 49 clean cases of the three main
 // components, each with the input the agent saw, the component a person chose, both recorded answers and
-// the ticket as it is today. No model runs here. Usage: npm run record:routing-run
+// the ticket as it is today. No model runs here. Maintainer only: needs the private spikes/ folder
+// (SPIKES_DIR overrides its location). Writes src/routing-run.json. Usage: npm run record:routing-run
 import { readFileSync, writeFileSync } from 'node:fs';
+import { spikesUrl } from './spikes-dir.mjs';
 
-const read = (path) => JSON.parse(readFileSync(new URL(`../../../../spikes/routing/${path}`, import.meta.url), 'utf8'));
+const read = (path) => JSON.parse(readFileSync(spikesUrl(`routing/${path}`), 'utf8'));
 const { cases } = read('data/cases.json');
 const run = read('data/run-ab-7b.json');
 const repeat = read('data/run-ab-7b-repeat.json');

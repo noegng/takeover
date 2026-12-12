@@ -1,0 +1,17 @@
+{
+ "key": "KAFKA-21505",
+ "changelog": {
+  "histories": [
+   {
+    "created": "2026-11-14T22:50:50.977+0000",
+    "items": [
+     {
+      "field": "priority",
+      "fromString": "Major",
+      "toString": "Minor"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,14 +1,19 @@
 // Run the built UI against the real project service, substituting only the bridge, Jira and KVS.
+// Needs: npm run build in static/app, and CHROME_PATH pointing to a local Chrome or Chromium.
+// Screenshots go to FRAMES_DIR, by default dist/validation/frames/ in this repository (ignored by git).
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { createProject } from '../src/project.mjs';
 import { createRovoCheck } from '../src/rovo.mjs';
 import { createForgeDeps } from '../src/forge-adapter.mjs';
 
 const dist = new URL('../static/app/dist/', import.meta.url);
-const frames = new URL('../../design/validation/frames/', import.meta.url);
+const frames = process.env.FRAMES_DIR ? pathToFileURL(`${process.env.FRAMES_DIR.replace(/\/$/, '')}/`) : new URL('../dist/validation/frames/', import.meta.url);
+if (!process.env.CHROME_PATH) throw new Error('Set CHROME_PATH to a local Chrome or Chromium executable.');
+if (!existsSync(new URL('index.html', dist))) throw new Error('Build the UI first: cd static/app && npm run build');
 const project = {key:'PAY', id:'100'};
 const context = {extension:{project}, accountId:'offline-reviewer'};
 const reply = body => ({ok:true, status:200, json:async()=>body});

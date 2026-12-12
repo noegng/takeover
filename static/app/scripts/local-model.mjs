@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runSkill } from '../../../src/skills.mjs';
 
 export const LOCAL_MODEL_URL = 'http://127.0.0.1:18520/v1/chat/completions';
-export const LOCAL_MODEL_START = 'llama-server -m spikes/local-replay/qwen7b/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf --host 127.0.0.1 --port 18520 -c 4096';
+export const LOCAL_MODEL_START = 'llama-server -m <your path>/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf --host 127.0.0.1 --port 18520 -c 4096 (weights not bundled, see static/app/README.md)';
 const MAX_SKILL_LENGTH = 10_000;
 
 const { cases } = JSON.parse(readFileSync(new URL('../src/routing-run.json', import.meta.url), 'utf8'));

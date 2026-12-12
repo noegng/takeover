@@ -1,0 +1,61 @@
+{
+ "note": "SHA-256 of each private source file and of the fixture trimmed from it (scripts/provenance-fixtures.mjs).",
+ "sources": {
+  "spikes/routing/data/cases.json": {
+   "sha256": "cdeb31bd9684b579c3e3cf9642177c3b559c9a6266cace9f87e99f93a08bdfeb",
+   "fixtureSha256": "ec1384f73133ec7e5c57d966a560c12d625bea179445545889e55042703e5709"
+  },
+  "spikes/routing/data/run-ab-7b.json": {
+   "sha256": "aff70c013220c37cd1fa3f000789c2df6bb17fb024328c8cf8a92eb0aef4d9ef",
+   "fixtureSha256": "04be33a68dff01598ea27d9871e3e0fdc6acb94da94c03cfb360d46ed61d4ebc"
+  },
+  "spikes/routing/data/run-ab-7b-repeat.json": {
+   "sha256": "aff70c013220c37cd1fa3f000789c2df6bb17fb024328c8cf8a92eb0aef4d9ef",
+   "fixtureSha256": "f12943e515888a5c4c30f04bb59a47cd69a804f631d2a26a25ab918b4db3939b"
+  },
+  "spikes/routing/data/run-ac-7b.json": {
+   "sha256": "252d6d9d47f3bf394bb0b147316d667dc3ff45355d5606f404e4ff4a7fd6524a",
+   "fixtureSha256": "dd3d718c8fe9f516f0d450e9d8abea15f309168f50eddd6d3759d91e03221f63"
+  },
+  "spikes/routing/skill-ac.json": {
+   "sha256": "d3b0793db1527c39087bd8c65bb0897330fc7acafd25d97c5c8b8310b9f3f1cf",
+   "fixtureSha256": "e9f02af69b98e4eb480dc78e8d46ad2e1a6a2dc604e4608a24b111da6065a9bc"
+  },
+  "spikes/routing/data/kafka-issues.json": {
+   "sha256": "2a6651b9e04af91834738c2d12da8e081b517f6e4b5de6e7042759a04e4ed7cc",
+   "fixtureSha256": "56cccad24850bb3fd997be654f1e07aa3f4473a2de9130c1b192d34d4e5b56e7"
+  },
+  "spikes/local-replay/results.json": {
+   "sha256": "a73bfdb2377e03fa9997034888fee99377e77b2f7d6306e3e1d967e8f11d83da",
+   "fixtureSha256": "88378dd03db77db92fa036c8c21f61e1431d09e0a2cdc535ca2417791bbb80b4"
+  },
+  "spikes/apache-samples/KAFKA-21505.json": {
+   "sha256": "257470b6b44d439470cba3a91d9ab09dd4b2aaf81e4a676412aba45350ade872",
+   "fixtureSha256": "9350a33f16068e0daa608392e71c05dc95ecf49daadce43375547b8263b76bdb"
+  },
+  "spikes/apache-samples/KAFKA-21298.json": {
+   "sha256": "e8af0f32438d014c0f022abf42ed9f6398d7c0d104911e52111cc22f5d75ae1c",
+   "fixtureSha256": "98395dc21cb5f93e38d2b4430450167bc1cda74afc69459b44a6dc1051a8ea53"
+  },
+  "spikes/apache-samples/KAFKA-14040.json": {
+   "sha256": "31b9d35c0b48a0bb2d6ffb8e50ab4f69872927f30a6f7f9afd5574c159d6fdcf",
+   "fixtureSha256": "bcd43a46ef05639be8e9d14b3f46ae5b44ec5c3ca0ecffe37364c466f433fcb9"
+  },
+  "spikes/routing-projects/runs/reactos-core-ab-1.json": {
+   "sha256": "272c9245e06f56e957dbaa38281dad76f1eb37800925c71eedb4b91c901f00d2",
+   "fixtureSha256": "87cb90fed1827fece4d47d8319fbfd149997ad4b0664fe0fe4fadee0d62ef90a"
+  },
+  "spikes/routing-projects/runs/reactos-core-ab-2.json": {
+   "sha256": "272c9245e06f56e957dbaa38281dad76f1eb37800925c71eedb4b91c901f00d2",
+   "fixtureSha256": "87cb90fed1827fece4d47d8319fbfd149997ad4b0664fe0fe4fadee0d62ef90a"
+  },
+  "spikes/routing-projects/runs/mariadb-mdev-ab-1.json": {
+   "sha256": "84f394202abad5e09ef40a85553e88bc8c5ac69a6b54f0bab6a5ec997553c5bc",
+   "fixtureSha256": "dda14a901d26f49596d4ed6d3fcfc313c1ba0f2c68318df3ef8967b7dd3485dc"
+  },
+  "spikes/routing-projects/runs/mariadb-mdev-ab-2.json": {
+   "sha256": "84f394202abad5e09ef40a85553e88bc8c5ac69a6b54f0bab6a5ec997553c5bc",
+   "fixtureSha256": "dda14a901d26f49596d4ed6d3fcfc313c1ba0f2c68318df3ef8967b7dd3485dc"
+  }
+ }
+}

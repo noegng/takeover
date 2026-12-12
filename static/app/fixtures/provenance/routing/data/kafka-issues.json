@@ -1,0 +1,1168 @@
+{
+ "issues": [
+  {
+   "key": "KAFKA-21767",
+   "fields": {
+    "components": [
+     {
+      "name": "producer "
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21738",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "In Progress"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21726",
+   "fields": {
+    "components": [
+     {
+      "name": "group-coordinator"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21692",
+   "fields": {
+    "components": [
+     {
+      "name": "admin"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21671",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21665",
+   "fields": {
+    "components": [
+     {
+      "name": "producer "
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Trivial"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21614",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "In Progress"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21591",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     },
+     {
+      "name": "tools"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21583",
+   "fields": {
+    "components": [
+     {
+      "name": "group-coordinator"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21566",
+   "fields": {
+    "components": [
+     {
+      "name": "group-coordinator"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21493",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Patch Available"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21447",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     },
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "In Progress"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21409",
+   "fields": {
+    "components": [
+     {
+      "name": "group-coordinator"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21339",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21327",
+   "fields": {
+    "components": [
+     {
+      "name": "build"
+     }
+    ],
+    "status": {
+     "name": "Patch Available"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21325",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "In Progress"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21309",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21308",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21302",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": [
+     {
+      "created": "2026-10-20T09:14:16.418+0000",
+      "items": [
+       {
+        "field": "priority",
+        "fromString": "Minor",
+        "toString": "Critical"
+       }
+      ]
+     },
+     {
+      "created": "2026-10-20T13:01:11.029+0000",
+      "items": [
+       {
+        "field": "priority",
+        "fromString": "Critical",
+        "toString": "Minor"
+       }
+      ]
+     },
+     {
+      "created": "2026-10-21T09:52:27.091+0000",
+      "items": [
+       {
+        "field": "priority",
+        "fromString": "Minor",
+        "toString": "Major"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "key": "KAFKA-21298",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Blocker"
+    }
+   },
+   "changelog": {
+    "histories": [
+     {
+      "created": "2026-10-19T18:07:05.292+0000",
+      "items": [
+       {
+        "field": "priority",
+        "fromString": "Major",
+        "toString": "Blocker"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "key": "KAFKA-21297",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Trivial"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21279",
+   "fields": {
+    "components": [
+     {
+      "name": "group-coordinator"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21278",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21273",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "In Progress"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21254",
+   "fields": {
+    "components": [
+     {
+      "name": "group-coordinator"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21251",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21244",
+   "fields": {
+    "components": [
+     {
+      "name": "group-coordinator"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21229",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     },
+     {
+      "name": "consumer"
+     }
+    ],
+    "status": {
+     "name": "In Progress"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21220",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "In Progress"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21180",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21171",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21166",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21156",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Trivial"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21140",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "In Progress"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21096",
+   "fields": {
+    "components": [
+     {
+      "name": "core"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21088",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21070",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Critical"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21059",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21043",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Patch Available"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21034",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": [
+     {
+      "created": "2026-10-28T08:26:17.784+0000",
+      "items": [
+       {
+        "field": "priority",
+        "fromString": "Minor",
+        "toString": "Major"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "key": "KAFKA-21024",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21009",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-21008",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20980",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20927",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20926",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20925",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20924",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20923",
+   "fields": {
+    "components": [
+     {
+      "name": "clients"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20909",
+   "fields": {
+    "components": [
+     {
+      "name": "consumer"
+     },
+     {
+      "name": "group-coordinator"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20908",
+   "fields": {
+    "components": [
+     {
+      "name": "tools"
+     }
+    ],
+    "status": {
+     "name": "Open"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20876",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Blocker"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20875",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Blocker"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20846",
+   "fields": {
+    "components": [
+     {
+      "name": "group-coordinator"
+     },
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Minor"
+    }
+   },
+   "changelog": {
+    "histories": [
+     {
+      "created": "2026-07-27T22:46:06.147+0000",
+      "items": [
+       {
+        "field": "priority",
+        "fromString": "Major",
+        "toString": "Minor"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "key": "KAFKA-20843",
+   "fields": {
+    "components": [
+     {
+      "name": "group-coordinator"
+     }
+    ],
+    "status": {
+     "name": "Resolved"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": []
+   }
+  },
+  {
+   "key": "KAFKA-20792",
+   "fields": {
+    "components": [
+     {
+      "name": "streams"
+     }
+    ],
+    "status": {
+     "name": "Patch Available"
+    },
+    "priority": {
+     "name": "Major"
+    }
+   },
+   "changelog": {
+    "histories": [
+     {
+      "created": "2026-07-09T17:39:24.031+0000",
+      "items": [
+       {
+        "field": "priority",
+        "fromString": "Major",
+        "toString": "Minor"
+       }
+      ]
+     },
+     {
+      "created": "2026-07-21T21:37:57.380+0000",
+      "items": [
+       {
+        "field": "priority",
+        "fromString": "Minor",
+        "toString": "Major"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

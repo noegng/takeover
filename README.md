@@ -1,143 +1,108 @@
 # Takeover
 
-Takeover turns Jira routing decisions into tests for the next version of an agent. A reviewer can spot a regression even when the overall score improves.
+Takeover turns a human decision about Jira ticket routing into a test that every future version of a routing agent must pass. A reviewer sees when a new version scores better on average but breaks a decision the team already made, and can block it.
 
-## Run locally
+**What works today:** a browser demo on 49 recorded Apache Kafka routing decisions, with no account, model or network. A Forge project page and a read-only Rovo action exist and are tested offline against simulated Jira and storage. **Not done:** no Forge deployment, no installation on a Jira site, no live model call (see [Limits](#limits)).
 
-Use Node.js 24. From the repository root, run
+## Reproduce from a fresh clone
+
+Requires Node.js 24 and npm. Nothing below needs an Atlassian account, a model, a private folder or a paid service.
 
 ```sh
-npm ci
-npm test
+npm ci                  # backend dependencies (Forge SDKs, offline only)
+npm test                # backend tests, offline: fakes for Jira, KVS, Graph and the model
 cd static/app
 npm ci
-npm run build
+npm run check           # TypeScript, frontend tests, production build into static/app/dist
 npm run dev -- --host 127.0.0.1
 ```
 
-Open the address printed by Vite. Choose **Start reviewing**, select the Jira team for KAFKA-21298 and save a reason. Open **Proposal**. Version B matches 39 of 49 historical Jira decisions, up from 37. It fixes three tickets and breaks one. Open KAFKA-21244, save the original Jira choice with a reason and return to the proposal. The failed test prevents activation.
+The tests use bundled reference data and run without the private research archives. The optional browser check requires a local Chrome executable.
 
-The walkthrough uses bundled answers and browser storage. It needs no Atlassian account or model. Some frontend provenance tests and recording scripts require separate research archives excluded from this repository.
+### Demo walkthrough (about 2 minutes)
 
-## Forge integration
+Open the address Vite prints.
 
-The project page reads Jira history as the signed-in user and saves shared component expectations in Forge KVS. A manual check and a read-only Rovo action compare a proposed team with a saved decision. Neither changes Jira. Teamwork Graph context is optional and disabled by default. These integrations have been tested offline with simulated services. Live verification is pending.
+1. **Start reviewing.** KAFKA-21298: the agent chose Group Coordinator, the Jira reviewer chose Streams. Pick Streams (click, swipe or press →) and save a reason. The choice becomes a saved test.
+2. **Proposal.** Recorded version B matches 39 of 49 historical Jira decisions, up from 37 for the active version A. It fixes three tickets and breaks one, KAFKA-21244.
+3. Open **KAFKA-21244**, save the original Jira choice (Group Coordinator) with a reason, and return to the proposal. The score is still 39, but activation is now blocked because B fails a saved test. Reject it; **History** keeps the score and the reason.
 
-## Earlier Skill Replay lab
+Decisions are kept in this browser's local storage. **Agent → Reset workspace** clears them.
 
-Leave billed model calls disabled. The following reference applies only to the original replay resolver.
-
-A Jira project page (Custom UI, built separately in `static/app`) calls one resolver, `runReplay`.
-It reads a ticket **as the signed-in user**, rewinds it to a cutoff, hides everything that could reveal the
-later decision, and runs two skills (instructions) on the same masked input with the Forge LLMs API.
-
-Read-only: the app requests `read:jira-work` and never writes to Jira. Nothing is stored.
-
-## Contract
+## How it works
 
 ```
-invoke('runReplay', { issueKey: 'PROJ-123', cutoff: '2026-03-03T11:00:00Z', skills: [skillA, skillB] })
-  → { input: { asOf, summary, issueType, status }, decisions: [string, string] }
+recorded Kafka cases (static/app/src/routing-run.json, 49 tickets as Jira knew them 1 ms before the routing decision)
+        │
+        ▼
+decision engine (static/app/src/decision.ts, pure functions)
+  corrections = protected references, take precedence over Jira
+  evaluate(candidate) → score before/after, gained, lost, conflicts with saved tests
+  decide(approve) refused if incomplete, identical, or in conflict with a saved test
+        │
+        ▼
+workspace UI (static/app/src/workspace.ts + takeover.ts) → local storage
 ```
 
-- `issueKey`: `^[A-Z][A-Z0-9_]*-[1-9]\d*$`. `cutoff`: ISO 8601 with an explicit time zone, not in the future,
-  fractional seconds limited to 3 digits. `skills`: exactly two non-empty strings, 10 000 characters at most each.
-  Any other key in the payload is refused.
-- `input` is what both skills saw (it is also what the UI should show). `decisions[i]` is the model's answer to `skills[i]`, as written.
-- **Failures reject the `invoke` promise** (nothing partial is ever returned). The message is `"<code>: <short text>"`;
-  Forge prefixes it with `There was an error invoking the function - ` and may truncate long messages.
+Inside Jira (Forge, not deployed), the project page and the Rovo action share one backend:
 
-| code | meaning |
+| Module | Role |
 |---|---|
-| `invalid_input`, `cutoff_in_future` | the payload was refused before any call |
-| `billing_disabled` | billed runs are off on this deployment (the default): refused before any Jira read or model call, see below |
-| `permission_denied` | Jira answered 401/403 for this user |
-| `not_found` | Jira answered 404: the issue does not exist **or the user cannot see it** |
-| `request_failed`, `invalid_response`, `changelog_truncated`, `non_progress`, `page_limit_exceeded`, `issue_updated_during_fetch` | the history could not be read completely and consistently |
-| `cutoff_before_creation`, `incomplete_history`, `inconsistent_chain`, `inconsistent_history`, `ambiguous_order`, `ambiguous_field`, `invalid_*`, `missing_*` | strict replay could not prove the state at the cutoff |
-| `llm_rate_limited`, `llm_failed`, `llm_invalid_response`, `llm_truncated` | a model call failed; if one skill fails, the whole run fails |
-| `internal_error` | unexpected fault, generic message |
+| `src/project.mjs` | Reads a ticket's component history **as the signed-in user**, rebuilds the title known just before the last component attribution, stores one shared test per project and ticket in Forge KVS, checks a proposed team (pass / blocked / untested). Re-checks Jira access on every call. Never writes to Jira |
+| `src/rovo.mjs` | Rovo action `check-team-decision` (GET, read-only): returns `VERDICT: PASS`, `BLOCKED`, `UNTESTED` or `CHECK REFUSED` from `project.mjs`. No model decides the verdict |
+| `src/graph.mjs` | Optional Teamwork Graph context (parent, blockers, goals) for the inspected ticket. Off unless `TAKEOVER_GRAPH=true` |
+| `src/jira-reader.mjs`, `src/replay.mjs`, `src/mask.mjs` | Jira v3 issue and full changelog (whitelisted fields, fail-closed), strict rewind to a cutoff, masking of everything that could reveal the later decision |
+| `src/run-replay.mjs`, `src/resolver.mjs`, `src/skills.mjs` | Earlier Skill Replay lab: replays two instructions on a masked ticket with `@forge/llm`. Refused with `billing_disabled` unless `SKILL_REPLAY_ALLOW_BILLED=true` |
+| `src/forge-adapter.mjs`, `src/index.js` | Forge wiring: `asUser().requestJira` on an allowlist of paths, KVS, resolver and Rovo handlers |
+| `manifest.template.yml`, `scripts/setup-manifest.mjs` | Manifest with a placeholder id. `npm run setup -- --app-id <ari>` renders `manifest.yml` (git-ignored), refuses without a well-formed id and drops the LLM module from the Takeover manifest |
+| `static/app/` | Custom UI (Vite, TypeScript, no framework). See [static/app/README.md](static/app/README.md) |
 
-## What the model sees
+Scopes requested: `read:jira-work`, `storage:app` (plus Graph scopes only with `TAKEOVER_GRAPH=true`).
 
-`src/mask.mjs` builds the input from an allowlist: the cutoff, the summary, the issue type name and the status name
-**at the cutoff**. Priority (even the value at the cutoff itself), the issue key, every id, descriptions, comments,
-people and every change after the cutoff are absent. Jira is read with a field whitelist, and the strict replay
-(`src/replay.mjs`) refuses on any gap or inconsistency instead of guessing.
-Each skill is sent verbatim as the system message; the user message is the masked ticket as JSON plus
-"Give your decision for this ticket." No temperature or top_p (the `*-5-5` models reject them). Default model:
-`claude-sonnet-5-5` (`DEFAULT_MODEL` in `src/skills.mjs`).
+## Where the recorded data comes from
 
-## Layout
+The 49 Kafka cases, the recorded answers of versions A, B and C (Qwen2.5-7B-Instruct run locally on 9–10 December 2026; a second pass of A and B gave identical answers) and the ReactOS and MariaDB figures were produced from public Apache, ReactOS and MariaDB Jira histories in a research folder (`spikes/`) that is **not** part of this repository. It holds full downloads with author names, so it stays private.
 
-| path | role |
-|---|---|
-| `manifest.template.yml` | manifest with an `__FORGE_APP_ID__` placeholder. `manifest.yml` is generated and git-ignored |
-| `scripts/setup-manifest.mjs` | renders `manifest.yml`; **refuses without a well-formed real app id** |
-| `src/index.js` | Forge entry (`index.handler`), wiring only |
-| `src/resolver.mjs`, `src/run-replay.mjs` | resolver and orchestration (validation, errors) |
-| `src/jira-reader.mjs` | Jira v3 issue + complete changelog, whitelisted, fail-closed |
-| `src/replay.mjs` | strict rewind to a cutoff (copied from `spikes/jira-history`) |
-| `src/mask.mjs`, `src/skills.mjs` | masking; running a skill with `@forge/llm` |
-| `src/forge-adapter.mjs` | `asUser().requestJira` on an allowlisted path set, `chat` |
-| `static/app/` | Custom UI (not part of this backend) |
+What ships instead:
+
+- The recorded JSON the app displays (`static/app/src/routing-run.json`, `recorded-c.json`, `recorded-run.json`, `samples.json`).
+- `static/app/fixtures/provenance/`: trimmed copies of the 15 source files the provenance tests read, with the same JSON shape but only the fields those tests compare (keys, components, cutoffs, priority changes, model answers, instructions). No author, comment, description or rendered field. The ticket title shown to the model is kept as a SHA-256 digest only.
+- `static/app/fixtures/provenance/sources.json`: SHA-256 of each private source file and of the fixture trimmed from it. Anyone holding `spikes/` can run `node scripts/provenance-fixtures.mjs --check` in `static/app` to confirm the fixtures match.
+
+The tests check the displayed JSON against these fixtures, not against the JSON itself: changing one answer, input or priority change in either side fails a test.
+
+## Scripts and where they write
+
+| Command | Needs | Writes |
+|---|---|---|
+| `npm test`, `npm run check` (app) | nothing | `static/app/dist/` (build) |
+| `npm run setup -- --app-id <ari>` | a real Forge app id | `manifest.yml` at the root (git-ignored) |
+| `npm run check:project` | `npm run build` in `static/app`, `CHROME_PATH` to a local Chrome or Chromium | screenshots in `dist/validation/frames/` (git-ignored), or `FRAMES_DIR` |
+| `node scripts/demo-cut.mjs` | the frames above, `CHROME_PATH`, macOS `say`, `ffmpeg`, `ffprobe` | `FRAMES_DIR` and `takeover-rehearsal.mp4` in its parent (default `dist/validation/`) |
+| `npm run record:*`, `node scripts/provenance-fixtures.mjs` (app) | the private `spikes/` folder next to the checkout, or `SPIKES_DIR` | files in `static/app/src/` or `static/app/fixtures/provenance/` only; a clear error without `spikes/` |
+| `npm run dev` (app) with a local model | `llama-server` on 127.0.0.1:18520 (see the app README) | nothing on disk |
+
+No script writes outside the repository unless you point `FRAMES_DIR` there. Before 12 December 2026, `check:project` and `demo-cut` wrote to `../../design/validation/`, outside the checkout.
+
+## Install on a Jira site (not done; needs you)
+
+1. Install the Forge CLI (`npm install -g @forge/cli`) and run `forge login`.
+2. Get an app id (`ari:cloud:ecosystem::app/<uuid>`) with `forge register`. Not run here.
+3. `cd static/app && npm run build`, then from the root `npm run setup -- --app-id <id>`.
+4. `forge lint`, `forge deploy`, `forge install` on your site, accept the `read:jira-work` and `storage:app` consent, open a project → **Takeover**.
+
+Registering an app may involve accepting Atlassian terms and, for some Forge services, billing. Nothing here makes a billed model call by default.
+
+## Limits
+
+- **Not deployed.** Behaviour in the Forge runtime, Custom UI CSP for the fonts, iframe height, Jira dark theme and the first-use consent for `asUser` are unverified.
+- **Recorded data only in the demo.** The 49 Kafka cases are a fixed corpus; there is no sync with a customer's Jira queues. The Proposal view compares recorded versions; new replays need the local model in development.
+- **Decisions are per browser** in the demo. Shared project tests exist only in the Forge backend, tested with fakes.
+- **Agreement with Jira is not ground truth.** A reference can be wrong; a correction replaces it but is one person's view.
+- **Small model, small sample.** Qwen 7B, 49 Kafka cases (101 ReactOS, 132 MariaDB). The scores illustrate a regression pattern; they do not measure a production agent.
+- Not tested: screen reader, Safari, Firefox, physical touch devices, a real team.
 
 ## Tests
 
-`npm test` — 70 offline tests (fakes for Jira and the model; `fetch` throws if touched). They cover the replay engine,
-the reader, masking, error handling, the Forge wiring and the manifest/setup script. They do **not** exercise the real
-Forge runtime, the real model or a real Jira site.
-
-## Deploy (needs you; nothing here was deployed)
-
-1. Install the Forge CLI yourself (`npm install -g @forge/cli`; the `forge` already on this machine's PATH is Foundry's) and `forge login`.
-2. Get the app id (`ari:cloud:ecosystem::app/<uuid>`): the manifest reference says the Forge CLI supplies it when an app is created or
-   registered (`forge register`). That command was not run or checked here; if it insists on an existing `manifest.yml`, create an app
-   with the CLI in a scratch folder and copy its id.
-3. `npm install && (cd static/app && npm install && npm run build)` — the manifest serves `static/app/dist` (must contain `index.html`).
-4. `npm run setup -- --app-id <the id>` (or `FORGE_APP_ID=…`), then `forge lint`, `forge deploy`, `forge install` on your Jira site
-   (accept the `read:jira-work` consent). Open a project → **Skill Replay**.
-5. Cost: the LLM calls are billed to the developer account, see below. **The deployed app makes none by default**: every valid
-   request is refused with `billing_disabled` until you allow billed runs yourself (next section).
-
-## Billed runs: off unless you set `SKILL_REPLAY_ALLOW_BILLED`
-
-The resolver calls the Forge model only when the deployment environment has `SKILL_REPLAY_ALLOW_BILLED` set to exactly `true`
-(`src/forge-adapter.mjs`, read from `process.env` in `src/index.js`). Any other value, or none, keeps the app at 0 €: a valid request
-is refused with `billing_disabled` before Jira is read and before any model call (`test/run-replay.test.mjs`, `test/forge-wiring.test.mjs`).
-The billing box in the UI only confirms the user's intent; it does not authorise the developer's spend.
-
-- Allow, after deciding a budget: `forge variables set SKILL_REPLAY_ALLOW_BILLED true` (per Forge environment), then `forge deploy`.
-- Turn off again: `forge variables unset SKILL_REPLAY_ALLOW_BILLED`, then `forge deploy`.
-- Both commands come from the Forge CLI documentation on environment variables; not run here (to verify after the first deploy).
-
-## Official documentation checked (December 9, 2026) and limits
-
-Read on developer.atlassian.com: Forge LLMs API and its SDK reference, Forge LLMs models, pricing and limits, the `llm`
-and `jira:projectPage` manifest modules, Forge resolver, invocation limits, `requestJira` and Jira scopes.
-
-- **A documented Forge LLM API exists**: `chat()` from `@forge/llm`, enabled by an `llm` module (`model: [claude]`) in the manifest.
-  Adding it makes admins review/approve the version on update; the app keeps its Runs on Atlassian eligibility.
-- **Billing**: no free allowance; usage is charged to the app developer's Forge bill (Sonnet 5.5: 20 credits per million tokens, in and out, about $2 / $10).
-  Each `runReplay` makes two calls.
-- **Limits**: 100 requests/min and 500 000 tokens/min per installation. **A resolver stops after 25 s**; both skills run concurrently
-  to fit, but a slow model can still hit the limit. Longer runs would need the async events API (a queue consumer, up to 900 s) and a way
-  to hand back the result; not built.
-- Models, retirement dates and the `temperature`/`top_p` rule change over time: re-check Forge LLMs models before the demo.
-- **Jira reads** use `api.asUser().requestJira`: Jira permissions of the person apply, so a ticket they cannot browse is a `not_found`.
-  `route` cannot build a path from a ready string; `assumeTrustedRoute` is used only after an exact path pattern matches.
-
-### Not verified (no deploy, no Atlassian account used)
-
-- Behaviour inside the real Forge runtime: `src/index.js` fails outside it ("Forge runtime not found"), so only `forge lint` / `forge deploy` can confirm it.
-  Forge bundling of the `.mjs` modules and `runtime: nodejs24.x` are likewise unchecked.
-- Whether `@forge/llm` works in `forge tunnel` and in a development environment on a free developer site; the docs read do not say.
-- The first-use consent flow for `asUser` from a Custom UI resolver (docs describe the prompt for the UI Kit); here a platform exception would surface as `request_failed`.
-- Which `finish_reason` strings Forge returns for a token cut-off: `length`, `max_tokens` and `max_completion_tokens` are treated as truncated (assumption).
-- The `There was an error invoking the function - ` prefix and the truncation of long resolver error messages come from Atlassian developer-community reports, not the official docs.
-
-## For the UI
-
-- Resource path is `static/app/dist` (the Vite `outDir`); keep `manifest.template.yml` in step if it changes.
-- Mismatches with `static/app/src/contract.ts`: the form accepts up to 9 fractional-second digits and offsets up to ±18 h; the backend's strict parser accepts 3 digits and rejects offsets beyond ±23:59. A 4-9 digit fraction is refused as `invalid_input`: truncate to milliseconds in the UI.
-- Custom UI runs under a strict CSP; if the build uses inline styles, add `permissions.content.styles: ['unsafe-inline']` to the template (not added: it weakens the CSP).
+- `npm test` (root): replay engine, Jira reader, masking, project service, Rovo action, Graph context, resolver, Forge wiring, manifest and setup script. Fakes only; `fetch` throws if touched.
+- `npm test` in `static/app`: decision engine, workspace view, review deck, coaching, proposal routes (with a fake model), provenance of the recorded data against `fixtures/provenance/`.
