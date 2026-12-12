@@ -113,7 +113,10 @@ function skeleton(projectKey: string): string {
   return `<section class="project" aria-labelledby="ws-title">
   <header class="project-head">
     <h1 id="ws-title" tabindex="-1">Routing review for ${key}</h1>
-    <p>Confirm or correct a ticket’s component. Each choice becomes a shared test. When a pattern repeats, try a rule on past tickets before your team decides.</p>
+    ${import.meta.env?.MODE === 'demo' ? `
+    <p><strong>ShopFlow demo · Sample tickets</strong> · Only this tab sees your decisions. Reload to reset ShopFlow.</p>
+    <p>Confirm SHOP-1, then correct SHOP-2 and SHOP-3 to Payments. Compare “retry” with “transaction”. Which rule protects the receipt email?</p>`
+    : `<p>Confirm or correct a ticket’s component. Each choice becomes a shared test. When a pattern repeats, try a rule on past tickets before your team decides.</p>`}
   </header>
   <div data-region="loop"></div>
   <div class="project-grid" role="region" aria-labelledby="pj-h-lookup">

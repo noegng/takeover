@@ -21,9 +21,18 @@ function store(area: () => Storage, name: string) {
   }
 }
 
-async function start() {
+async function connection() {
+  if (import.meta.env.MODE === 'demo') {
+    const { shopProject } = await import('../scripts/shop.mjs');
+    const { default: csv } = await import('../fixtures/shop-demo.csv?raw');
+    return { key: 'SHOP', call: shopProject(csv) };
+  }
   const fake = import.meta.env.DEV && new URLSearchParams(location.search).has('fake-jira');
-  const project = fake ? (await import('./fake-jira.ts')).fakeJiraProject() : await connectProject();
+  return fake ? (await import('./fake-jira.ts')).fakeJiraProject() : await connectProject();
+}
+
+async function start() {
+  const project = await connection();
   if (project.key && !location.hash) history.replaceState(null, '', '#project');
   const shared = store(() => localStorage, key);
   const tab = store(() => sessionStorage, key + '.recovery');

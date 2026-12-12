@@ -10,7 +10,7 @@
  * so a stored test is never shown for a ticket the user cannot open. Nothing is written to Jira
  * and no model is called.
  */
-import { createHash } from 'node:crypto';
+
 import { recurringPatterns, ruleTerm, simulate, corrections } from './routing-loop.mjs';
 
 const PROJECT_KEY = /^[A-Z][A-Z0-9_]{0,9}$/;
@@ -119,8 +119,13 @@ const asTest = ({ key, team, reason, at }) => ({ key, team, reason, at });
 
 /** Changes when the ticket is edited in Jira or its shared test changes. */
 function revisionOf(issue, test) {
-  const state = JSON.stringify([issue.key, issue.updated, test ?? null]);
-  return createHash('sha256').update(state).digest('hex').slice(0, 32);
+  return revision([issue.key, issue.updated, test ?? null]);
+}
+
+async function revision(value) {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hash, 0, 16), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 async function storedTest(store, project, key) {
@@ -136,7 +141,7 @@ async function inspect(deps, project, key, cloudId) {
     projectTeams(deps.request, project),
     storedTest(deps.store, project, key),
   ]);
-  const ticket = { key, ...lastAttribution(issue.summary, histories), teams, revision: revisionOf(issue, test) };
+  const ticket = { key, ...lastAttribution(issue.summary, histories), teams, revision: await revisionOf(issue, test) };
   const result = { ok: true, ticket, tests: test ? [test] : [] };
   // Only inspection needs today's links. No graph fields enter shared tests or historical inputs.
   if (deps.graph && cloudId) result.graph = await deps.graph({cloudId, issueId: issue.id});
@@ -257,12 +262,12 @@ async function collect(deps, project) {
   const decisions = [];
   const revisions = {};
   let excluded = 0;
-  issues.forEach((issue, i) => {
+  for (const [i, issue] of issues.entries()) {
     const decision = decisionOf(issue, histories[i], testKeys.has(issue.key));
-    if (decision === null) { excluded += 1; return; }
+    if (decision === null) { excluded += 1; continue; }
     decisions.push(decision);
-    revisions[issue.key] = revisionOf(issue, tests.find((t) => t.key === issue.key));
-  });
+    revisions[issue.key] = await revisionOf(issue, tests.find((t) => t.key === issue.key));
+  }
   return { decisions, tests, revisions, scanned: scanned.length, truncated, excluded };
 }
 
@@ -309,14 +314,12 @@ function parseRule(payload, teams) {
   return { term, team: rule.team };
 }
 
-const reportRevision = (report) => createHash('sha256').update(JSON.stringify(report)).digest('hex').slice(0, 32);
-
 async function evaluateRule(deps, project, payload) {
   const teams = await projectTeams(deps.request, project);
   const rule = parseRule(payload, teams);
   const data = await collect(deps, project);
   const report = { ...simulate(rule, data.decisions, data.tests), scanned: data.scanned, truncated: data.truncated, excluded: data.excluded };
-  return { report, revision: reportRevision(report) };
+  return { report, revision: await revision(report) };
 }
 
 async function measure(deps, project, payload) {

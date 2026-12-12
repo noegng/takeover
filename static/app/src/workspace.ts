@@ -474,7 +474,7 @@ function view(ui: Ui): string {
   <a class="skip-main" href="#main-content" data-act="skip-main">Skip to content</a>
   <header class="bar"><div class="container bar-row">
     <div class="brand-group"><a class="brand" href="#home" aria-label="Takeover home"${page === 'home' ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
-      ${page === 'project' ? (ui.project.key ? `<span class="bar-context">Jira project <strong>${esc(ui.project.key)}</strong></span>` : '') : `<a class="project-switch" href="#project">${ui.project.key ? 'Jira · ' + esc(ui.project.key) : 'About Jira integration'}</a>`}
+      ${page === 'project' ? (ui.project.key ? `<span class="bar-context">${import.meta.env.MODE === 'demo' ? 'Sample project' : 'Jira project'} <strong>${esc(ui.project.key)}</strong></span>` : '') : `<a class="project-switch" href="#project">${ui.project.key ? (import.meta.env.MODE === 'demo' ? 'Demo · ' : 'Jira · ') + esc(ui.project.key) : 'About Jira integration'}</a>`}
     </div>
     ${page === 'project' ? '<a class="project-switch" href="#home">Kafka demo →</a>' : `<nav aria-label="Kafka demo">${nav('cards','Review')}${nav('inbox','Tickets')}${nav('review','Proposal')}${nav('history','History')}${nav('agent','Agent')}</nav>`}
   </div></header>

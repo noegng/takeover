@@ -144,6 +144,8 @@ type State = {
   decisionReason: string; deciding: boolean; decisionError: string; decisionNotice: string;
 };
 
+const demo = import.meta.env?.MODE === 'demo';
+
 export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: string, onTestsChanged: () => void = () => {}): { refresh: () => void } {
   const project = esc(projectKey);
   const state: State = {
@@ -171,7 +173,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     const counts = { todo: 0, corrected: 0, confirmed: 0, all: d?.decisions.length ?? 0 };
     for (const x of d?.decisions ?? []) counts[statusOf(x)] += 1;
     const filters: [Filter, string][] = [['todo', 'To review'], ['corrected', 'Corrected'], ['confirmed', 'Confirmed'], ['all', 'All']];
-    const scope = d
+    const scope = d && !demo
       ? `<p class="loop-scope">${plural(d.decisions.length, 'decision')} read from Jira with your permissions: up to ${d.limit} recently updated ${project} tickets with a component${d.truncated ? ', limited to the newest matches' : ''}, plus tickets that already have a shared test. ${d.excluded ? `${plural(d.excluded, 'ticket')} with several components at creation ${d.excluded === 1 ? 'is' : 'are'} left out. ` : ''}Titles are shown as Jira knew them when the component was chosen.</p>`
       : '';
     return `<header class="loop-head">
@@ -182,8 +184,9 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   ${state.loading ? '<p class="project-hint" role="status">Reading decisions from Jira…</p>' : ''}
   ${state.loadError ? `<p class="project-error" role="alert">${esc(state.loadError)}</p>` : ''}
   <div class="loop-intro">
-    <h2 id="lp-h" tabindex="-1">Routing decisions recorded in Jira</h2>
-    <p>Each component below is the last one recorded in Jira for the ticket, by a person or an automation rule (the author is not read). Confirm or correct it: your answer becomes a shared test that the existing check and the Rovo action consult. No model runs on this page and nothing is written to Jira.</p>
+    <h2 id="lp-h" tabindex="-1">${demo ? 'Sample routing decisions' : 'Routing decisions recorded in Jira'}</h2>
+    ${demo ? '<p>Shared tests are simulated here. Nothing connects to Jira or Rovo. Choose a reason and save each decision to test your rule.</p>'
+      : `<p>Each component below is the last one recorded in Jira for the ticket, by a person or an automation rule (the author is not read). Confirm or correct it: your answer becomes a shared test that the existing check and the Rovo action consult. No model runs on this page and nothing is written to Jira.</p>`}
     ${scope}
   </div>
 </header>`;
@@ -214,7 +217,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     const words: Record<Verdict, string> = { pass: 'Pass', blocked: 'Blocked', untested: 'Untested' };
     const lines = s.checks.map((c) => `<li class="is-${c.verdict}"><strong>${words[c.verdict]}</strong> · ${esc(c.team)} for ${esc(s.key)}</li>`).join('');
     return `<div class="loop-check" id="lp-check" tabindex="-1" role="status">
-  <p>${esc(s.key)} saved as a shared test. The existing check, used by “Test this proposal” and the Rovo action, now answers:</p>
+  <p>${esc(s.key)} saved as a shared test. ${demo ? 'Demo check results' : 'The existing check, used by “Test this proposal” and the Rovo action, now answers'}:</p>
   ${lines ? `<ul>${lines}</ul>` : ''}${s.checkError ? `<p class="project-error">${esc(s.checkError)}</p>` : ''}
 </div>`;
   };

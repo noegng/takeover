@@ -10,6 +10,8 @@
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
     "setup": "node scripts/setup-manifest.mjs",
+    "build:public": "npm --prefix static/app run build -- --mode demo --outDir ../../dist/public --emptyOutDir",
+    "check:public": "node scripts/check-public.mjs",
     "check:project": "node scripts/check-project.mjs"
   },
   "dependencies": {

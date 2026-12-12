@@ -90,7 +90,7 @@ try {
   await p.click('#pj-inspect');
   await p.waitForSelector('#pj-reason');
   assert.match(await p.$eval('#project-host',el=>el.innerText),/Duplicate charge after retry/);
-  await p.click('input[value="Payments"]');
+  await p.click('input[name="team"][value="Payments"]');
   await p.type('#pj-reason','Payments owns retry safety when a charge is submitted twice.');
   await shot(p,'02-save','#pj-reason');
   await p.click('#pj-save');
@@ -101,12 +101,12 @@ try {
   await shot(second,'03-shared');
   await second.click('.project-test');
   await second.waitForSelector('#pj-check');
-  await second.click('input[value="Checkout"]');
+  await second.click('input[name="team"][value="Checkout"]');
   await second.click('#pj-check');
   await second.waitForSelector('.project-verdict.is-blocked');
   await shot(second,'04-block','.project-verdict');
   assert.match(await agent({issueKey:'PAY-12',team:'Checkout'},context),/^VERDICT: BLOCKED/);
-  await second.click('input[value="Payments"]');
+  await second.click('input[name="team"][value="Payments"]');
   await second.click('#pj-check');
   await second.waitForSelector('.project-verdict.is-pass');
   await shot(second,'05-pass','.project-verdict');
