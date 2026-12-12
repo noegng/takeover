@@ -10,7 +10,16 @@ How Takeover answers "does this rule or agent version respect the decisions we a
 4. **Measure.** The rule's literal words are applied to the historical titles. Only matching tickets count. For each one the table says whether the rule fixes it, already agrees, changes a decision recorded in Jira, or contradicts a shared test. No model runs.
 5. **Approve or reject.** The server repeats the measurement before it records a decision. A contradicted or unmeasured shared test blocks approval, and so does a shared test of the project that the caller cannot read with their own Jira access (the message does not reveal how many, which ticket or why). Rejection stays possible. Changing a Jira reference requires a reason. The rule, counts and reason are visible to everyone with project access, so reasons must not contain restricted details.
 
-Approval records a decision. It does not write to Jira, configure Rovo or deploy an agent.
+## Recommendations
+
+Each new approval records a decision and activates a rule in the same Forge KVS transaction. An approval from an older release remains history only. A rejection leaves active rules alone. A later approval for the same normalized term supersedes the earlier one. Pausing targets the exact activation, keeps the history and never revives an earlier rule. No operation changes Jira tickets.
+
+- **Inspect a key** to look up a ticket under the caller’s Jira permissions. A saved test takes precedence, including when title rules disagree. Otherwise Takeover checks the current title. Historical simulation still uses the title at the time of the component decision.
+- **Try a title** to test a hypothetical ticket against active rules. The title is never stored. This operation has no ticket key and cannot retrieve a saved test.
+- **Ask Rovo** which component should handle a ticket by key, or provide a proposed component for a verdict. The action invokes the same resolver as the page. Supplying an empty or invalid component gives a refusal. Omit it to request advice.
+- **Review a conflict** when matching terms point to different teams or a rule targets a removed component. Takeover recommends no team. Before approval the report lists unprotected historical tickets where the proposed term and another active term disagree. This warning only covers the measured titles. A saved test that the proposal contradicts still blocks approval.
+
+The measurement revision includes active rules, so an intervening change requires a new measurement. Concurrent approvals for a term are ordered by server timestamp and then activation ID. Reads of the active list use KVS queries. Visibility immediately after a write remains to be verified on Forge. Project access is required, with no separate approver role.
 
 ## Inside Jira
 
@@ -25,7 +34,7 @@ src/project.mjs ── asUser().requestJira on an allowlist of paths ──► J
         │  ▲
         │  └── src/jira-reader.mjs, src/replay.mjs, src/mask.mjs
         ▼
-Forge KVS (shared tests, rule decisions)
+Forge KVS (shared tests, rule decisions, active and paused rules)
 
 Rovo action check-team-decision (src/rovo.mjs) ──► the same project.mjs verdict
 ```
@@ -33,7 +42,7 @@ Rovo action check-team-decision (src/rovo.mjs) ──► the same project.mjs ve
 | Module | Role |
 |---|---|
 | `src/project.mjs` | Reads a ticket's component history **as the signed-in user**, rebuilds the title known just before the last component attribution, stores shared tests and rule decisions in Forge KVS, checks a proposed team (pass, blocked or untested). Re-checks Jira access on every call. Never writes to Jira |
-| `src/rovo.mjs` | Rovo action `check-team-decision` (GET, read-only). Returns `VERDICT: PASS`, `BLOCKED`, `UNTESTED` or `CHECK REFUSED` from `project.mjs`. No model decides the verdict |
+| `src/rovo.mjs` | Rovo action `check-team-decision` (GET, read-only). Returns a suggestion, a proposal verdict or a refusal from `project.mjs`. No model decides the verdict |
 | `src/graph.mjs` | Optional Teamwork Graph context (parent, blockers, goals) for the inspected ticket. Off unless `TAKEOVER_GRAPH=true`. Not used in any verified run |
 | `src/jira-reader.mjs`, `src/replay.mjs`, `src/mask.mjs` | Jira v3 issue and full changelog (whitelisted fields, fail-closed), strict rewind to a cutoff, masking of everything that could reveal the later decision |
 | `src/routing-loop.mjs` | Pure functions, no Jira, store or model: recurring correction patterns, the rule written from a fixed template, and the deterministic simulation of its wording on historical titles |

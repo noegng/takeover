@@ -18,7 +18,17 @@ Open the [demo](https://takeover-shopflow.vercel.app/) and follow the first thre
 4. Choose `transaction` instead. It fixes the same two tickets, SHOP-4 already agrees, and there are no conflicts. **Approve rule** is now available.
 5. Optional: open **Kafka demo →** (top right). Recorded version B scores 39/49 against 37/49 for version A, yet it breaks KAFKA-21244. Save the original Jira choice (Group Coordinator) for that ticket and B is blocked despite its higher score.
 
-No model runs during the rule check, and Takeover never writes to Jira. Approval records the team's decision only.
+No model runs during the rule check, and Takeover never writes to Jira. The live demo shows the earlier approval history. The build in this repository also uses new approvals for read-only recommendations.
+
+## Try the next ticket in the local build
+
+After step 4, approve `transaction → Payments`. Select **Try a new title** and type `Transaction failed`. Takeover recommends Payments and tells you which word matched. Try `Receipt email delayed` and it leaves the choice to you.
+
+To check a specific ticket, inspect **SHOP-4** and select **Get recommendation**. Pause the rule and repeat. SHOP-4 now has no recommendation, while SHOP-2 still recommends Payments from the test you saved. To enable the rule again, measure and approve it again. Earlier approvals stay in history until you explicitly approve a rule in this version.
+
+![The sample recommends Payments for Transaction failed and shows the active rule and Pause control](docs/images/routing-advice.png)
+
+[Mobile view](docs/images/routing-advice-mobile.png) · [How recommendations and conflicts work](docs/ARCHITECTURE.md#recommendations)
 
 ## First visit in Jira
 
@@ -65,7 +75,7 @@ The Kafka exercise inside Jira on that site, after one decision was saved. The s
 
 - **Second site: Kafka only.** SHOP is empty there, so the ticket walkthrough has not been replayed on the production install. Production was installed on one other site; nothing is known about other sites or tenants.
 - **Two accounts.** Sharing between users is tested with simulated accounts (rights and storage doubles). It has not been checked with two real Jira users. A shared test on a ticket nobody can open anymore blocks every approval, and there is no way to remove a test yet. Two people saving a correction at the same moment is not handled.
-- **Rovo.** The read-only action `check-team-decision` is shipped and tested with fakes. It has not answered on a live site.
+- **Rovo.** The local read-only action can recommend a component by ticket key or check a proposed team. Both paths were tested with simulated Jira. A live Rovo response remains unverified.
 - **Only routing by component.** The rule check compares literal words in titles, not a model's behaviour. Rewriting a rule's keyword or destination is the supported edit.
 - **Kafka figures are a small, recorded sample.** 49 cases, one 7B model, temperature 0, two identical passes of versions A and B. Categories, incidents and lines were chosen after reading the data. The scores illustrate a regression pattern. They do not measure a production agent, time saved or errors avoided.
 - **The reference can be wrong.** A Jira decision is one person's choice (15 accounts made the 49 Kafka decisions). A correction replaces it, with a reason, but is also one person's view.
@@ -82,7 +92,7 @@ npm test                # backend tests, offline, fakes for Jira, KVS, Graph and
 cd static/app
 npm ci
 npm run check           # typecheck, frontend tests, production build
-npm run dev -- --host 127.0.0.1
+npm run dev -- --host 127.0.0.1  # open /?fake-jira#project for ShopFlow
 ```
 
 `npm run build:public` (from the repository root) builds the standalone demo into `dist/public/` for static HTTPS hosting. With `CHROME_PATH` set to a local Chrome, `npm run check:public` and `npm run check:project` run the browser checks. More commands and what each one writes: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
