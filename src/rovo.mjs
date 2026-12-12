@@ -33,9 +33,11 @@ function quoted(value) {
 }
 
 function refuse(reason, mode) {
+  // Server reasons are full sentences ("Ticket not found or not accessible."): one period, not two.
+  const why = clean(reason, 200).replace(/\.+$/, '');
   return mode === 'suggest'
-    ? `SUGGESTION REFUSED: ${clean(reason, 200)}. No team was suggested; do not guess one.`
-    : `CHECK REFUSED: ${clean(reason, 200)}. No verdict was produced; do not guess one.`;
+    ? `SUGGESTION REFUSED: ${why}. No team was suggested; do not guess one.`
+    : `CHECK REFUSED: ${why}. No verdict was produced; do not guess one.`;
 }
 
 /** Rovo passes the invoking user's accountId in the function context; without it nothing runs as a known user. */

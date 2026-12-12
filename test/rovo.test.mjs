@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRovoCheck } from '../src/rovo.mjs';
+import { runRovoScenario } from '../scripts/verify-rovo.mjs';
 
 const USER = { accountId: '5b10ac8d82e05b22cc7d4ef5' };
 const ON_ISSUE = { jira: { issueKey: 'KAFKA-7', projectKey: 'KAFKA', projectId: '10001' } };
@@ -225,7 +226,7 @@ test('an incoherent or unexpected suggestion is refused, never phrased as a team
     assert.match(out, /^SUGGESTION REFUSED: the suggestion returned an unexpected answer\. No team was suggested; do not guess one\.$/, JSON.stringify(answer));
   }
   assert.match(await createRovoCheck(fakeProject({ ok: false, error: 'Unknown request.' }))({ context: ON_ISSUE }, USER),
-    /^SUGGESTION REFUSED: Unknown request\.\. No team was suggested/);
+    /^SUGGESTION REFUSED: Unknown request\. No team was suggested/);
   const thrown = await createRovoCheck(fakeProject(new Error('kvs token abc')))({ context: ON_ISSUE }, USER);
   assert.match(thrown, /^SUGGESTION REFUSED: the routing advice could not be read/);
   assert.ok(!thrown.includes('abc'));
@@ -300,4 +301,36 @@ test('a component containing quotes keeps its exact identity for the server chec
   const result = await createRovoCheck(project)({ context: ON_ISSUE, team }, USER);
   assert.equal(project.calls[0].payload.team, team);
   assert.match(result, /^VERDICT: PASS\. Team "Data 'East'" for KAFKA-7/);
+});
+
+// ---- Offline rehearsal of docs/ROVO.md: the real handler on the ShopFlow project service (scripts/verify-rovo.mjs) ----
+
+test('a refusal reason that ends with a period is not followed by a second one', async () => {
+  const out = await createRovoCheck(fakeProject({ ok: false, error: 'Ticket not found or not accessible.' }))({ team: 'Platform', context: ON_ISSUE }, USER);
+  assert.equal(out, 'CHECK REFUSED: Ticket not found or not accessible. No verdict was produced; do not guess one.');
+});
+
+test('ShopFlow rehearsal: test verdicts on SHOP-2, rule advice on SHOP-4, pause, then refusals', async () => {
+  const lines = Object.fromEntries((await runRovoScenario()).map(({ step, line }) => [step, line]));
+  assert.deepEqual(lines, {
+    'test-blocked': 'VERDICT: BLOCKED. Team "Checkout" for SHOP-2 is blocked: it does not match the team decision.',
+    'test-pass': 'VERDICT: PASS. Team "Payments" for SHOP-2 passes: it matches the team decision.',
+    'rule-suggest': 'SUGGESTION: TEAM "Payments" for SHOP-4. Source: approved title rule "transaction". No protected test covers this ticket.',
+    'rule-blocked': 'VERDICT: BLOCKED. Team "Checkout" for SHOP-4 does not match approved title rule "transaction", which recommends team "Payments". No protected test covers this ticket.',
+    'paused-suggest': 'SUGGESTION: NONE for SHOP-4. No protected test or approved rule covers it; a person must choose the team. Do not guess one.',
+    'paused-check': 'VERDICT: UNTESTED. Team "Checkout" for SHOP-4 is untested: no team decision covers this ticket yet.',
+    'test-survives-pause': 'SUGGESTION: TEAM "Payments" for SHOP-2. Source: a protected test recorded on this ticket.',
+    'refused-no-user': 'CHECK REFUSED: no reliable user context (missing accountId), so Jira permissions cannot be applied. No verdict was produced; do not guess one.',
+    'refused-hidden-project': 'SUGGESTION REFUSED: project SECRET not found or not visible to you. No team was suggested; do not guess one.',
+    'refused-hidden-ticket': 'CHECK REFUSED: Ticket not found or not accessible. No verdict was produced; do not guess one.',
+  });
+});
+
+test('docs/ROVO.md quotes every rehearsal prompt and action line verbatim', async () => {
+  const doc = readFileSync(new URL('../docs/ROVO.md', import.meta.url), 'utf8');
+  for (const { step, prompt, line } of await runRovoScenario()) {
+    assert.ok(doc.includes(prompt), `${step}: prompt missing from docs/ROVO.md`);
+    assert.ok(doc.includes(line), `${step}: action line missing from docs/ROVO.md`);
+  }
+  assert.ok(doc.includes('Takeover team checker'), 'names the agent declared in the manifest');
 });
