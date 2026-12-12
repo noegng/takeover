@@ -1,8 +1,7 @@
 // Forge entry point (manifest: `function.handler: index.handler`). Wiring only: the logic lives in
 // the .mjs modules next to it and is unit-tested with fakes.
-import Resolver from '@forge/resolver';
+import resolverModule from '@forge/resolver';
 import api, { assumeTrustedRoute } from '@forge/api';
-import { chat } from '@forge/llm';
 import { createForgeDeps } from './forge-adapter.mjs';
 import { createResolver } from './resolver.mjs';
 
@@ -11,6 +10,8 @@ import { createTicketGraph } from './graph.mjs';
 import { createProject } from './project.mjs';
 import { createRovoCheck } from './rovo.mjs';
 
+// The optional replay client needs a Forge runtime and must only load after the billing gate.
+const chat = async prompt => (await import('@forge/llm')).chat(prompt);
 const deps = createForgeDeps({ api, assumeTrustedRoute, chat, env: process.env });
 const store = {
   get: key => kvs.get(key),
@@ -24,5 +25,7 @@ const graph = process.env.TAKEOVER_GRAPH === 'true'
   ? createTicketGraph((query, variables, operation) => api.asUser().requestTeamworkGraph(query, variables, operation))
   : undefined;
 const project = createProject({ request: deps.requestJira, store, graph });
+// Node ESM wraps the CommonJS constructor in .default. Some bundlers already unwrap it.
+const Resolver = resolverModule.default ?? resolverModule;
 export const handler = createResolver(Resolver, deps, project);
 export const rovoCheck = createRovoCheck(project, deps.requestJira);
