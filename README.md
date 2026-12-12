@@ -1,6 +1,31 @@
-> For Takeover, start with the [repository guide](../README.md). The instructions below describe the earlier Skill Replay lab. Leave billed calls disabled.
+# Takeover
 
-# Skill Replay — Forge backend
+Takeover turns Jira routing decisions into tests for the next version of an agent. A reviewer can spot a regression even when the overall score improves.
+
+## Run locally
+
+Use Node.js 24. From the repository root, run
+
+```sh
+npm ci
+npm test
+cd static/app
+npm ci
+npm run build
+npm run dev -- --host 127.0.0.1
+```
+
+Open the address printed by Vite. Choose **Start reviewing**, select the Jira team for KAFKA-21298 and save a reason. Open **Proposal**. Version B matches 39 of 49 historical Jira decisions, up from 37. It fixes three tickets and breaks one. Open KAFKA-21244, save the original Jira choice with a reason and return to the proposal. The failed test prevents activation.
+
+The walkthrough uses bundled answers and browser storage. It needs no Atlassian account or model. Some frontend provenance tests and recording scripts require separate research archives excluded from this repository.
+
+## Forge integration
+
+The project page reads Jira history as the signed-in user and saves shared component expectations in Forge KVS. A manual check and a read-only Rovo action compare a proposed team with a saved decision. Neither changes Jira. Teamwork Graph context is optional and disabled by default. These integrations have been tested offline with simulated services. Live verification is pending.
+
+## Earlier Skill Replay lab
+
+Leave billed model calls disabled. The following reference applies only to the original replay resolver.
 
 A Jira project page (Custom UI, built separately in `static/app`) calls one resolver, `runReplay`.
 It reads a ticket **as the signed-in user**, rewinds it to a cutoff, hides everything that could reveal the
