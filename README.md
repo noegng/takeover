@@ -90,14 +90,13 @@ The tests check the displayed JSON against these fixtures, not against the JSON 
 
 No script writes outside the repository unless you point `FRAMES_DIR` there. Before 12 December 2026, `check:project` and `demo-cut` wrote to `../../design/validation/`, outside the checkout.
 
-## Install on a Jira site (not done; needs you)
+## Prepare Forge locally
 
-1. Install the Forge CLI (`npm install -g @forge/cli`) and run `forge login`.
-2. Get an app id (`ari:cloud:ecosystem::app/<uuid>`) with `forge register`. Not run here.
-3. `cd static/app && npm run build`, then from the root `npm run setup -- --app-id <id>`.
-4. `forge lint`, `forge deploy`, `forge install` on your site, accept the `read:jira-work` and `storage:app` consent, open a project → **Takeover**.
+Run `npm run setup -- --prepare-registration` once from a fresh checkout. This creates a Git-ignored manifest without an app ID or Forge LLM. It preserves any existing manifest and makes no network requests. For an already registered app, use `npm run setup -- --app-id <ari>` instead.
 
-Registering an app may involve accepting Atlassian terms and, for some Forge services, billing. Nothing here makes a billed model call by default.
+Registration is a separate account action. Review the [billing terms](https://developer.atlassian.com/platform/forge/developer-space/billing-for-developer-spaces/) before proceeding. Development usage can incur charges. If you require a guaranteed zero spend, stop after local preparation.
+
+For an authorized new registration, use the repository's local CLI, `./node_modules/.bin/forge register Takeover`, from the root once. It writes the issued ID into the manifest. Build the UI before linting and deploying. A development installation has yet to be verified.
 
 ## Limits
 

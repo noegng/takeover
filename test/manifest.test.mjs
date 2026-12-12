@@ -57,6 +57,7 @@ test('arguments: flag or environment, nothing else', () => {
   assert.equal(parseArgs(['--app-id', ID], { FORGE_APP_ID: 'other' }), ID);
   assert.equal(parseArgs([], {}), undefined);
   assert.throws(() => parseArgs(['--app-id'], {}), SetupError);
+  assert.throws(() => parseArgs(['--unknown'], { FORGE_APP_ID: ID }), SetupError);
   assert.throws(() => parseArgs(['--app-id', ID, '--force'], {}), SetupError);
 });
 
@@ -114,4 +115,23 @@ test('the rendered Takeover manifest passes the Forge schema offline', async () 
       }
     }
   } finally { rmSync(dir, {recursive:true,force:true}); }
+});
+
+test('offline registration preparation omits the app id and LLM and never overwrites a manifest', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'takeover-register-'));
+  try {
+    cpSync(new URL('scripts', REPO), join(dir,'scripts'), {recursive:true});
+    cpSync(new URL('manifest.template.yml', REPO), join(dir,'manifest.template.yml'));
+    const args = [join(dir,'scripts/setup-manifest.mjs'), '--prepare-registration'];
+    const run = () => spawnSync(process.execPath, args, {encoding:'utf8', env:{PATH:process.env.PATH}});
+    const first = run();
+    assert.equal(first.status, 0, first.stderr);
+    const path = join(dir,'manifest.yml');
+    const text = readFileSync(path, 'utf8');
+    assert.match(text, /jira:projectPage:/);
+    assert.match(text, /nodejs24.x/);
+    assert.doesNotMatch(text, /__FORGE_APP_ID__|^  id:|^  llm:/m);
+    assert.equal(run().status, 1);
+    assert.equal(readFileSync(path,'utf8'), text);
+  } finally { rmSync(dir, {recursive:true, force:true}); }
 });

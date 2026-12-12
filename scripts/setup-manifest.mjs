@@ -2,7 +2,7 @@
 // Renders manifest.yml from manifest.template.yml with the REAL app id issued by `forge register`.
 // Usage: node scripts/setup-manifest.mjs --app-id ari:cloud:ecosystem::app/<uuid>
 //    or: FORGE_APP_ID=ari:cloud:ecosystem::app/<uuid> node scripts/setup-manifest.mjs
-// Never invents an id: without a well-formed one it stops. Makes no network call and deploys nothing.
+// --prepare-registration writes an unregistered manifest offline. No network or deployment.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 export const PLACEHOLDER = '__FORGE_APP_ID__';
@@ -38,15 +38,26 @@ export function takeoverTemplate(template) {
 
 export function parseArgs(argv, env = {}) {
   const i = argv.indexOf('--app-id');
-  const extra = argv.filter((arg, index) => index !== i && index !== i + 1);
+  const extra = i === -1 ? argv : argv.filter((arg, index) => index !== i && index !== i + 1);
   if (extra.length > 0 || (i !== -1 && argv[i + 1] === undefined)) throw new SetupError('usage: setup-manifest --app-id <ari:cloud:ecosystem::app/uuid>');
   return i === -1 ? env.FORGE_APP_ID : argv[i + 1];
 }
 
 export function main(argv, env, root, log, scopes = []) {
-  const appId = parseArgs(argv, env);
-  const template = readFileSync(new URL('manifest.template.yml', root), 'utf8');
-  const manifest = renderManifest(takeoverTemplate(template), appId, scopes);
+  const template = takeoverTemplate(readFileSync(new URL('manifest.template.yml', root), 'utf8'));
+  if (argv.length === 1 && argv[0] === '--prepare-registration') {
+    const draft = template.replace(`  id: '${PLACEHOLDER}'`, '');
+    if (draft === template || draft.includes(PLACEHOLDER)) throw new SetupError('Unexpected app id template.');
+    try {
+      writeFileSync(new URL('manifest.yml', root), draft.trimEnd() + '\n', { flag: 'wx' });
+    } catch (error) {
+      if (error.code === 'EEXIST') throw new SetupError('Keeping existing manifest.yml. Nothing changed.');
+      throw error;
+    }
+    log('Prepared manifest.yml without an app id or Forge LLM. No registration or deployment performed.');
+    return;
+  }
+  const manifest = renderManifest(template, parseArgs(argv, env), scopes);
   writeFileSync(new URL('manifest.yml', root), manifest);
   log('manifest.yml written.');
   if (!existsSync(new URL('static/app/dist/index.html', root))) {
