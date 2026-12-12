@@ -3,7 +3,8 @@
  * They are injected so this file is testable without the Forge runtime.
  */
 
-// The only reads the backend performs: one issue (whitelisted fields) and its changelog pages.
+// All paths come from the project reader or replay lab, never directly from the UI.
+const PROJECT_PATH = /^\/rest\/api\/3\/project\/[A-Z][A-Z0-9_]*(?:\/components)?$/;
 const ALLOWED_PATH = /^\/rest\/api\/3\/issue\/[A-Za-z0-9_-]+(?:\/changelog\?startAt=\d+&maxResults=\d+|\?fields=[a-z,]+)$/;
 
 /**
@@ -20,7 +21,7 @@ export function createForgeDeps({ api, assumeTrustedRoute, chat, env = {} }) {
     allowBilled: env.SKILL_REPLAY_ALLOW_BILLED === 'true',
     /** GET as the user who opened the page: Jira permissions of that user apply, the app never reads for itself. */
     async requestJira(path) {
-      if (typeof path !== 'string' || !ALLOWED_PATH.test(path)) throw new Error(`refusing Jira path: ${String(path).slice(0, 80)}`);
+      if (typeof path !== 'string' || !(ALLOWED_PATH.test(path) || PROJECT_PATH.test(path))) throw new Error(`refusing Jira path: ${String(path).slice(0, 80)}`);
       // `route` cannot build a path from a ready string; the pattern above is what makes it trustworthy.
       return api.asUser().requestJira(assumeTrustedRoute(path), { headers: { Accept: 'application/json' } });
     },

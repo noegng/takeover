@@ -1,3 +1,5 @@
+import { mountProject } from './project-view.ts';
+import type { ProjectConnection } from './project-bridge.ts';
 import { teamName } from './teams.ts';
 import { localTime, versionName } from './version-name.ts';
 export { versionName } from './version-name.ts';
@@ -193,6 +195,7 @@ export function returnRow(previous: string[], key: string, visible: string[]) {
 }
 
 interface Ui {
+  project: ProjectConnection;
   queue: string[];
   missingReason: boolean;
   deck: ReturnType<typeof freshDeck>;
@@ -226,11 +229,11 @@ const team = (t: string) => `<span class="team">${esc(teamName(t) || 'none')}</s
 const stamp = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const OUTCOME: Record<Outcome, string> = { conflict: 'Fails your test', broken: 'Broken', fixed: 'Fixed', moved: 'Still wrong' };
 
-export function render(root: HTMLElement, vm: ViewModel, act: (action: Action) => void): void {
+export function render(root: HTMLElement, vm: ViewModel, act: (action: Action) => void, project: ProjectConnection): void {
   let ui = uis.get(root);
   if (!ui) {
     ui = {
-      deck: freshDeck(), queue: [], missingReason: false, ...restoreInbox(), returnTo: 'inbox',
+      project, deck: freshDeck(), queue: [], missingReason: false, ...restoreInbox(), returnTo: 'inbox',
       vm, act, selected: route() === 'ticket' ? location.hash.slice(1) : INCIDENT, editing: false, changing: null, unfold: false, text: vm.draft, lastDraft: vm.draft, generated: false, prevBusy: vm.busy,
       reason: '', historyLength: vm.state.history.length, team: {}, why: {}, confirmReset: false, resetTimer: undefined, focus: null,
     };
@@ -287,6 +290,8 @@ function paint(root: HTMLElement, ui: Ui): void {
   const tpl = document.createElement('template');
   tpl.innerHTML = view(ui);
   patchChildren(host, tpl.content);
+  const live = host.querySelector<HTMLElement>('#project-host');
+  if (live && !live.firstChild) mountProject(live, ui.project.call, ui.project.key);
   const slot = host.querySelector('#agent-tools');
   if (import.meta.env.DEV && slot) {
     const active = ui.vm.state.active;
@@ -398,7 +403,7 @@ function cards(ui: Ui): string {
 
 function route() {
   const part = location.hash.slice(1);
-  if (part === 'home') return 'home';
+  if (part === 'project' || part === 'home') return part;
   if (!part || part === 'cards') return 'cards';
   if (CASE.has(part)) return 'ticket';
   if (part === 'review' || part === 'history' || part === 'agent') return part;
@@ -417,7 +422,9 @@ function view(ui: Ui): string {
   const heading = (title: string, detail: string) => `<header class="page-head">
     <h1 tabindex="-1" id="ws-title">${esc(title)}</h1><p>${esc(detail)}</p></header>`;
   let content = '';
-  if (page === 'home') {
+  if (page === 'project') {
+    content = '<div id="project-host"></div>';
+  } else if (page === 'home') {
     content = homePage(pending.length, started, vm.localAvailable);
   } else if (page === 'cards') {
     content = cards(ui);
@@ -463,12 +470,14 @@ function view(ui: Ui): string {
   }
   return `<div class="binding" aria-hidden="true">${'<i></i>'.repeat(16)}</div>
   <header class="bar"><div class="container bar-row">
-    <a class="brand" href="#home" aria-label="Takeover home"${page === 'home' ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
-    <nav aria-label="Workspace">${nav('cards','Review')}${nav('inbox','Tickets')}${nav('review','Proposal')}${nav('history','History')}${nav('agent','Agent')}</nav>
+    <div class="brand-group"><a class="brand" href="#home" aria-label="Takeover home"${page === 'home' ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
+      ${page === 'project' ? '<a class="project-switch" href="#home">Kafka demo →</a>' : `<a class="project-switch" href="#project">${ui.project.key ? 'Jira · ' + esc(ui.project.key) : 'Open in Jira'} ↗</a>`}
+    </div>
+    ${page === 'project' ? '' : `<nav aria-label="Kafka demo">${nav('cards','Review')}${nav('inbox','Tickets')}${nav('review','Proposal')}${nav('history','History')}${nav('agent','Agent')}</nav>`}
   </div></header>
   <main class="container daily ${page === 'cards' ? 'cards-page' : ''}" data-key="${page}">
-    <div aria-live="polite">${ui.confirmReset ? '<p class="notice">Press Confirm reset within 12 seconds to clear local decisions and drafts.</p>' : ''}${vm.notice && !vm.notice.startsWith('Saved. Future proposals') && (page !== 'cards' || vm.notice.startsWith('Storage')) ? `<p class="notice">${esc(vm.notice)}</p>` : ''}</div>
-    <div role="alert" tabindex="-1">${vm.error ? `<p class="error">${esc(vm.error)}</p>` : ''}</div>
+    <div aria-live="polite">${page === 'project' ? '' : ui.confirmReset ? '<p class="notice">Press Confirm reset within 12 seconds to clear local decisions and drafts.</p>' : ''}${page !== 'project' && vm.notice && !vm.notice.startsWith('Saved. Future proposals') && (page !== 'cards' || vm.notice.startsWith('Storage')) ? `<p class="notice">${esc(vm.notice)}</p>` : ''}</div>
+    <div role="alert" tabindex="-1">${page !== 'project' && vm.error ? `<p class="error">${esc(vm.error)}</p>` : ''}</div>
     ${vm.busy && page !== 'review' ? '<a href="#review" class="jump">Work in progress · View or stop</a>' : ''}
     ${content}
   </main>`;
@@ -913,6 +922,7 @@ function bind(root: HTMLElement, ui: Ui): void {
 
   root.addEventListener('input', (event) => {
     const el = event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+    if (el.closest('#project-host')) return;
     if (el.id === 'quick-reason') {
       ui.deck.reason = el.value;
       saveRound(ui.deck);
@@ -1027,7 +1037,7 @@ function patchNode(node: Node, next: Node): void {
     if (node.value !== value) node.value = value;
     return;
   }
-  if (node.id === 'agent-tools') return;
+  if (node.id === 'agent-tools' || node.id === 'project-host') return;
   patchChildren(node, next);
   if (node instanceof HTMLInputElement) {
     const value = next.getAttribute('value') ?? '';

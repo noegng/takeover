@@ -1,0 +1,421 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mountProject } from './project-view.ts';
+
+type Payload = Record<string, unknown>;
+type Reply = unknown;
+type Handler = (payload: Payload) => Reply | Promise<Reply>;
+type Fake = { type: string; target?: unknown; preventDefault?: () => void };
+
+const ticket = (extra: Record<string, unknown> = {}) => ({
+  key: 'KAFKA-12', title: 'Consumer stalls after rebalance', at: null, from: null, to: null,
+  teams: ['clients', 'streams'], revision: 'r1', ...extra,
+});
+const saved = (key = 'KAFKA-9', team = 'streams', reason = 'Owned by streams', at = '2026-12-10T09:30:00Z') => ({ key, team, reason, at });
+
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/\s+/g, ' ');
+const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+};
+
+function setup(handler: Handler, projectKey = 'KAFKA') {
+  const calls: Payload[] = [];
+  const invoke = (payload: Payload) => { calls.push(payload); return Promise.resolve(handler(payload)); };
+  const listeners: { type: string; fn: (event: Fake) => void }[] = [];
+  const focused: string[] = [];
+  // The page skeleton holds empty `data-region` slots; each region is drawn on its own, so the markup is their sum.
+  const regions = new Map<string, { innerHTML: string; focus: () => void }>();
+  let frame = '';
+  const host = {
+    get innerHTML() {
+      return frame.replace(/<div data-region="([^"]+)"><\/div>/g, (_, name: string) => regions.get(name)?.innerHTML ?? '');
+    },
+    set innerHTML(html: string) { frame = html; regions.clear(); },
+    addEventListener(type: string, fn: (event: Fake) => void, options?: { signal?: AbortSignal }) {
+      const entry = { type, fn };
+      listeners.push(entry);
+      options?.signal?.addEventListener('abort', () => { listeners.splice(listeners.indexOf(entry), 1); });
+    },
+    querySelector(selector: string) {
+      const name = /^\[data-region="([^"]+)"\]$/.exec(selector)?.[1];
+      if (!name) return { focus: () => { focused.push(selector); } };
+      if (!regions.has(name)) regions.set(name, { innerHTML: '', focus: () => { focused.push(selector); } });
+      return regions.get(name)!;
+    },
+  };
+  const fire = (event: Fake) => { for (const l of [...listeners].filter((l) => l.type === event.type)) l.fn(event); };
+  /** A control the way the browser reports it: `closest` finds itself for the selectors it matches. */
+  const control = (selectors: string[], props: Record<string, unknown>) => {
+    const el: Record<string, unknown> = { dataset: {}, ...props };
+    el.closest = (selector: string) => (selectors.includes(selector) ? el : null);
+    return el;
+  };
+  const click = (act: string, data: Record<string, string> = {}) =>
+    fire({ type: 'click', target: control(['[data-act]'], { dataset: { act, ...data } }) });
+  const type = (name: string, value: string) => fire({ type: 'input', target: control([], { name, value }) });
+  const choose = (value: string) => fire({ type: 'change', target: control([], { name: 'team', value }) });
+  const submit = (form: string) => {
+    let prevented = false;
+    fire({ type: 'submit', target: control(['form[data-form]'], { dataset: { form } }), preventDefault: () => { prevented = true; } });
+    return () => prevented;
+  };
+  const mount = () => mountProject(host as unknown as HTMLElement, invoke, projectKey);
+  mount();
+  return { host, calls, focused, click, type, choose, submit, mount, listeners };
+}
+
+/** Mount, let the first list land, and open one ticket. */
+async function withTicket(handler: Handler = () => ({ ok: true, tests: [] })) {
+  const base: Handler = (p) => (p.op === 'inspect' ? { ok: true, ticket: ticket() } : handler(p));
+  const s = setup(base);
+  await tick();
+  s.type('ticket', 'kafka-12');
+  s.submit('ticket');
+  await tick();
+  return s;
+}
+
+test('outside Forge there is no project: it says so, links to the cards and calls nothing', async () => {
+  for (const key of ['', '   ']) {
+    const s = setup(() => { throw new Error('must not be called'); }, key);
+    await tick();
+    assert.equal(s.calls.length, 0);
+    assert.match(s.host.innerHTML, /<h1 id="ws-title" tabindex="-1">/);
+    assert.match(text(s.host.innerHTML), /only inside Jira/);
+    assert.match(s.host.innerHTML, /href="#cards"/);
+    assert.doesNotMatch(s.host.innerHTML, /<form|<input|KAFKA-/);
+  }
+});
+
+test('inside Forge the list loads by itself while the ticket form is already usable', async () => {
+  const gate = deferred<Reply>();
+  const s = setup(() => gate.promise);
+  assert.deepEqual(s.calls, [{ op: 'list' }]);
+  assert.match(s.host.innerHTML, /<h1 id="ws-title" tabindex="-1">[^<]*KAFKA/);
+  assert.match(text(s.host.innerHTML), /Loading shared tests/);
+  assert.match(s.host.innerHTML, /<form[^>]*data-form="ticket"/);
+  gate.resolve({ ok: true, tests: [saved()] });
+  await tick();
+  assert.doesNotMatch(text(s.host.innerHTML), /Loading shared tests/);
+});
+
+test('the team list shows ticket, component, reason and date, each opening the test', async () => {
+  const s = setup(() => ({ ok: true, tests: [saved('KAFKA-9', 'streams', 'Owned by streams', '2026-12-10T09:30:00Z')] }));
+  await tick();
+  const t = text(s.host.innerHTML);
+  assert.match(t, /KAFKA-9/);
+  assert.match(t, /Streams/);
+  assert.match(t, /Owned by streams/);
+  assert.match(t, /10 Dec 2026/);
+  assert.match(s.host.innerHTML, /data-act="open"[^>]*data-key="KAFKA-9"/);
+  assert.match(s.host.innerHTML, /data-act="refresh"/);
+});
+
+test('an empty list explains what a shared test is instead of drawing a table', async () => {
+  const s = setup(() => ({ ok: true, tests: [] }));
+  await tick();
+  assert.match(text(s.host.innerHTML), /No shared tests yet/);
+  assert.doesNotMatch(s.host.innerHTML, /data-act="open"/);
+});
+
+test('every failure of the list is an alert with a way to retry: refusal, bad shape, rejection, non-Error', async () => {
+  const replies: Array<() => unknown> = [
+    () => ({ ok: false, error: 'Jira is unreachable' }),
+    () => ({ ok: true, tests: 'nope' }),
+    () => ({ ok: true, tests: [{ key: 1 }] }),
+    () => null,
+    () => Promise.reject(new Error('Network down')),
+    () => Promise.reject('boom'),
+    () => { throw new Error('invoke threw'); },
+  ];
+  for (const reply of replies) {
+    const s = setup(reply);
+    await tick();
+    assert.match(s.host.innerHTML, /role="alert"/, String(reply));
+    assert.match(s.host.innerHTML, /data-act="refresh"/);
+  }
+  const s = setup(() => ({ ok: false, error: 'Jira is unreachable' }));
+  await tick();
+  assert.match(text(s.host.innerHTML), /Jira is unreachable/);
+});
+
+test('data from Jira never becomes markup', async () => {
+  const evil = '<img src=x onerror="alert(1)">';
+  const s = setup((p) => p.op === 'list'
+    ? { ok: true, tests: [saved('K-1', 'a"><script>', evil)] }
+    : { ok: true, ticket: ticket({ key: 'K-1', title: evil, teams: ['x"><b>'], from: evil, to: '<i>' }) });
+  await tick();
+  s.click('open', { key: 'K-1' });
+  await tick();
+  assert.doesNotMatch(s.host.innerHTML, /<img|<script|<b>|<i>/);
+  assert.match(text(s.host.innerHTML), /onerror/);
+});
+
+test('inspect: a key is normalised and validated before anything is sent', async () => {
+  const s = setup((p) => (p.op === 'inspect' ? { ok: true, ticket: ticket() } : { ok: true, tests: [] }));
+  await tick();
+  s.type('ticket', '12');
+  const prevented = s.submit('ticket');
+  assert.equal(prevented(), true);
+  assert.equal(s.calls.length, 1, 'only the list call');
+  assert.match(s.host.innerHTML, /aria-invalid="true"/);
+  assert.match(text(s.host.innerHTML), /KAFKA-12/);
+  s.type('ticket', ' kafka-12 ');
+  s.submit('ticket');
+  await tick();
+  assert.deepEqual(s.calls[1], { op: 'inspect', key: 'KAFKA-12' });
+});
+
+test('an inspected ticket shows its current title and the components to choose from', async () => {
+  const s = await withTicket();
+  const t = text(s.host.innerHTML);
+  assert.match(t, /KAFKA-12/);
+  assert.match(t, /Consumer stalls after rebalance/);
+  assert.match(t, /Current title/);
+  assert.match(t, /has not changed component/);
+  assert.match(s.host.innerHTML, /<input type="radio" name="team" value="clients"/);
+  assert.match(s.host.innerHTML, /<input type="radio" name="team" value="streams"/);
+});
+
+test('a ticket that changed component shows the title as Jira knew it just before the change', async () => {
+  const s = setup((p) => p.op === 'inspect'
+    ? { ok: true, ticket: ticket({ at: '2026-11-03T08:00:00Z', from: 'clients', to: 'streams', title: 'Old wording' }) }
+    : { ok: true, tests: [] });
+  await tick();
+  s.type('ticket', 'KAFKA-12');
+  s.submit('ticket');
+  await tick();
+  const t = text(s.host.innerHTML);
+  assert.match(t, /Title just before the change on 3 Nov 2026/);
+  assert.match(t, /Old wording/);
+  assert.match(t, /Clients to Streams/);
+  assert.doesNotMatch(t, /Current title/);
+});
+
+test('a ticket without components cannot be saved and says why', async () => {
+  const s = setup((p) => p.op === 'inspect' ? { ok: true, ticket: ticket({ teams: [] }) } : { ok: true, tests: [] });
+  await tick();
+  s.type('ticket', 'KAFKA-12');
+  s.submit('ticket');
+  await tick();
+  assert.match(text(s.host.innerHTML), /no component to choose/i);
+  assert.doesNotMatch(s.host.innerHTML, /type="radio"/);
+});
+
+test('an inspect failure keeps the typed key and shows the reason', async () => {
+  const s = setup((p) => p.op === 'inspect' ? { ok: false, error: 'KAFKA-99 does not exist' } : { ok: true, tests: [] });
+  await tick();
+  s.type('ticket', 'KAFKA-99');
+  s.submit('ticket');
+  await tick();
+  assert.match(s.host.innerHTML, /role="alert"/);
+  assert.match(text(s.host.innerHTML), /KAFKA-99 does not exist/);
+  assert.match(s.host.innerHTML, /name="ticket" value="KAFKA-99"/);
+});
+
+test('saving explains who sees the test, needs a component and a reason, then reloads the list', async () => {
+  const s = await withTicket();
+  assert.match(text(s.host.innerHTML), /visible to everyone/i);
+  s.submit('proposal');
+  assert.equal(s.calls.filter((c) => c.op === 'save').length, 0);
+  assert.match(text(s.host.innerHTML), /Choose a component/);
+  s.choose('streams');
+  s.submit('proposal');
+  assert.equal(s.calls.filter((c) => c.op === 'save').length, 0);
+  assert.match(text(s.host.innerHTML), /Write the reason/);
+  s.type('reason', '  Owned by streams  ');
+  s.submit('proposal');
+  await tick();
+  assert.deepEqual(s.calls.filter((c) => c.op === 'save'), [{ op: 'save', key: 'KAFKA-12', team: 'streams', reason: 'Owned by streams', revision: 'r1' }]);
+  assert.deepEqual(s.calls.at(-1), { op: 'list' }, 'the list is reloaded after the save');
+  assert.match(text(s.host.innerHTML), /Saved/);
+});
+
+test('a refused save keeps what was typed, shows the reason and does not reload the list', async () => {
+  const s = await withTicket((p) => (p.op === 'save' ? { ok: false, error: 'The ticket changed. Inspect it again.' } : { ok: true, tests: [] }));
+  s.choose('clients');
+  s.type('reason', 'Client library bug');
+  s.submit('proposal');
+  await tick();
+  assert.match(text(s.host.innerHTML), /The ticket changed/);
+  assert.match(s.host.innerHTML, /role="alert"/);
+  assert.match(s.host.innerHTML, /value="clients" checked/);
+  assert.match(s.host.innerHTML, /Client library bug<\/textarea>/);
+  assert.equal(s.calls.filter((c) => c.op === 'list').length, 1, 'no reload');
+});
+
+test('a save whose reload fails still says it was saved, and offers the refresh', async () => {
+  let lists = 0;
+  const s = await withTicket((p) => {
+    if (p.op === 'save') return { ok: true };
+    if (p.op === 'list') return ++lists === 1 ? { ok: true, tests: [] } : { ok: false, error: 'Jira is slow' };
+    return { ok: true };
+  });
+  s.choose('clients');
+  s.type('reason', 'Client library bug');
+  s.submit('proposal');
+  await tick();
+  const t = text(s.host.innerHTML);
+  assert.match(t, /Saved/);
+  assert.match(t, /could not be refreshed/);
+  assert.match(t, /Jira is slow/);
+});
+
+test('a second click while a save is running sends nothing more', async () => {
+  const gate = deferred<Reply>();
+  const s = await withTicket((p) => (p.op === 'save' ? gate.promise : { ok: true, tests: [] }));
+  s.choose('clients');
+  s.type('reason', 'Client library bug');
+  s.submit('proposal');
+  s.submit('proposal');
+  s.click('check');
+  assert.equal(s.calls.filter((c) => c.op === 'save').length, 1);
+  assert.equal(s.calls.filter((c) => c.op === 'check').length, 0);
+  assert.match(s.host.innerHTML, /aria-busy="true"/);
+  gate.resolve({ ok: true });
+  await tick();
+  assert.doesNotMatch(s.host.innerHTML, /aria-busy="true"/);
+});
+
+test('check tests a manual proposal and spells out each verdict in words', async () => {
+  const verdicts = {
+    pass: /Pass/,
+    blocked: /Blocked/,
+    untested: /Untested/,
+  } as const;
+  for (const [verdict, expected] of Object.entries(verdicts)) {
+    const s = await withTicket((p) => (p.op === 'check' ? { ok: true, verdict } : { ok: true, tests: [] }));
+    s.click('check');
+    assert.equal(s.calls.filter((c) => c.op === 'check').length, 0, 'a component is needed first');
+    assert.match(text(s.host.innerHTML), /Choose a component/);
+    s.choose('streams');
+    s.click('check');
+    await tick();
+    assert.deepEqual(s.calls.at(-1), { op: 'check', key: 'KAFKA-12', team: 'streams' });
+    const t = text(s.host.innerHTML);
+    assert.match(t, expected, verdict);
+    assert.match(t, /Streams/);
+  }
+});
+
+test('check with an unknown verdict or a refusal is an error, never a pass', async () => {
+  for (const reply of [{ ok: true, verdict: 'maybe' }, { ok: true }, { ok: false, error: 'No tests to check against' }]) {
+    const s = await withTicket((p) => (p.op === 'check' ? reply : { ok: true, tests: [] }));
+    s.choose('streams');
+    s.click('check');
+    await tick();
+    assert.match(s.host.innerHTML, /role="alert"/);
+    assert.doesNotMatch(text(s.host.innerHTML), /Pass/);
+  }
+});
+
+test('opening a test inspects its ticket and fills in the component and reason it was saved with', async () => {
+  const s = setup((p) => p.op === 'inspect'
+    ? { ok: true, ticket: ticket({ key: 'KAFKA-9' }) }
+    : { ok: true, tests: [saved('KAFKA-9', 'streams', 'Owned by streams')] });
+  await tick();
+  s.click('open', { key: 'KAFKA-9' });
+  await tick();
+  assert.deepEqual(s.calls.at(-1), { op: 'inspect', key: 'KAFKA-9' });
+  assert.match(s.host.innerHTML, /value="streams" checked/);
+  assert.match(s.host.innerHTML, /Owned by streams<\/textarea>/);
+});
+
+test('refresh asks for the list again', async () => {
+  const s = setup(() => ({ ok: true, tests: [] }));
+  await tick();
+  s.click('refresh');
+  await tick();
+  assert.deepEqual(s.calls, [{ op: 'list' }, { op: 'list' }]);
+});
+
+test('a second inspection asked while one is running is refused, so replies cannot cross', async () => {
+  const first = deferred<Reply>();
+  const second = deferred<Reply>();
+  const queue = [first, second];
+  const s = setup((p) => (p.op === 'inspect' ? queue.shift()!.promise : { ok: true, tests: [] }));
+  await tick();
+  s.click('open', { key: 'KAFKA-1' });
+  await tick();
+  assert.match(s.host.innerHTML, /aria-busy="true"/);
+  s.click('open', { key: 'KAFKA-2' });
+  assert.equal(s.calls.filter((c) => c.op === 'inspect').length, 1);
+  first.resolve({ ok: true, ticket: ticket({ key: 'KAFKA-1' }) });
+  await tick();
+  assert.match(text(s.host.innerHTML), /KAFKA-1/);
+});
+
+test('mounting again on the same host drops the old listeners and ignores the old replies', async () => {
+  const gate = deferred<Reply>();
+  const s = setup(() => gate.promise);
+  const before = s.listeners.length;
+  s.mount();
+  assert.equal(s.listeners.length, before, 'the first mount released its listeners');
+  gate.resolve({ ok: true, tests: [saved('KAFKA-7')] });
+  await tick();
+  assert.equal((s.host.innerHTML.match(/data-key="KAFKA-7"/g) ?? []).length, 1, 'drawn once, not once per mount');
+});
+
+test('a failed focus target never breaks a render', async () => {
+  const s = setup(() => ({ ok: true, tests: [] }));
+  s.host.querySelector = () => null as never;
+  await tick();
+  assert.doesNotThrow(() => s.click('refresh'));
+  await tick();
+});
+
+test('controls are real controls: labelled fields, 44px-class buttons by class, a live status region', async () => {
+  const s = await withTicket();
+  const html = s.host.innerHTML;
+  assert.match(html, /<label for="pj-key"/);
+  assert.match(html, /<fieldset[^>]*>\s*<legend/);
+  assert.match(html, /<label for="pj-reason"/);
+  assert.match(html, /role="status"/);
+  assert.match(html, /maxlength="500"/);
+  assert.doesNotMatch(html, /onclick=|style=/);
+});
+
+test('a list reply that lands after a newer one (the save reload) is dropped', async () => {
+  const older = deferred<Reply>();
+  const lists = [older.promise, Promise.resolve({ ok: true, tests: [saved('KAFKA-2')] })];
+  const s = setup((p) => {
+    if (p.op === 'list') return lists.shift()!;
+    return p.op === 'inspect' ? { ok: true, ticket: ticket() } : { ok: true };
+  });
+  s.type('ticket', 'KAFKA-12');
+  s.submit('ticket');
+  await tick();
+  s.choose('streams');
+  s.type('reason', 'Owned by streams');
+  s.submit('proposal');
+  await tick();
+  older.resolve({ ok: true, tests: [saved('KAFKA-1')] });
+  await tick();
+  assert.match(s.host.innerHTML, /data-key="KAFKA-2"/);
+  assert.doesNotMatch(s.host.innerHTML, /data-key="KAFKA-1"/);
+});
+
+test('focus follows the work: the ticket title after an inspection, the first missing field after a refused save', async () => {
+  const s = await withTicket();
+  assert.equal(s.focused.at(-1), '#pj-ticket-title');
+  s.submit('proposal');
+  assert.equal(s.focused.at(-1), '#pj-team-0');
+  s.choose('streams');
+  s.submit('proposal');
+  assert.equal(s.focused.at(-1), '#pj-reason');
+});
+
+test('current graph links are optional, escaped and kept separate from historical context', async () => {
+  const graph={ok:true,blockedBy:[{key:'PAY-2',summary:'Fix <retry>'}],goals:[{name:'Reliable charges'}]};
+  const s=setup(p=>p.op==='inspect'?{ok:true,ticket:ticket(),graph}:{ok:true,tests:[]});
+  await tick();
+  s.type('ticket','KAFKA-12'); s.submit('ticket'); await tick();
+  assert.match(text(s.host.innerHTML),/Current links/);
+  assert.match(text(s.host.innerHTML),/PAY-2/);
+  assert.match(text(s.host.innerHTML),/Reliable charges/);
+  assert.doesNotMatch(s.host.innerHTML,/<retry>/);
+});

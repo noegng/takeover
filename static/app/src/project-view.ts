@@ -1,0 +1,409 @@
+// Shared tests for one Jira project: pick a ticket, choose its component, save the test, check a proposal.
+// Self-contained: the host passes the Forge `invoke` call and the project key, and owns the route and the page frame.
+// Three regions are redrawn from state, so a late reply never wipes what the person is typing in another one.
+import { teamName } from './teams.ts';
+
+type Payload = Record<string, unknown>;
+type Invoke = (payload: Payload) => Promise<unknown>;
+type Verdict = 'pass' | 'blocked' | 'untested';
+type Ticket = { key: string; title: string; at: string | null; from: string | null; to: string | null; teams: string[]; revision: string };
+type SharedTest = { key: string; team: string; reason: string; at: string };
+type Reply = { ok: true; body: Record<string, unknown> } | { ok: false; error: string };
+type Target = { closest?: (selector: string) => Target | null; dataset?: Record<string, string | undefined>; name?: string; value?: string };
+
+/** One live mount per host: mounting again releases the old listeners and the old replies. */
+const mounts = new WeakMap<HTMLElement, AbortController>();
+const REASON_MAX = 500;
+const KEY_PATTERN = /^[A-Z][A-Z0-9_]*-\d+$/;
+const VERDICT_WORDS: Record<Verdict, string> = { pass: 'Pass', blocked: 'Blocked', untested: 'Untested' };
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+const record = (v: unknown): Record<string, unknown> | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const nullableString = (v: unknown): string | null | undefined => (v === null || typeof v === 'string' ? v : undefined);
+
+function parseTicket(v: unknown): Ticket | null {
+  const r = record(v);
+  if (!r) return null;
+  const { key, title, revision, teams } = r;
+  const at = nullableString(r.at);
+  const from = nullableString(r.from);
+  const to = nullableString(r.to);
+  if (typeof key !== 'string' || typeof title !== 'string' || typeof revision !== 'string') return null;
+  if (at === undefined || from === undefined || to === undefined) return null;
+  if (!Array.isArray(teams) || !teams.every((t) => typeof t === 'string')) return null;
+  return { key, title, at, from, to, teams: teams as string[], revision };
+}
+
+function parseTests(v: unknown): SharedTest[] | null {
+  if (!Array.isArray(v)) return null;
+  const tests: SharedTest[] = [];
+  for (const item of v) {
+    const r = record(item);
+    if (!r || typeof r.key !== 'string' || typeof r.team !== 'string' || typeof r.reason !== 'string' || typeof r.at !== 'string') return null;
+    tests.push({ key: r.key, team: r.team, reason: r.reason, at: r.at });
+  }
+  return tests;
+}
+
+const UNEXPECTED = 'The app sent a reply this page does not understand.';
+
+/** One call to the backend: a refusal, a bad shape, a rejection and a throw all come back as `{ ok: false }`. */
+async function call(invoke: Invoke, payload: Payload): Promise<Reply> {
+  try {
+    const r = record(await invoke(payload));
+    if (r?.ok === true) return { ok: true, body: r };
+    if (r?.ok === false) return { ok: false, error: typeof r.error === 'string' && r.error.trim() ? r.error : 'The request failed.' };
+    return { ok: false, error: UNEXPECTED };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error && error.message ? error.message : 'The request failed. Try again.' };
+  }
+}
+
+function day(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+const component = (t: string) => esc(teamName(t));
+
+function currentLinks(value: unknown): string {
+  const graph = record(value);
+  if (!graph || graph.ok !== true) return '';
+  const section = (label: string, items: unknown) => {
+    if (!Array.isArray(items)) return '';
+    const rows = items.slice(0,10).map(item => {
+      const row = record(item);
+      const fields = [row?.key, row?.summary, row?.name, row?.status];
+      const text = fields.filter(f => typeof f === 'string').join(' · ');
+      return text ? `<li>${esc(text)}</li>` : '';
+    }).join('');
+    return rows ? `<strong>${label}</strong><ul>${rows}</ul>` : '';
+  };
+  const groups = [
+    section('Blocked by', graph.blockedBy), section('Blocks', graph.blocks),
+    section('Parent', [graph.parent]), section('Goals', graph.goals),
+  ].join('');
+  if (!groups) return '';
+  return `<details class="project-links"><summary>Current links in Teamwork Graph</summary>
+    <p>These links reflect today’s work. They may have changed since the routing decision.</p>
+    ${groups}${graph.partial || graph.truncated ? '<p>Only some links are shown.</p>' : ''}</details>`;
+}
+
+type State = {
+  links: string;
+  tests: SharedTest[] | null; listLoading: boolean; listError: string;
+  keyInput: string; keyError: string; keyInvalid: boolean;
+  ticket: Ticket | null; team: string; reason: string;
+  fieldErrors: { team?: string; reason?: string };
+  check: { key: string; team: string; verdict: Verdict } | null;
+  busy: 'inspect' | 'save' | 'check' | null; busyKey: string;
+  notice: string; actionError: string;
+};
+
+function offlineView(): string {
+  return `<section class="project project-offline" aria-labelledby="ws-title">
+  <h1 id="ws-title" tabindex="-1">Project tests work only inside Jira</h1>
+  <p>Shared tests are stored in a Jira project, and this page was opened without one. Open Skill Replay from a Jira project to read and save them. Nothing here is sample data.</p>
+  <p><a class="btn btn-ink" href="#cards">Back to the ticket cards</a></p>
+</section>`;
+}
+
+function skeleton(projectKey: string): string {
+  const key = esc(projectKey);
+  return `<section class="project" aria-labelledby="ws-title">
+  <header class="project-head">
+    <h1 id="ws-title" tabindex="-1">Shared tests for ${key}</h1>
+    <p>Save the component your team chose for a ticket. Check future suggestions against that decision before rerouting work.</p>
+  </header>
+  <div class="project-grid">
+    <div class="project-col">
+      <div data-region="ticket-form"></div>
+      <div data-region="ticket"></div>
+    </div>
+    <div data-region="tests"></div>
+  </div>
+</section>`;
+}
+
+export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: string): void {
+  mounts.get(host)?.abort();
+  const controller = new AbortController();
+  mounts.set(host, controller);
+  const { signal } = controller;
+  const project = projectKey.trim();
+  if (!project) {
+    host.innerHTML = offlineView();
+    return;
+  }
+
+  const state: State = {
+    links: '', tests: null, listLoading: true, listError: '',
+    keyInput: '', keyError: '', keyInvalid: false,
+    ticket: null, team: '', reason: '', fieldErrors: {}, check: null,
+    busy: null, busyKey: '', notice: '', actionError: '',
+  };
+  let listSeq = 0;
+
+  const draw = (name: string, html: string) => {
+    const region = host.querySelector<HTMLElement>(`[data-region="${name}"]`);
+    if (region) region.innerHTML = html;
+  };
+  const focus = (selector: string) => {
+    const active = globalThis.document?.activeElement;
+    const free = !active || active === globalThis.document.body || host.contains?.(active) !== false;
+    if (free) host.querySelector<HTMLElement>(selector)?.focus();
+  };
+
+  // ── views ────────────────────────────────────────────────────────────────
+  const keyFormView = () => {
+    const lookup = state.busy === 'inspect';
+    const message = state.keyError
+      ? `<p class="project-error" id="pj-key-msg" role="alert">${esc(state.keyError)}</p>`
+      : lookup ? `<p class="project-hint" id="pj-key-msg" role="status">Opening ${esc(state.busyKey)}…</p>` : '';
+    return `<section class="project-card" aria-labelledby="pj-h-ticket"${lookup ? ' aria-busy="true"' : ''}>
+  <h2 id="pj-h-ticket">Pick a ticket</h2>
+  <form data-form="ticket" novalidate>
+    <label for="pj-key">Ticket key</label>
+    <div class="project-row">
+      <input type="text" id="pj-key" name="ticket" value="${esc(state.keyInput)}" placeholder="${esc(project)}-12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="pj-key-msg"${state.keyInvalid ? ' aria-invalid="true"' : ''}>
+      <button type="submit" class="btn btn-ink" id="pj-inspect"${lookup ? ' aria-disabled="true"' : ''}>Inspect</button>
+    </div>
+    <p class="project-hint">The key of a ticket in ${esc(project)}. You see its title and the components you can choose from.</p>
+    ${message}
+  </form>
+</section>`;
+  };
+
+  const ticketTitle = (t: Ticket) => t.at === null
+    ? 'Current title'
+    : `Title just before the change on ${day(t.at)}`;
+  const ticketMove = (t: Ticket) => {
+    if (t.from !== null && t.to !== null) return `Component moved from ${component(t.from)} to ${component(t.to)}.`;
+    if (t.to !== null) return `Component set to ${component(t.to)}.`;
+    if (t.from !== null) return `Component removed. It was ${component(t.from)}.`;
+    return `${esc(t.key)} has not changed component in the available assignment history.`;
+  };
+
+  const ticketView = () => {
+    if (state.busy === 'inspect') {
+      return `<section class="project-card" aria-busy="true"><p class="project-hint" role="status">Opening ${esc(state.busyKey)}…</p></section>`;
+    }
+    const t = state.ticket;
+    if (!t) return '';
+    const working = state.busy === 'save' || state.busy === 'check';
+    const err = state.fieldErrors;
+    const radios = t.teams.length
+      ? t.teams.map((team, i) => `<label class="project-radio"><input type="radio" name="team" value="${esc(team)}"${state.team === team ? ' checked' : ''} id="pj-team-${i}"${err.team ? ' aria-invalid="true"' : ''}><span>${component(team)}</span></label>`).join('')
+      : `<p class="project-hint">This project has no component to choose, so no test can be saved for ${esc(t.key)}.</p>`;
+    const verdict = state.check && state.check.key === t.key
+      ? `<p class="project-verdict is-${state.check.verdict}"><strong>${VERDICT_WORDS[state.check.verdict]}.</strong> ${verdictSentence(state.check)}</p>`
+      : '';
+    const alert = state.actionError || err.team || err.reason;
+    const status = alert
+      ? `<div id="pj-msg" class="project-msg" tabindex="-1" role="alert"><p class="project-error">${esc(alert)}</p></div>`
+      : `<div id="pj-msg" class="project-msg" tabindex="-1" role="status">${state.notice ? `<p class="project-notice">${esc(state.notice)}</p>` : ''}${verdict}</div>`;
+    return `<section class="project-card" aria-labelledby="pj-ticket-title"${working ? ' aria-busy="true"' : ''}>
+  <p class="project-key">${esc(t.key)}</p>
+  <h2 id="pj-ticket-title" tabindex="-1">${esc(t.title)}</h2>
+  <p class="project-when">${ticketTitle(t)}. ${ticketMove(t)}</p>
+  ${state.links}
+  <form data-form="proposal" novalidate>
+    <fieldset>
+      <legend>Which component should own this ticket?</legend>
+      <div class="project-radios">${radios}</div>
+    </fieldset>
+    <label for="pj-reason">Reason <span class="project-hint">(needed to save)</span></label>
+    <textarea id="pj-reason" name="reason" rows="3" maxlength="${REASON_MAX}"${err.reason ? ' aria-invalid="true"' : ''}>${esc(state.reason)}</textarea>
+    <p class="project-hint">Your test and reason are visible to everyone who can open this ticket. Checking a proposal saves nothing.</p>
+    <div class="project-actions">
+      <button type="button" class="btn btn-card" id="pj-check" data-act="check"${working ? ' aria-disabled="true"' : ''}>Test this proposal</button>
+      <button type="submit" class="btn btn-ink" id="pj-save"${working ? ' aria-disabled="true"' : ''}>Save as shared test</button>
+    </div>
+    ${status}
+  </form>
+</section>`;
+  };
+
+  const verdictSentence = (c: { key: string; team: string; verdict: Verdict }) => {
+    const who = `${component(c.team)} for ${esc(c.key)}`;
+    if (c.verdict === 'pass') return `${who} agrees with the shared tests.`;
+    if (c.verdict === 'blocked') return `${who} contradicts a shared test.`;
+    return `No shared test covers ${esc(c.key)} yet, so ${component(c.team)} cannot be checked.`;
+  };
+
+  const testsView = () => {
+    const tests = state.tests ?? [];
+    const lead = state.listLoading
+      ? `<p class="project-hint" role="status">Loading shared tests…</p>`
+      : state.listError ? `<p class="project-error" role="alert">${esc(state.listError)}</p>` : '';
+    const body = state.tests === null || (!tests.length && state.listLoading)
+      ? ''
+      : tests.length
+        ? `<ul class="project-tests">${tests.map((t) => `<li><button type="button" class="project-test" data-act="open" data-key="${esc(t.key)}"><span class="visually-hidden">Open test </span><span class="project-key">${esc(t.key)}</span><span class="project-test-team">${component(t.team)}</span><span class="project-test-reason">${esc(t.reason)}</span><time class="project-test-at" datetime="${esc(t.at)}">${day(t.at)}</time></button></li>`).join('')}</ul>`
+        : `<p>No shared tests yet. Inspect a ticket, choose its component and save the first one.</p>`;
+    return `<section class="project-card" aria-labelledby="pj-h-tests"${state.listLoading ? ' aria-busy="true"' : ''}>
+  <div class="project-listhead">
+    <h2 id="pj-h-tests">Team tests</h2>
+    <button type="button" class="btn btn-card" id="pj-refresh" data-act="refresh"${state.listLoading ? ' aria-disabled="true"' : ''}>Refresh</button>
+  </div>
+  ${lead}${body}
+</section>`;
+  };
+
+  const drawKeyForm = () => draw('ticket-form', keyFormView());
+  const drawTicket = () => draw('ticket', ticketView());
+  const drawTests = () => draw('tests', testsView());
+
+  // ── actions ──────────────────────────────────────────────────────────────
+  /** Reload the list. The newest request wins, so a slow older reply cannot overwrite a newer one. */
+  async function loadList(fromPerson = false): Promise<void> {
+    const seq = ++listSeq;
+    state.listLoading = true;
+    state.listError = '';
+    drawTests();
+    if (fromPerson) focus('#pj-refresh');
+    const reply = await call(invoke, { op: 'list' });
+    if (signal.aborted || seq !== listSeq) return;
+    const tests = reply.ok ? parseTests(reply.body.tests) : null;
+    state.listLoading = false;
+    if (tests) state.tests = tests;
+    else {
+      const why = reply.ok ? UNEXPECTED : reply.error;
+      state.listError = `The list could not be ${state.tests ? 'refreshed' : 'loaded'}: ${why}`;
+    }
+    drawTests();
+    if (fromPerson) focus('#pj-refresh');
+  }
+
+  async function inspect(raw: string): Promise<void> {
+    if (state.busy) return;
+    const key = raw.trim().toUpperCase();
+    state.keyInput = key || raw;
+    state.keyInvalid = !KEY_PATTERN.test(key);
+    state.keyError = state.keyInvalid ? `Enter a ticket key such as ${project}-12.` : '';
+    if (state.keyInvalid) {
+      drawKeyForm();
+      focus('#pj-key');
+      return;
+    }
+    state.keyInput = key;
+    state.busy = 'inspect';
+    state.busyKey = key;
+    drawKeyForm();
+    drawTicket();
+    focus('#pj-key');
+    const reply = await call(invoke, { op: 'inspect', key });
+    if (signal.aborted) return;
+    state.busy = null;
+    const ticket = reply.ok ? parseTicket(reply.body.ticket) : null;
+    if (!ticket) {
+      state.keyError = reply.ok ? UNEXPECTED : reply.error;
+      state.keyInvalid = true;
+      drawKeyForm();
+      drawTicket();
+      focus('#pj-key');
+      return;
+    }
+    state.links = reply.ok ? currentLinks(reply.body.graph) : '';
+    const latest = reply.ok ? parseTests(reply.body.tests) : null;
+    const existing = (latest ?? state.tests)?.find((t) => t.key === ticket.key);
+    const kept = existing && ticket.teams.includes(existing.team) ? existing : null;
+    Object.assign(state, {
+      ticket, team: kept?.team ?? '', reason: existing?.reason ?? '', keyInput: ticket.key, keyError: '', keyInvalid: false,
+      fieldErrors: {}, check: null, notice: '', actionError: '',
+    });
+    drawKeyForm();
+    drawTicket();
+    focus('#pj-ticket-title');
+  }
+
+  /** What is missing before a save or a check; the first missing field gets the focus. */
+  function missing(needReason: boolean): string | null {
+    const errors: State['fieldErrors'] = {};
+    if (!state.team) errors.team = 'Choose a component first.';
+    if (needReason && !state.reason.trim()) errors.reason = 'Write the reason for this component. Your team will read it.';
+    state.fieldErrors = errors;
+    state.actionError = '';
+    state.notice = '';
+    if (!errors.team && !errors.reason) return null;
+    drawTicket();
+    return errors.team ? '#pj-team-0' : '#pj-reason';
+  }
+
+  async function save(): Promise<void> {
+    const ticket = state.ticket;
+    if (state.busy || !ticket) return;
+    const invalid = missing(true);
+    if (invalid) return focus(invalid);
+    const { team } = state;
+    state.busy = 'save';
+    state.check = null;
+    drawTicket();
+    focus('#pj-save');
+    const reply = await call(invoke, { op: 'save', key: ticket.key, team, reason: state.reason.trim(), revision: ticket.revision });
+    if (signal.aborted) return;
+    state.busy = null;
+    if (!reply.ok) {
+      state.actionError = reply.error;
+      drawTicket();
+      return focus('#pj-msg');
+    }
+    const fresh = parseTicket(reply.body.ticket);
+    if (fresh && fresh.key === ticket.key) state.ticket = fresh;
+    state.notice = `Saved. ${ticket.key} is now a shared test for ${teamName(team)}.`;
+    drawTicket();
+    focus('#pj-msg');
+    await loadList();
+  }
+
+  async function check(): Promise<void> {
+    const ticket = state.ticket;
+    if (state.busy || !ticket) return;
+    const invalid = missing(false);
+    if (invalid) return focus(invalid);
+    const { team } = state;
+    state.busy = 'check';
+    drawTicket();
+    focus('#pj-check');
+    const reply = await call(invoke, { op: 'check', key: ticket.key, team });
+    if (signal.aborted) return;
+    state.busy = null;
+    const verdict = reply.ok ? reply.body.verdict : null;
+    if (verdict === 'pass' || verdict === 'blocked' || verdict === 'untested') state.check = { key: ticket.key, team, verdict };
+    else state.actionError = reply.ok ? 'The app sent no verdict for this proposal.' : reply.error;
+    drawTicket();
+    focus('#pj-msg');
+  }
+
+  // ── wiring ───────────────────────────────────────────────────────────────
+  host.innerHTML = skeleton(project);
+  drawKeyForm();
+  drawTests();
+
+  const target = (event: Event) => (event.target ?? null) as Target | null;
+  host.addEventListener('click', (event) => {
+    const el = target(event)?.closest?.('[data-act]');
+    const act = el?.dataset?.act;
+    if (act === 'refresh') { if (!state.listLoading) void loadList(true); }
+    else if (act === 'open') void inspect(el?.dataset?.key ?? '');
+    else if (act === 'check') void check();
+  }, { signal });
+  host.addEventListener('submit', (event) => {
+    const form = target(event)?.closest?.('form[data-form]')?.dataset?.form;
+    if (!form) return;
+    event.preventDefault();
+    if (form === 'ticket') void inspect(state.keyInput);
+    else if (form === 'proposal') void save();
+  }, { signal });
+  const sync = (event: Event) => {
+    const t = target(event);
+    const value = t?.value ?? '';
+    if (t?.name === 'ticket') state.keyInput = value;
+    else if (t?.name === 'team') state.team = value;
+    else if (t?.name === 'reason') state.reason = value;
+  };
+  host.addEventListener('input', sync, { signal });
+  host.addEventListener('change', sync, { signal });
+
+  void loadList();
+}

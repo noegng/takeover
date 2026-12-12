@@ -83,3 +83,30 @@ test('the script refuses without an id, and writes manifest.yml with one (in a s
     rmSync(dir, { recursive: true });
   }
 });
+
+test('Takeover exposes the read-only Rovo action and installation-scoped storage', () => {
+  assert.match(TEMPLATE,/^  rovo:agent:/m);
+  assert.match(TEMPLATE,/actionVerb: GET/);
+  assert.match(TEMPLATE,/handler: index\.rovoCheck/);
+  assert.match(TEMPLATE,/^    - storage:app$/m);
+});
+
+test('the rendered Takeover manifest passes the Forge schema offline', async () => {
+  const {validate} = await import('@forge/manifest');
+  const dir = mkdtempSync(join(tmpdir(), 'takeover-schema-'));
+  const path = join(dir, 'manifest.yml');
+  try {
+    const {writeFileSync, mkdirSync} = await import('node:fs');
+    cpSync(new URL('src/', REPO), join(dir, 'src'), {recursive:true});
+    mkdirSync(join(dir,'static/app/dist'), {recursive:true});
+    cpSync(new URL('static/app/index.html', REPO), join(dir,'static/app/dist/index.html'));
+    const {GRAPH_SCOPES} = await import('../src/graph.mjs');
+    for (const scopes of [[], GRAPH_SCOPES]) {
+      const rendered = renderManifest(TEMPLATE, ID, scopes);
+      assert.equal(rendered.includes('read:graph:'), scopes.length > 0);
+      writeFileSync(path, rendered);
+      const result = await validate(false, path);
+      assert.ok(result.success, JSON.stringify(result.errors));
+    }
+  } finally { rmSync(dir, {recursive:true,force:true}); }
+});

@@ -9,11 +9,18 @@
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
-    "setup": "node scripts/setup-manifest.mjs"
+    "setup": "node scripts/setup-manifest.mjs",
+    "check:project": "node scripts/check-project.mjs"
   },
   "dependencies": {
     "@forge/api": "^8.6.0",
+    "@forge/kvs": "^2.1.4",
     "@forge/llm": "^1.1.1",
     "@forge/resolver": "^2.0.2"
+  },
+  "devDependencies": {
+    "@forge/cli": "^16.1.0",
+    "@forge/manifest": "^13.10.0",
+    "puppeteer-core": "^26.1.0"
   }
 }

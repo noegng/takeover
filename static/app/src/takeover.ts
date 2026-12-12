@@ -1,3 +1,4 @@
+import { connectProject } from './project-bridge.ts';
 import { createSession, stepAction } from './session.ts';
 import { mountRecoveryPanel } from './recovery-panel.ts';
 import { render } from './workspace.ts';
@@ -20,15 +21,21 @@ function store(area: () => Storage, name: string) {
   }
 }
 
-const shared = store(() => localStorage, key);
-const tab = store(() => sessionStorage, key + '.recovery');
-const dispatch = (action: SessionAction) => { void act(action); };
-const showRecovery = mountRecoveryPanel(root, (step) => {
-  if (step === 'dismiss' && !window.confirm('Delete the recovery copy from this tab? Shared decisions will stay unchanged.')) return;
-  if (step === 'review' || step === 'resume' || step === 'restore-draft') location.hash = 'review';
-  dispatch(stepAction(step));
-});
-const act = createSession(shared.store, (view) => {
-  if (shared.transient) view.notice = 'Storage unavailable. Decisions last only until reload. ' + view.notice;
-  render(root, view, dispatch);
-}, local, { tab: tab.store, showRecovery, transient: shared.transient });
+async function start() {
+  const project = await connectProject();
+  if (project.key && !location.hash) history.replaceState(null, '', '#project');
+  const shared = store(() => localStorage, key);
+  const tab = store(() => sessionStorage, key + '.recovery');
+  const dispatch = (action: SessionAction) => { void act(action); };
+  const showRecovery = mountRecoveryPanel(root, (step) => {
+    if (step === 'dismiss' && !window.confirm('Delete the recovery copy from this tab? Shared decisions will stay unchanged.')) return;
+    if (step === 'review' || step === 'resume' || step === 'restore-draft') location.hash = 'review';
+    dispatch(stepAction(step));
+  });
+  const act = createSession(shared.store, (view) => {
+    if (shared.transient) view.notice = 'Storage unavailable. Decisions last only until reload. ' + view.notice;
+    render(root, view, dispatch, project);
+  }, local, { tab: tab.store, showRecovery, transient: shared.transient });
+}
+
+void start();

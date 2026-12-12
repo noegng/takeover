@@ -21,10 +21,12 @@ export function assertAppId(value) {
   return value;
 }
 
-export function renderManifest(template, appId) {
+export function renderManifest(template, appId, graphScopes = []) {
   assertAppId(appId);
   if (template.split(PLACEHOLDER).length !== 2) throw new SetupError(`The template must contain ${PLACEHOLDER} exactly once.`);
-  return template.replace(PLACEHOLDER, appId);
+  const scopes = graphScopes.map(scope => `    - ${scope}`);
+  const permissions = ['    - storage:app', ...scopes].join('\n');
+  return template.replace(PLACEHOLDER, appId).replace('    - storage:app', permissions);
 }
 
 export function parseArgs(argv, env = {}) {
@@ -34,9 +36,9 @@ export function parseArgs(argv, env = {}) {
   return i === -1 ? env.FORGE_APP_ID : argv[i + 1];
 }
 
-export function main(argv, env, root, log) {
+export function main(argv, env, root, log, scopes = []) {
   const appId = parseArgs(argv, env);
-  const manifest = renderManifest(readFileSync(new URL('manifest.template.yml', root), 'utf8'), appId);
+  const manifest = renderManifest(readFileSync(new URL('manifest.template.yml', root), 'utf8'), appId, scopes);
   writeFileSync(new URL('manifest.yml', root), manifest);
   log('manifest.yml written.');
   if (!existsSync(new URL('static/app/dist/index.html', root))) {
@@ -47,7 +49,8 @@ export function main(argv, env, root, log) {
 
 if (import.meta.main) {
   try {
-    main(process.argv.slice(2), process.env, new URL('../', import.meta.url), console.log);
+    const scopes = process.env.TAKEOVER_GRAPH === 'true' ? (await import('../src/graph.mjs')).GRAPH_SCOPES : [];
+    main(process.argv.slice(2), process.env, new URL('../', import.meta.url), console.log, scopes);
   } catch (error) {
     if (!(error instanceof SetupError)) throw error;
     console.error(error.message);

@@ -1,3 +1,5 @@
+> For Takeover, start with the [repository guide](../README.md). The instructions below describe the earlier Skill Replay lab. Leave billed calls disabled.
+
 # Skill Replay — Forge backend
 
 A Jira project page (Custom UI, built separately in `static/app`) calls one resolver, `runReplay`.

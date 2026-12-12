@@ -87,3 +87,25 @@ test('the resolver defines exactly one function, runReplay, backed by runReplay'
 
   await assert.rejects(defined.get('runReplay')({ payload: { ...payload, skills: [] }, context: {} }), RunReplayError);
 });
+
+test('project handler receives the server context, separate from the billed lab', async () => {
+  const handlers = new Map();
+  class Resolver {
+    define(name, fn) { handlers.set(name,fn); }
+    getDefinitions() { return handlers; }
+  }
+  const input = { payload:{op:'list'},context:{extension:{project:{key:'APP'}}} };
+  const registry = createResolver(Resolver, {}, async req => req);
+  assert.deepEqual(await registry.get('project')(input), input);
+  assert.equal(registry.size, 2);
+});
+
+test('project context and components are read with the caller permissions', async () => {
+  const fake = fakeApi();
+  const {requestJira} = createForgeDeps({...fake,chat:async()=>({})});
+  for (const path of ['APP', 'APP/components']) await requestJira('/rest/api/3/project/'+path);
+  for (const path of ['APP/roles','APP?expand=all','APP/../ABC','APP/components/42']) {
+    await assert.rejects(requestJira('/rest/api/3/project/'+path),/refusing/);
+  }
+  assert.deepEqual(fake.calls.map(c=>c.identity),['user','user']);
+});
