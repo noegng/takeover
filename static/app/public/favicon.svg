@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Takeover</title>
+  <rect width="32" height="32" rx="8" fill="#ee7656"/>
+  <g transform="rotate(-7 16 16)" stroke="#222" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 6v5"/>
+    <circle cx="16" cy="5.5" r="2.6" fill="#ffe14d"/>
+    <rect x="3.5" y="10" width="25" height="17.5" rx="6" fill="#9be3c7"/>
+    <path d="M10.5 16v2.5m11-2.5v2.5M13 22q3 2.8 6 0" fill="none"/>
+  </g>
+</svg>

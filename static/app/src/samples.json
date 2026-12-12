@@ -1,0 +1,125 @@
+[
+  {
+    "issueKey": "KAFKA-21505",
+    "cutoff": "2026-11-14T22:50:50.976+00:00",
+    "sourceUrl": "https://issues.apache.org/jira/browse/KAFKA-21505",
+    "recordedInput": {
+      "issue": {
+        "key": "KAFKA-21505",
+        "id": "13680031"
+      },
+      "cutoff": "2026-11-14T22:50:50.976Z",
+      "fields": {
+        "summary": "Headers-aware store adapters don't propagate readOnly(IsolationLevel), so READ_COMMITTED reads see uncommitted writes",
+        "issuetype": {
+          "id": "1",
+          "name": "Bug"
+        },
+        "priority": {
+          "id": "3",
+          "name": "Major"
+        },
+        "status": {
+          "id": "1",
+          "name": "Open"
+        }
+      },
+      "replay": {
+        "reversedChanges": {
+          "summary": 0,
+          "issuetype": 0,
+          "priority": 1,
+          "status": 0
+        },
+        "currentValueSource": {
+          "summary": "fields",
+          "issuetype": "fields",
+          "priority": "fields",
+          "status": "fields"
+        }
+      }
+    }
+  },
+  {
+    "issueKey": "KAFKA-21298",
+    "cutoff": "2026-10-19T18:07:05.291+00:00",
+    "sourceUrl": "https://issues.apache.org/jira/browse/KAFKA-21298",
+    "recordedInput": {
+      "issue": {
+        "key": "KAFKA-21298",
+        "id": "13672649"
+      },
+      "cutoff": "2026-10-19T18:07:05.291Z",
+      "fields": {
+        "summary": "Pending offset resets are lost during task recreation, causing missing processing results under exactly-once semantics",
+        "issuetype": {
+          "id": "1",
+          "name": "Bug"
+        },
+        "priority": {
+          "id": "3",
+          "name": "Major"
+        },
+        "status": {
+          "id": "1",
+          "name": "Open"
+        }
+      },
+      "replay": {
+        "reversedChanges": {
+          "summary": 0,
+          "issuetype": 0,
+          "priority": 1,
+          "status": 2
+        },
+        "currentValueSource": {
+          "summary": "fields",
+          "issuetype": "fields",
+          "priority": "fields",
+          "status": "fields"
+        }
+      }
+    }
+  },
+  {
+    "issueKey": "KAFKA-14040",
+    "cutoff": "2022-07-03T15:18:02.558+00:00",
+    "sourceUrl": "https://issues.apache.org/jira/browse/KAFKA-14040",
+    "recordedInput": {
+      "issue": {
+        "key": "KAFKA-14040",
+        "id": "13469820"
+      },
+      "cutoff": "2022-07-03T15:18:02.558Z",
+      "fields": {
+        "summary": "Improve test coverage for max buffer bytes metrics",
+        "issuetype": {
+          "id": "1",
+          "name": "Bug"
+        },
+        "priority": {
+          "id": "2",
+          "name": "Critical"
+        },
+        "status": {
+          "id": "1",
+          "name": "Open"
+        }
+      },
+      "replay": {
+        "reversedChanges": {
+          "summary": 2,
+          "issuetype": 2,
+          "priority": 1,
+          "status": 0
+        },
+        "currentValueSource": {
+          "summary": "fields",
+          "issuetype": "fields",
+          "priority": "fields",
+          "status": "fields"
+        }
+      }
+    }
+  }
+]

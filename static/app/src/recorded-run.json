@@ -1,0 +1,75 @@
+{
+  "recordedOn": "2026-12-09",
+  "source": "spikes/local-replay/results.json",
+  "model": "Qwen2.5-0.5B-Instruct Q4_K_M",
+  "runtime": "llama-server on this machine (127.0.0.1)",
+  "settings": "temperature 0, seed 42, 32 tokens max",
+  "repeats": "Two passes gave identical decisions.",
+  "targetCase": "KAFKA-21298",
+  "labels": [
+    "Minor",
+    "Major",
+    "Critical",
+    "Blocker"
+  ],
+  "skills": [
+    "Classify priority. Default to Major for bugs. Use Minor for test-only improvements and Critical for explicit incorrect processing. Answer with one label only: Minor, Major, Critical, or Blocker.",
+    "Classify priority. Default to Major for bugs. Use Minor for test-only improvements and Critical for explicit incorrect processing. Escalate explicit loss of processing results under exactly-once semantics to Blocker. Answer with one label only: Minor, Major, Critical, or Blocker."
+  ],
+  "cases": [
+    {
+      "issueKey": "KAFKA-21505",
+      "jira": {
+        "at": "2026-11-14T22:50:50.977+0000",
+        "before": "Major",
+        "after": "Minor"
+      },
+      "modelInput": {
+        "asOf": "2026-11-14T22:50:50.976Z",
+        "summary": "Headers-aware store adapters don't propagate readOnly(IsolationLevel), so READ_COMMITTED reads see uncommitted writes",
+        "issueType": "Bug",
+        "status": "Open"
+      },
+      "decisions": [
+        "Minor",
+        "Minor"
+      ]
+    },
+    {
+      "issueKey": "KAFKA-21298",
+      "jira": {
+        "at": "2026-10-19T18:07:05.292+0000",
+        "before": "Major",
+        "after": "Blocker"
+      },
+      "modelInput": {
+        "asOf": "2026-10-19T18:07:05.291Z",
+        "summary": "Pending offset resets are lost during task recreation, causing missing processing results under exactly-once semantics",
+        "issueType": "Bug",
+        "status": "Open"
+      },
+      "decisions": [
+        "Minor",
+        "Minor"
+      ]
+    },
+    {
+      "issueKey": "KAFKA-14040",
+      "jira": {
+        "at": "2022-07-03T15:18:02.559+0000",
+        "before": "Critical",
+        "after": "Major"
+      },
+      "modelInput": {
+        "asOf": "2022-07-03T15:18:02.558Z",
+        "summary": "Improve test coverage for max buffer bytes metrics",
+        "issueType": "Bug",
+        "status": "Open"
+      },
+      "decisions": [
+        "Minor",
+        "Major"
+      ]
+    }
+  ]
+}

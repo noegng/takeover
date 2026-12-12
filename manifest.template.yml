@@ -1,0 +1,26 @@
+# Forge manifest template. Do not edit manifest.yml: it is generated and git-ignored.
+# The app id is issued by `forge register` (see README). `npm run setup -- --app-id <ari>` renders it in.
+modules:
+  jira:projectPage:
+    - key: skill-replay-project-page
+      title: Takeover
+      resource: app
+      resolver:
+        function: resolver
+  llm:
+    - key: skill-replay-llm
+      model:
+        - claude
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: app
+    path: static/app/dist
+permissions:
+  scopes:
+    - read:jira-work
+app:
+  runtime:
+    name: nodejs24.x
+  id: '__FORGE_APP_ID__'

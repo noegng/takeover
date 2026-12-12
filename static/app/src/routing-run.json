@@ -1,0 +1,1361 @@
+{
+ "recordedOn": "2026-12-09",
+ "source": "spikes/routing/data/run-ab-7b.json",
+ "model": "Qwen2.5-7B-Instruct",
+ "runtime": "llama-server on this machine (127.0.0.1)",
+ "settings": "temperature 0, seed 42, 16 tokens max",
+ "repeats": "A second pass gave identical answers.",
+ "project": "KAFKA",
+ "retrievedOn": "2026-12-09",
+ "incident": "KAFKA-21298",
+ "labels": [
+  "streams",
+  "clients",
+  "group-coordinator"
+ ],
+ "skills": [
+  "Route this Apache Kafka ticket to the team that owns it. streams: the Kafka Streams library (topologies, state stores, KTable, processors, Streams tasks). clients: the producer, consumer and admin client libraries. group-coordinator: the broker-side group coordinator (consumer groups, share groups and streams groups protocol, membership, assignment, offsets commit). Answer with one label only: streams, clients, or group-coordinator.",
+  "Route this Apache Kafka ticket to the team that owns it. streams: the Kafka Streams library (topologies, state stores, KTable, processors, Streams tasks). clients: the producer, consumer and admin client libraries. group-coordinator: the broker-side group coordinator (consumer groups, share groups and streams groups protocol, membership, assignment, offsets commit). If the ticket is about Kafka Streams tasks or processing (for example task recreation, standby tasks, exactly-once processing), route it to streams even when it mentions offsets or groups. Answer with one label only: streams, clients, or group-coordinator."
+ ],
+ "cases": [
+  {
+   "issueKey": "KAFKA-21738",
+   "cutoff": "2026-12-09T20:11:03.418Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-12-09T20:11:03.418Z",
+    "summary": "Drop mapKey from IncrementalAlterConfigsRequest",
+    "issueType": "Sub-task",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Drop mapKey from IncrementalAlterConfigsRequest",
+    "components": [
+     "clients"
+    ],
+    "status": "In Progress",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21726",
+   "cutoff": "2026-12-02T22:50:30.263Z",
+   "jira": "group-coordinator",
+   "input": {
+    "asOf": "2026-12-02T22:50:30.263Z",
+    "summary": "Add GROUP_TYPE_INCOMPATIBLE and GROUP_STATE_TOO_LARGE error codes",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ],
+   "today": {
+    "summary": "Add GROUP_TYPE_INCOMPATIBLE and GROUP_STATE_TOO_LARGE error codes",
+    "components": [
+     "group-coordinator"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21671",
+   "cutoff": "2026-11-30T22:39:18.309Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-11-30T22:39:18.309Z",
+    "summary": "Drop the dead code in ListOffsetsRequest",
+    "issueType": "Sub-task",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Drop the dead code in ListOffsetsRequest",
+    "components": [
+     "clients"
+    ],
+    "status": "Resolved",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21614",
+   "cutoff": "2026-12-09T20:06:40.434Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-12-09T20:06:40.434Z",
+    "summary": "Refactor time conversion code  ",
+    "issueType": "Improvement",
+    "status": "In Progress"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Refactor time conversion code  ",
+    "components": [
+     "clients"
+    ],
+    "status": "In Progress",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21591",
+   "cutoff": "2026-11-20T12:35:20.447Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-11-20T12:35:20.447Z",
+    "summary": "kafka-streams-groups --describe --offsets prints nothing for an Empty streams group",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ],
+   "today": {
+    "summary": "kafka-streams-groups --describe --offsets prints nothing for an Empty streams group",
+    "components": [
+     "streams",
+     "tools"
+    ],
+    "status": "Resolved",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21583",
+   "cutoff": "2026-11-19T15:56:56.319Z",
+   "jira": "group-coordinator",
+   "input": {
+    "asOf": "2026-11-19T15:56:56.319Z",
+    "summary": "Return INVALID_COMMIT_OFFSET_SIZE from OffsetCommit and TxnOffsetCommit when the offsets exceed the maximum batch size",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Return INVALID_COMMIT_OFFSET_SIZE from OffsetCommit and TxnOffsetCommit when the offsets exceed the maximum batch size",
+    "components": [
+     "group-coordinator"
+    ],
+    "status": "Resolved",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21566",
+   "cutoff": "2026-11-18T07:36:15.658Z",
+   "jira": "group-coordinator",
+   "input": {
+    "asOf": "2026-11-18T07:36:15.658Z",
+    "summary": "Break server assignor vote ties by assignor name",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ],
+   "today": {
+    "summary": "Break server assignor vote ties by assignor name",
+    "components": [
+     "group-coordinator"
+    ],
+    "status": "Resolved",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21493",
+   "cutoff": "2026-11-13T16:40:35.809Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-11-13T16:40:35.809Z",
+    "summary": "Headers-aware source KTable / globalTable store different headers after a restore from the source topic",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Headers-aware source KTable / globalTable store different headers after a restore from the source topic",
+    "components": [
+     "streams"
+    ],
+    "status": "Patch Available",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21447",
+   "cutoff": "2026-11-09T14:46:51.822Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-11-09T14:46:51.822Z",
+    "summary": "Streams consumer can make newly assigned partitions fetchable by applying a pending assignment after fencing",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Streams consumer can make newly assigned partitions fetchable by applying a pending assignment after fencing",
+    "components": [
+     "clients",
+     "streams"
+    ],
+    "status": "In Progress",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21409",
+   "cutoff": "2026-11-03T13:57:51.347Z",
+   "jira": "group-coordinator",
+   "input": {
+    "asOf": "2026-11-03T13:57:51.347Z",
+    "summary": "Switching to a subscription regex that matches no topic doesn't trigger rebalance",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ],
+   "today": {
+    "summary": "Switching to a subscription regex that matches no topic doesn't trigger rebalance",
+    "components": [
+     "group-coordinator"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21339",
+   "cutoff": "2026-10-23T08:49:08.591Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-10-23T08:49:08.591Z",
+    "summary": "Integration test for async bootstrap resolution succeeds with partially resolvable bootstrap servers",
+    "issueType": "Sub-task",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Integration test for async bootstrap resolution succeeds with partially resolvable bootstrap servers",
+    "components": [
+     "clients"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21325",
+   "cutoff": "2026-10-22T13:05:30.528Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-10-22T13:05:30.528Z",
+    "summary": "Enable asynchronous bootstrap DNS resolution by default",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Enable asynchronous bootstrap DNS resolution by default",
+    "components": [
+     "clients"
+    ],
+    "status": "In Progress",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21309",
+   "cutoff": "2026-10-19T18:23:33.779Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-10-19T18:23:33.779Z",
+    "summary": "Consumer using SubscriptionPattern throws IllegalStateException on Metadata response for a deleted assigned topic\"",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Consumer using SubscriptionPattern throws IllegalStateException on Metadata response for a deleted assigned topic\"",
+    "components": [
+     "clients"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21308",
+   "cutoff": "2026-10-19T16:37:46.983Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-10-19T16:37:46.983Z",
+    "summary": " StickyTaskAssignor: a full previous member hides other previous members that have room ",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ],
+   "today": {
+    "summary": " StickyTaskAssignor: a full previous member hides other previous members that have room ",
+    "components": [
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21302",
+   "cutoff": "2026-10-19T18:01:32.882Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-10-19T18:01:32.882Z",
+    "summary": "Streams group joins rejected due to copartition topic ordering differences",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ],
+   "today": {
+    "summary": "Streams group joins rejected due to copartition topic ordering differences",
+    "components": [
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": {
+     "at": "2026-10-20T09:14:16.418Z",
+     "to": "Critical"
+    }
+   }
+  },
+  {
+   "issueKey": "KAFKA-21298",
+   "cutoff": "2026-10-19T18:06:21.345Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-10-19T18:06:21.345Z",
+    "summary": "Pending offset resets are lost during task recreation, causing missing processing results under exactly-once semantics",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "streams"
+   ],
+   "today": {
+    "summary": "Pending offset resets are lost during task recreation, causing missing processing results under exactly-once semantics",
+    "components": [
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Blocker"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": {
+     "at": "2026-10-19T18:07:05.292Z",
+     "to": "Blocker"
+    }
+   }
+  },
+  {
+   "issueKey": "KAFKA-21297",
+   "cutoff": "2026-10-19T18:08:26.688Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-10-19T18:08:26.688Z",
+    "summary": "Refactor the maybeUpdateLimitOffsetsForStandbyChangelogs",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "streams"
+   ],
+   "today": {
+    "summary": "Refactor the maybeUpdateLimitOffsetsForStandbyChangelogs",
+    "components": [
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Trivial"
+   },
+   "priority": {
+    "atDecision": "Trivial",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21279",
+   "cutoff": "2026-10-19T16:29:53.360Z",
+   "jira": "group-coordinator",
+   "input": {
+    "asOf": "2026-10-19T16:29:53.360Z",
+    "summary": "Consumer and Streams group leave append failures can lose session timers and stall reassignment",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ],
+   "today": {
+    "summary": "Consumer and Streams group leave append failures can lose session timers and stall reassignment",
+    "components": [
+     "group-coordinator"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21278",
+   "cutoff": "2026-10-19T17:35:36.094Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-10-19T17:35:36.094Z",
+    "summary": "interactive-queries.md still states the removed methods",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "interactive-queries.md still states the removed methods",
+    "components": [
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21273",
+   "cutoff": "2026-11-30T20:06:14.168Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-11-30T20:06:14.168Z",
+    "summary": "Improve refiner performance",
+    "issueType": "Sub-task",
+    "status": "In Progress"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Improve refiner performance",
+    "components": [
+     "streams"
+    ],
+    "status": "In Progress",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21254",
+   "cutoff": "2026-10-09T15:49:11.990Z",
+   "jira": "group-coordinator",
+   "input": {
+    "asOf": "2026-10-09T15:49:11.990Z",
+    "summary": "Rework regex subscription ACLS",
+    "issueType": "Task",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Rework regex subscription ACLS",
+    "components": [
+     "group-coordinator"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21251",
+   "cutoff": "2026-10-09T11:49:03.766Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-10-09T11:49:03.766Z",
+    "summary": "kafka-streams-groups.sh --describe --topology: global store sub-topology label can collide with a real subtopology id",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "kafka-streams-groups.sh --describe --topology: global store sub-topology label can collide with a real subtopology id",
+    "components": [
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21244",
+   "cutoff": "2026-10-08T14:18:43.235Z",
+   "jira": "group-coordinator",
+   "input": {
+    "asOf": "2026-10-08T14:18:43.235Z",
+    "summary": "Server-side consumer regex subscriptions do not honor `exclude.internal.topics`",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "clients"
+   ],
+   "today": {
+    "summary": "Server-side consumer regex subscriptions do not honor `exclude.internal.topics`",
+    "components": [
+     "group-coordinator"
+    ],
+    "status": "Open",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21229",
+   "cutoff": "2026-10-06T12:56:43.699Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-10-06T12:56:43.699Z",
+    "summary": "AsyncKafkaConsumer passes null offsets to OffsetCommitCallback when an asynchronous commit fails",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "AsyncKafkaConsumer passes null offsets to OffsetCommitCallback when an asynchronous commit fails",
+    "components": [
+     "clients",
+     "consumer"
+    ],
+    "status": "In Progress",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21220",
+   "cutoff": "2026-10-05T17:39:02.313Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-10-05T17:39:02.313Z",
+    "summary": "Consumer group dynamic member close can stall with REMAIN_IN_GROUP after poll timeout",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ],
+   "today": {
+    "summary": "Consumer group dynamic member close can stall with REMAIN_IN_GROUP after poll timeout",
+    "components": [
+     "clients"
+    ],
+    "status": "In Progress",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21180",
+   "cutoff": "2026-10-13T13:22:15.419Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-10-13T13:22:15.419Z",
+    "summary": "Support user-defined processing weights for Kafka Streams task assignment",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Support user-defined processing weights for Kafka Streams task assignment",
+    "components": [
+     "streams"
+    ],
+    "status": "Open",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21171",
+   "cutoff": "2026-10-13T13:25:54.299Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-10-13T13:25:54.299Z",
+    "summary": "Repeated task offset snapshot rebuilding adds overhead with the Streams rebalance protocol",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Repeated task offset snapshot rebuilding adds overhead with the Streams rebalance protocol",
+    "components": [
+     "streams"
+    ],
+    "status": "Open",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21166",
+   "cutoff": "2026-09-25T21:04:31.935Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-09-25T21:04:31.935Z",
+    "summary": "sticky assignor maybe never converge",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ],
+   "today": {
+    "summary": "sticky assignor maybe never converge",
+    "components": [
+     "streams"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21156",
+   "cutoff": "2026-10-13T13:41:29.665Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-10-13T13:41:29.665Z",
+    "summary": "Avoid unnecessary char[] copy in ProcessorRecordContext#residentMemorySizeEstimate",
+    "issueType": "Improvement",
+    "status": "Resolved"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Avoid unnecessary char[] copy in ProcessorRecordContext#residentMemorySizeEstimate",
+    "components": [
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Trivial"
+   },
+   "priority": {
+    "atDecision": "Trivial",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21140",
+   "cutoff": "2026-09-21T20:17:36.649Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-09-21T20:17:36.649Z",
+    "summary": "Add randomized testbed for streams group task assignors",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "streams"
+   ],
+   "today": {
+    "summary": "Add randomized testbed for streams group task assignors",
+    "components": [
+     "streams"
+    ],
+    "status": "In Progress",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21088",
+   "cutoff": "2026-09-13T23:50:33.169Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-09-13T23:50:33.169Z",
+    "summary": "Client telemetry stops permanently if push payload construction fails",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Client telemetry stops permanently if push payload construction fails",
+    "components": [
+     "clients"
+    ],
+    "status": "Resolved",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21070",
+   "cutoff": "2026-09-11T09:16:14.623Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-09-11T09:16:14.623Z",
+    "summary": "KafkaStreams StateUpdater Task Handle Leak on Unclean Shutdown",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "KafkaStreams StateUpdater Task Handle Leak on Unclean Shutdown",
+    "components": [
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Critical"
+   },
+   "priority": {
+    "atDecision": "Critical",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21059",
+   "cutoff": "2026-09-17T13:24:34.304Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-09-17T13:24:34.304Z",
+    "summary": "Consolidate maximumTimeToWait tests for Share and Consumer",
+    "issueType": "Test",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Consolidate maximumTimeToWait tests for Share and Consumer",
+    "components": [
+     "clients"
+    ],
+    "status": "Resolved",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21043",
+   "cutoff": "2026-09-07T07:35:18.697Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-09-07T07:35:18.697Z",
+    "summary": "LoginManager cache omits the class loader, so the credential refresh thread outlives its deployment (SASL/OAUTHBEARER)",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "(SASL/OAUTHBEARER) LoginManager cache omits the class loader, so the credential refresh thread outlives its deployment",
+    "components": [
+     "clients"
+    ],
+    "status": "Patch Available",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21034",
+   "cutoff": "2026-09-05T10:06:55.312Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-09-05T10:06:55.312Z",
+    "summary": "Wipe global store on start up, when corrupted",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Wipe global store on start up, when corrupted",
+    "components": [
+     "streams"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": {
+     "at": "2026-10-28T08:26:17.784Z",
+     "to": "Major"
+    }
+   }
+  },
+  {
+   "issueKey": "KAFKA-21024",
+   "cutoff": "2026-09-03T18:19:23.822Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-09-03T18:19:23.822Z",
+    "summary": "WindowToTimestampedWindowByteStoreAdapter.query() does not convert results to timestamped format            ",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "WindowToTimestampedWindowByteStoreAdapter.query() does not convert results to timestamped format            ",
+    "components": [
+     "streams"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21009",
+   "cutoff": "2026-09-07T23:08:57.983Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-09-07T23:08:57.983Z",
+    "summary": "Consider introducing record header handling policies for Kafka Streams stateful operations",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Consider introducing record header handling policies for Kafka Streams stateful operations",
+    "components": [
+     "streams"
+    ],
+    "status": "Open",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-21008",
+   "cutoff": "2026-09-07T23:09:07.018Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-09-07T23:09:07.018Z",
+    "summary": "Consider allowing record headers to be filtered or masked before persistence in Kafka Streams state stores",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Consider allowing record headers to be filtered or masked before persistence in Kafka Streams state stores",
+    "components": [
+     "streams"
+    ],
+    "status": "Open",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20980",
+   "cutoff": "2026-09-07T23:09:17.296Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-09-07T23:09:17.296Z",
+    "summary": "Consider event-time-based record validity for Kafka Streams joins",
+    "issueType": "Improvement",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Consider event-time-based record validity for Kafka Streams joins",
+    "components": [
+     "streams"
+    ],
+    "status": "Open",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20927",
+   "cutoff": "2026-09-14T17:43:42.342Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-09-14T17:43:42.342Z",
+    "summary": "Introduce new clientInstanceId method with no timeout and deprecate old methods",
+    "issueType": "Sub-task",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Introduce new clientInstanceId method with no timeout and deprecate old methods",
+    "components": [
+     "clients"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20926",
+   "cutoff": "2026-09-14T17:43:31.689Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-09-14T17:43:31.689Z",
+    "summary": "Only send client ID and client instance ID on initial RPC on each connection",
+    "issueType": "Sub-task",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Only send client ID and client instance ID on initial RPC on each connection",
+    "components": [
+     "clients"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20925",
+   "cutoff": "2026-09-14T17:43:24.785Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-09-14T17:43:24.785Z",
+    "summary": "Introduce new versions of all other RPCs using request header v3",
+    "issueType": "Sub-task",
+    "status": "Open"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Introduce new versions of all other RPCs using request header v3",
+    "components": [
+     "clients"
+    ],
+    "status": "Open",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20924",
+   "cutoff": "2026-09-14T17:43:16.523Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-09-14T17:43:16.523Z",
+    "summary": "Introduce request header version 3 in GetTelemetrySubscriptions and PushTelemetry RPCs",
+    "issueType": "Sub-task",
+    "status": "In Progress"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Introduce request header version 3 in GetTelemetrySubscriptions and PushTelemetry RPCs",
+    "components": [
+     "clients"
+    ],
+    "status": "Resolved",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20923",
+   "cutoff": "2026-09-10T19:06:18.251Z",
+   "jira": "clients",
+   "input": {
+    "asOf": "2026-09-10T19:06:18.251Z",
+    "summary": "Introduce headerVersions into RPC schema definitions",
+    "issueType": "Sub-task",
+    "status": "In Progress"
+   },
+   "answers": [
+    "clients",
+    "clients"
+   ],
+   "today": {
+    "summary": "Introduce headerVersions into RPC schema definitions",
+    "components": [
+     "clients"
+    ],
+    "status": "Resolved",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20876",
+   "cutoff": "2026-07-31T20:27:15.231Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-07-31T20:27:15.231Z",
+    "summary": "Windowed restore optimisation gives up when `endOffset-1` is a transaction control record",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Windowed restore optimisation gives up when `endOffset-1` is a transaction control record",
+    "components": [
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Blocker"
+   },
+   "priority": {
+    "atDecision": "Blocker",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20875",
+   "cutoff": "2026-07-31T20:27:08.239Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-07-31T20:27:08.239Z",
+    "summary": "Headers store adapters bypass the `WrappedStateStore` chain",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Headers store adapters bypass the `WrappedStateStore` chain",
+    "components": [
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Blocker"
+   },
+   "priority": {
+    "atDecision": "Blocker",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20846",
+   "cutoff": "2026-07-28T14:40:32.092Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-07-28T14:40:32.092Z",
+    "summary": " Streams TaskAssignor receives mutable nested collections in its GroupSpec",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": " Streams TaskAssignor receives mutable nested collections in its GroupSpec",
+    "components": [
+     "group-coordinator",
+     "streams"
+    ],
+    "status": "Resolved",
+    "priority": "Minor"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20843",
+   "cutoff": "2026-07-27T20:27:17.791Z",
+   "jira": "group-coordinator",
+   "input": {
+    "asOf": "2026-07-27T20:27:17.791Z",
+    "summary": "Custom consumer group assignors may silently use duplicate or built-in assignor names        ",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "group-coordinator",
+    "group-coordinator"
+   ],
+   "today": {
+    "summary": "Custom consumer group assignors may silently use duplicate assignor names        ",
+    "components": [
+     "group-coordinator"
+    ],
+    "status": "Resolved",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Major",
+    "next": null
+   }
+  },
+  {
+   "issueKey": "KAFKA-20792",
+   "cutoff": "2026-07-09T17:39:29.173Z",
+   "jira": "streams",
+   "input": {
+    "asOf": "2026-07-09T17:39:29.173Z",
+    "summary": "Kafka Streams FK LeftJoin - IllegalArgumentException: Invalid partition: -1",
+    "issueType": "Bug",
+    "status": "Open"
+   },
+   "answers": [
+    "streams",
+    "streams"
+   ],
+   "today": {
+    "summary": "Kafka Streams FK LeftJoin - IllegalArgumentException: Invalid partition: -1",
+    "components": [
+     "streams"
+    ],
+    "status": "Patch Available",
+    "priority": "Major"
+   },
+   "priority": {
+    "atDecision": "Minor",
+    "next": {
+     "at": "2026-07-21T21:37:57.380Z",
+     "to": "Major"
+    }
+   }
+  }
+ ]
+}

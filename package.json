@@ -1,0 +1,19 @@
+{
+  "name": "skill-replay-backend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Skill Replay Forge backend: Jira Cloud history reader, strict replay, masking and the runReplay resolver.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "setup": "node scripts/setup-manifest.mjs"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/llm": "^1.1.1",
+    "@forge/resolver": "^2.0.2"
+  }
+}

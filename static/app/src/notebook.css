@@ -1,0 +1,183 @@
+/* Takeover notebook. One task per page, with the session alongside it. */
+@font-face{font-family:"Gochi Hand";src:url("/type/gochi-hand.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"DM Mono";src:url("/type/dm-mono.woff2") format("woff2");font-display:swap}
+:root{
+ --taste-ground:#f4eedf; --taste-ink:#222222; --taste-ink-soft:#55503f; --taste-line:#d8cfbb;
+ --taste-desk:#ee7656; --taste-accent:#ffe14d; --taste-mint:#9be3c7; --taste-lilac:#c9b6ff;
+ --taste-hand:"Gochi Hand",cursive; --taste-mono:"DM Mono",monospace;
+ --taste-radius:14px; --taste-ease:200ms ease;
+}
+:root {
+  --color-paper:var(--taste-ground); --color-cotton:#fffaf0; --color-ink:var(--taste-ink);
+  --color-ink-2:#383529; --color-muted:var(--taste-ink-soft); --color-rule:var(--taste-line);
+  --color-rule-2:#aba28d; --color-board:var(--taste-ink); --color-accent-2:#164f42;
+  --highlight:var(--taste-accent); --wash:#d6f1e2; --color-paper-2:#ede6d4; --color-paper-3:#ded6c2;
+  --font-outlier:var(--taste-mono); --color-desk:var(--color-paper-2); --hard:3px 4px #0002;
+  --grid:radial-gradient(rgb(34 34 34 / .13) 1px,transparent 1.35px) 0 0/24px 24px;
+  --page-pad:clamp(28px,3.3vw,54px);
+}
+body {background:var(--taste-desk);padding:24px 28px 40px}
+.ws {position:relative;max-width:1180px;margin:auto;min-height:calc(100dvh - 72px);background:var(--grid),var(--taste-ground);border-radius:var(--taste-radius);box-shadow:0 10px #0002}
+.ws .container {max-width:none;padding-inline:var(--page-pad)}
+.ws .bar {position:static;background:none;border:none}
+.ws .bar-row {min-height:84px;gap:28px;justify-content:space-between}
+.brand {font:34px/1 var(--taste-hand);letter-spacing:0;gap:0}
+.pen-sketch {width:64px;height:40px}
+.card-id,.paper-link,.round,.source,.deck-controls,.context summary {font:13px/1.5 var(--taste-mono)}
+.ws .bar nav {align-items:center;gap:6px}
+.ws .bar nav a {display:flex;justify-content:center;min-height:42px;padding:4px 14px 0;border:none;color:var(--taste-ink);background:var(--color-cotton);font:20px/1 var(--taste-hand);border-radius:8px;box-shadow:2px 3px #0002}
+.ws .bar nav a:nth-child(2){background:var(--taste-mint)}
+.ws .bar nav a:nth-child(3){background:var(--taste-accent)}
+.ws .bar nav a:nth-child(4){background:var(--taste-lilac)}
+.ws .bar nav a:nth-child(5){background:#ffc2ac}
+.ws .bar nav a[aria-current] {box-shadow:inset 0 0 0 2px var(--taste-ink)}
+.ws .bar nav a:hover {text-decoration:underline;text-underline-offset:4px}
+.binding {pointer-events:none;position:absolute;inset:0 auto 0 -7px;display:flex;flex-direction:column;justify-content:space-around}
+.binding i {width:21px;height:9px;border:3px solid #555;border-radius:20px;background:var(--taste-ground)}
+.ws .daily {padding-block:14px 28px}
+.studio {display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:48px}
+.studio .deck {width:100%;min-width:0}
+.coach-head {margin:0 0 12px}
+.coach-top .coach-promise,.ledger h2 {font:26px/1.15 var(--taste-hand);letter-spacing:0}
+.coach-pips {width:92px}
+.coach-pips span {height:7px;border:1px solid var(--taste-ink);border-radius:3px;background:transparent}
+.coach-pips .is-done {background:var(--taste-ink)}
+.coach-pips .is-now {background:var(--taste-accent)}
+.studio .swipe-card {transform:translateX(var(--drag,0));padding:24px 30px 8px;background:var(--color-cotton);border:1px solid var(--color-rule-2);border-radius:12px;box-shadow:var(--hard)}
+.card-id a,.paper-link,.deck-controls .text-btn {color:var(--taste-ink);font:13px/1.5 var(--taste-mono);text-decoration:underline;text-underline-offset:4px}
+.studio .swipe-card h1 {font:600 27px/1.23 var(--font-body);letter-spacing:-.025em;margin:20px 0 4px;max-width:40ch;text-wrap:pretty}
+.context {margin:0}
+.context summary,.impact-details summary {cursor:pointer;color:var(--color-accent-2);font:500 14px/1.5 var(--font-body);padding:12px 0}
+.source {padding:0;border:none;font-size:14px;line-height:1.55}
+.source strong,.ownership span {display:block;margin-bottom:4px;font:21px/1.2 var(--taste-hand);color:var(--taste-ink)}
+.source mark {font-weight:400;background:var(--taste-accent);color:var(--taste-ink)}
+.swipe-card p.ownership {font:15px/1.45 var(--font-body);color:var(--taste-ink);margin:14px 0 0}
+.context[open] {padding-bottom:12px}
+.question {display:flex;align-items:center;gap:12px;margin:12px 0}
+.agent-sketch {width:54px;flex:none}
+.swipe-card .question h2 {padding:0;border:0;font:26px/1.1 var(--taste-hand);letter-spacing:0}
+.swipe-card .pair {gap:14px}
+.swipe-card .pair button,.ws .coach-chip,.ws .btn-card {border:1.5px solid var(--taste-ink);border-radius:9px;background:var(--color-cotton);box-shadow:2px 3px #0002}
+.swipe-card .pair button {padding:16px}
+.swipe-card .pair button:is(:hover,:focus-visible),.swipe-card[data-direction=agent] .pair [data-side=agent],.swipe-card[data-direction=jira] .pair [data-side=jira],.ws .coach-chip:enabled:hover {background:var(--wash);border-color:var(--color-accent-2)}
+.swipe-card .pair span {font:13px var(--taste-mono);color:var(--taste-ink);gap:6px}
+.swipe-card .pair strong {font:600 18px/1.2 var(--font-body);letter-spacing:-.02em;margin:3px 0}
+.pair .glyph:last-child {color:var(--taste-ink)}
+.pair small {font-size:14px}
+.swipe-card [data-side=other] {margin:8px 0;font-size:14px}
+.deck-controls {border-top:1px solid var(--color-rule);font-size:12px;gap:8px}
+.deck-controls button {min-height:44px}
+.review-hint {margin:0 2px 12px;line-height:1.4;font-size:14px;color:var(--color-muted)}
+.ledger {padding-top:0}
+.session-list {margin-top:12px}
+.session-list a {padding:10px 0}
+.session-list [aria-current] {border-left:0;margin:0;padding-left:0}
+.session-list [aria-current] .fig {background:var(--taste-accent);color:var(--taste-ink);width:fit-content}
+.margin-note {margin:12px 0;padding:14px 16px;background:var(--taste-mint);transform:rotate(-1deg);box-shadow:var(--hard)}
+.margin-note p {margin:0;font:20px/1.15 var(--taste-hand);color:var(--taste-ink)}
+.margin-note a {display:inline-flex;align-items:center;gap:6px;font:13px var(--taste-mono);margin-top:8px;text-underline-offset:3px;color:var(--taste-ink)}
+.ws .btn-ink {background:var(--taste-ink);color:var(--taste-ground);box-shadow:var(--hard);font:14px var(--taste-mono)}
+.ws .btn {border-radius:9px}
+.ws .single {max-width:840px}
+.ws .coach-card,.ws .coach-end,.ws .deck-end,.ws .sheet,.ws .entry,.ws .ticket,.ws header.verdict {background:var(--color-cotton);box-shadow:var(--hard);border:1px solid var(--color-rule-2)}
+.ws .coach-card,.ws .coach-end,.ws .deck-end {margin-top:16px}
+.ws .coach-rule {background:var(--taste-ground);box-shadow:none;border-left:4px solid var(--taste-accent)}
+.ws .sec-head h2,.ws .sheet h2,.ws .decision h2 {font:26px/1.1 var(--taste-hand);letter-spacing:0}
+.ws .verdict.is-blocked,.ws .verdict.is-risk {border-top:3px solid var(--color-broken)}
+.ws .verdict.is-better {border-top:3px solid var(--color-fixed)}
+.ws .studio .deck form {margin:12px 0 20px;gap:12px}
+.ws .deck form h2 {font-size:18px;border:0;padding:0;overflow-wrap:anywhere}
+.ws .deck form .coach-chips {display:grid;grid-template-columns:minmax(0,1fr)}
+.ws .coach-chip {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;text-align:left;background:var(--color-cotton)}
+.ws .coach-chip small {font-weight:600;color:var(--color-accent-2);min-width:80px;text-align:right}
+.coach-chip:disabled {opacity:.55;cursor:default}
+.ws .deck form label {font-size:14px}
+.custom-reason input {min-width:0}
+.impact-details[open] {background:var(--color-cotton);padding:12px;border-radius:8px}
+@media(max-width:1050px){
+  .studio {gap:28px;grid-template-columns:minmax(0,1fr) 240px}
+}
+@media(max-width:860px){
+  body {padding:16px 14px 28px}
+  .studio {display:block}
+  .ledger {margin-top:24px;padding-top:20px}
+  .margin-note {max-width:350px}
+  .ws .bar-row {gap:8px}
+  .ws .bar nav a {padding-inline:10px}
+  .pen-sketch {width:44px}
+}
+@media(max-width:720px){
+  body {padding:12px 8px 24px}
+  .binding {display:none}
+  .ws {--page-pad:16px}
+  .ws .bar-row {min-height:auto;gap:8px;padding-top:12px}
+  .brand {font-size:28px}
+  .ws .bar nav {width:100%;gap:5px}
+  .ws .bar nav a {flex:1;padding:2px 1px 0;font-size:16px;min-height:44px}
+  .ws .daily {padding-top:18px}
+  .coach-top .coach-promise {font-size:22px}
+  .round {font-size:12px}
+  .coach-pips {width:55px}
+  .studio .swipe-card {padding:16px 14px 4px}
+  .studio .swipe-card h1 {font-size:21px;margin:14px 0 0}
+  .card-id,.card-id a {font-size:12px}
+  .question {gap:8px;margin:8px 0}
+  .agent-sketch {width:40px}
+  .swipe-card .question h2 {font-size:22px}
+  .swipe-card .pair {gap:8px}
+  .swipe-card .pair button {padding:10px}
+  .swipe-card .pair strong {font-size:16px}
+  .swipe-card .pair span,.pair small {font-size:12px}
+  .swipe-card .pair span .glyph:first-child {display:none}
+  .deck-controls span {display:block;font:12px var(--font-body)}
+  .ws .deck form .text-btn {flex:none;font-size:13px}
+  .ws .coach-chip {font-size:14px;padding:10px}
+}
+@media(max-width:370px){
+  .ws {--page-pad:10px}
+  .ws .bar nav a {font-size:14px}
+  .coach-pips,.pair .glyph:last-child {display:none}
+  .swipe-card .pair button {padding:8px}
+  .swipe-card .pair strong {font-size:14px}
+}
+
+/* The first notebook page pairs a short walkthrough with one worked example. */
+.welcome {display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(28px,5vw,76px);align-items:center;padding:clamp(18px,4vw,60px) 0}
+.welcome-copy h1 {font:650 clamp(36px,4.2vw,58px)/1.07 Geist,sans-serif;letter-spacing:-.045em;text-wrap:balance;margin:0}
+.welcome-copy em {font-style:normal;background:linear-gradient(transparent 65%,var(--taste-accent) 65% 94%,transparent 94%)}
+.welcome-copy p {font-size:18px;line-height:1.5;margin:20px 0}
+.welcome-copy ol {display:grid;gap:14px;list-style:none;padding:0;counter-reset:steps;margin:26px 0}
+.welcome-copy li {position:relative;padding-left:40px;line-height:1.5;counter-increment:steps}
+.welcome-copy li:before {content:counter(steps);position:absolute;left:0;top:0;width:27px;height:27px;text-align:center;border:1.5px solid;border-radius:48% 55% 50% 45%;font:21px/28px var(--taste-hand)}
+.welcome-start,.sample-label {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.welcome-start span {color:var(--color-muted);font-size:14px}
+.welcome-start a {min-height:48px}
+.sample-label,.sample-note {font:25px/1.15 var(--taste-hand);justify-content:center;text-align:center;margin:20px 0}
+.sample-label .agent-sketch {width:76px}
+.sample-paper {padding:clamp(20px,2.4vw,34px);background:var(--color-cotton);border:1px solid var(--color-rule-2);border-radius:14px;box-shadow:var(--hard)}
+.sample-paper h2 {font-size:23px;line-height:1.25;margin:14px 0 20px;letter-spacing:-.025em}
+.sample-paper dl {border-block:1px dashed var(--color-rule-2);padding:12px 0;margin:0 0 16px}
+.sample-paper dl div {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:6px 0}
+.sample-paper dd {font-weight:600;margin:0}
+.sample-paper p {line-height:1.5;margin:0}
+@media(max-width:850px){
+ .welcome {grid-template-columns:1fr;padding:12px 0;gap:22px}
+ .welcome-copy p {font-size:16px;margin:14px 0}
+ .welcome-copy ol {margin:20px 0;gap:12px}
+ .welcome-start {gap:10px}
+ .sample-label,.sample-note {font-size:22px}
+}
+
+.queue-diff {display:inline-block;margin-left:10px;padding:2px 6px;border-radius:4px;background:#ffe0cc;color:#772d17;font:600 12px/1.45 var(--font-body)}
+.ws .settings > a {display:block;width:fit-content;line-height:44px}
+.ws .key-link,.card-id a,.ws .verdict-example a,.entry details a,.paper-link,.ws .coach-keys a {display:inline-flex;align-items:center;min-height:44px}
+.ws .coach-rule summary {cursor:pointer;line-height:1.45;padding:10px 0}
+.correct:has([aria-invalid=true]) .hint {color:var(--color-broken);font-weight:600}
+.correct input[aria-invalid=true] {border-color:var(--color-broken)}
+.ws .filters button {min-height:44px}
+@media(max-width:380px){
+  .ws .filters button {font-size:12px;padding-inline:4px}
+  .ws .queue-diff {margin-left:4px}
+}
+.history-score {margin-top:12px;font-weight:550;overflow-wrap:anywhere}
+.ws .entry a,.ws .verdict-overlap a,.ws .verdict-earlier a {display:inline-flex;align-items:center;min-height:44px}

@@ -1,0 +1,74 @@
+/* L'aiguillage: an enamel signal-box board. Hex sources in design/ART-DIRECTION.md, piste 1. */
+@font-face { font-family: "Archivo Narrow"; src: url("./fonts/archivo-narrow-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("./fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("./fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.9375rem; --text-md: 1.0625rem; --text-lg: 1.25rem; --text-xl: 1.5rem; --text-2xl: 1.875rem; --text-3xl: 2.5rem;
+  --text-display-s: 1.875rem; --text-display: clamp(1.85rem, 1rem + 1.85vw, 2.6rem); --text-section: 1.5rem; --text-title: 1.0625rem; --text-lead: 1.25rem;
+  --text-plate: clamp(2.25rem, 1.4rem + 2.6vw, 3.5rem);
+  --text-hero: clamp(2.5rem, 1.2rem + 3.6vw, 4.5rem); --text-fig: clamp(2.25rem, 1.5rem + 1.8vw, 3.25rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --container: 1440px; --gutter: 48px; --gap-columns: 40px; --section-gap-s: 56px; --section-gap: 80px; --section-gap-l: 120px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* Enamel ivory ground, cabin-blue ink and tracks, ballast grey guides. */
+  --color-paper: oklch(96.1% 0.014 93);
+  --color-paper-2: oklch(92.4% 0.02 91.6);
+  --color-paper-3: oklch(88.5% 0.022 90);
+  --color-ink: oklch(33.7% 0.055 237.8);
+  --color-ink-2: oklch(27% 0.05 238);
+  --color-muted: oklch(49.6% 0.021 224);
+  --color-rule: oklch(85.7% 0.01 155);
+  --color-rule-strong: oklch(70% 0.015 200);
+  /* Signal green for the added line and every fix; stop red for a regression only. */
+  --color-go: oklch(43.5% 0.091 159.8);
+  --color-go-wash: oklch(93% 0.035 160);
+  --color-stop: oklch(47.5% 0.154 26.8);
+  --color-stop-wash: oklch(93% 0.03 27);
+  --color-accent: var(--color-go);
+  --color-accent-ink: var(--color-paper);
+  --color-focus: oklch(45% 0.16 255);
+  --color-error: var(--color-stop); --color-success: var(--color-go);
+
+  /* The replay band: the inside of the cabin. */
+  --color-band: var(--color-ink);
+  --color-on-band: var(--color-paper);
+  --color-on-band-muted: oklch(84% 0.02 230);
+  --color-on-band-rule: oklch(46% 0.045 236);
+  --color-on-band-go: oklch(82% 0.11 160);
+  --color-on-band-stop: oklch(80% 0.1 28);
+  --color-on-band-focus: oklch(88% 0.12 95);
+
+  --font-display: "Archivo Narrow", "Arial Narrow", ui-sans-serif, sans-serif;
+  --font-body: "Archivo Narrow", "Arial Narrow", ui-sans-serif, sans-serif;
+  --font-outlier: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius-card: 6px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
+  --tracking-display: normal;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-paper: oklch(21.5% 0.03 238);
+    --color-paper-2: oklch(26% 0.035 238);
+    --color-paper-3: oklch(30% 0.035 238);
+    --color-ink: oklch(94% 0.014 93);
+    --color-ink-2: oklch(98% 0.01 93);
+    --color-muted: oklch(77% 0.02 224);
+    --color-rule: oklch(36% 0.02 230);
+    --color-rule-strong: oklch(52% 0.02 225);
+    --color-go: oklch(78% 0.13 160);
+    --color-go-wash: oklch(30% 0.05 160);
+    --color-stop: oklch(74% 0.15 27);
+    --color-stop-wash: oklch(31% 0.06 27);
+    --color-accent-ink: oklch(18% 0.03 238);
+    --color-focus: oklch(85% 0.12 95);
+    --color-band: oklch(16.5% 0.03 238);
+    --color-on-band: oklch(94% 0.014 93);
+    --color-on-band-rule: oklch(36% 0.03 236);
+  }
+}

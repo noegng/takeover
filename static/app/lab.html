@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replay lab · Takeover</title>
+<meta name="description" content="A regression test for the AI agents in your Jira: replay a skill change on past tickets exactly as Jira knew them, and see every decision it moves.">
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<a class="skip" href="#result-h">Skip to what the line moved</a>
+<header class="bar">
+  <div class="container bar-row">
+    <a class="wordmark" href="./index.html" aria-label="Return to Takeover"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mark-rail" d="M8 3.5V20.5M8 17C8 10.5 16 11 16 5.5"/><circle class="mark-signal" cx="16" cy="4.2" r="2.4"/></svg>Back to Takeover</a>
+    <p class="plate plate--recorded" id="recorded-chip"><span class="plate-k">Recorded 9 Dec 2026</span> <span class="plate-v">Qwen2.5-7B-Instruct, local, not re-run here</span></p>
+    <span class="mode" id="mode" hidden>Local demo, no paid calls</span>
+  </div>
+</header>
+<main>
+  <noscript><p class="container nojs">This page needs scripting to show the recorded run and to replay the tickets.</p></noscript>
+
+  <section class="container hero" aria-labelledby="top">
+    <div class="hero-copy">
+      <h1 id="top"></h1>
+      <p class="lead" id="lead"></p>
+      <dl class="figs" id="figs"></dl>
+      <div class="hero-actions">
+        <a class="key key--primary" href="#result-h" id="to-board">See every ticket</a>
+        <button class="key" type="button" data-rewrite>Rewrite the line</button>
+      </div>
+    </div>
+
+    <figure class="panel" aria-labelledby="panel-cap">
+      <figcaption class="panel-cap" id="panel-cap">The line you added to the routing agent</figcaption>
+      <p class="panel-line" id="panel-line"></p>
+      <div class="stations" id="stations" aria-hidden="true"></div>
+      <ol class="routes" id="routes"></ol>
+      <p class="legend" id="legend"><span class="lg-item"><span class="lg lg--a" aria-hidden="true"></span>Skill A, before the line</span> <span class="lg-item"><span class="lg lg--b" aria-hidden="true"></span>Skill B, after it</span> <span class="lg-item"><span class="lg lg--ring" aria-hidden="true"></span>the team a person chose in Jira</span></p>
+    </figure>
+  </section>
+
+  <section class="result" id="result" aria-labelledby="result-h">
+    <div class="container">
+      <div class="result-head">
+        <h2 id="result-h" tabindex="-1"></h2>
+        <p class="score" id="recorded-score"></p>
+        <div class="aside-bar" id="recorded-aside" hidden>
+          <p id="recorded-aside-text"></p>
+          <button class="textbtn" type="button" data-recount="result-h">Count all again</button>
+        </div>
+        <p class="note" id="recorded-note"></p>
+      </div>
+      <div class="result-grid">
+        <div class="board-wrap">
+          <h3 class="visually-hidden" id="board-h">Each ticket: where Skill A sent it, where Skill B sends it, and the team Jira chose</h3>
+          <div id="recorded-board"></div>
+        </div>
+        <aside class="desk" aria-labelledby="desk-h">
+          <h3 id="desk-h" class="visually-hidden">Selected ticket and your call</h3>
+          <div class="detail" id="detail" aria-live="polite"></div>
+          <div class="call">
+            <h3 class="call-h">Your call</h3>
+            <p class="note">Contest a Jira choice on its ticket, keep Skill B, or rewrite the line and run it again.</p>
+            <div class="call-actions">
+              <button class="key key--primary" id="keep" type="button" aria-pressed="false">Keep Skill B</button>
+              <button class="key" id="rewrite" type="button">Rewrite the line</button>
+            </div>
+            <p class="note call-status" id="call-status" role="status"></p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="why" aria-labelledby="hook-incident">
+    <div class="container">
+      <h2 id="hook-incident"></h2>
+      <div class="why-grid">
+        <figure class="diff" aria-labelledby="diff-cap">
+          <figcaption id="diff-cap"><span class="file">routing-skill</span> <span class="diff-note" id="diff-note"></span></figcaption>
+          <ol class="diff-lines" id="skill-diff"></ol>
+        </figure>
+
+        <section class="incident" aria-labelledby="incident-h">
+          <h3 id="incident-h"><span class="mono" id="incident-key"></span>, as Jira knew it</h3>
+          <p class="incident-title" id="incident-title"></p>
+          <p class="incident-said" id="incident-said"></p>
+          <div class="plates" id="incident-plates"></div>
+          <p class="note" id="incident-note"></p>
+        </section>
+      </div>
+      <p class="limits" id="limits"></p>
+    </div>
+  </section>
+
+  <section class="container projects" aria-labelledby="projects-h">
+    <h2 id="projects-h">The same test on three projects</h2>
+    <p class="note" id="projects-note"></p>
+    <div class="table-wrap" role="region" aria-labelledby="projects-h" tabindex="0">
+      <table class="xp">
+        <caption class="visually-hidden">One added line per project, replayed on its past tickets: agreement with Jira before and after, tickets fixed and broken, and the incident the line was written for</caption>
+        <thead><tr><th scope="col">Project</th><th scope="col" class="num">Tickets</th><th scope="col" class="num">Skill A matched Jira</th><th scope="col" class="num">Skill B</th><th scope="col" class="num">Fixed</th><th scope="col" class="num">Broken</th><th scope="col">The incident</th></tr></thead>
+        <tbody id="xp-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="form-h">
+    <div class="container band-grid">
+      <form id="replay-form" class="rform" novalidate aria-labelledby="form-h">
+        <h2 id="form-h" tabindex="-1">Replay on the <span id="case-count"></span> past tickets</h2>
+        <p class="note" id="form-note">Each ticket is replayed as Jira knew it 1 ms before a person chose its team. A new run never overwrites the recorded one.</p>
+        <div id="error-summary" class="summary" role="alert" tabindex="-1" hidden></div>
+
+        <details class="field field--a">
+          <summary>Skill A, the agent as it runs today</summary>
+          <label for="skill1" class="visually-hidden">Skill A</label>
+          <textarea id="skill1" name="skill1" rows="6" spellcheck="false" aria-describedby="skill1-err" required></textarea>
+          <p class="help" id="skill1-err" data-kind="error" hidden></p>
+        </details>
+
+        <div class="field">
+          <label for="skill2">Skill B, with your line</label>
+          <textarea id="skill2" name="skill2" rows="8" spellcheck="false" aria-describedby="skill2-help skill2-err" required></textarea>
+          <p class="help" id="skill2-help">Sent as written. Your change against Skill A:</p>
+          <ol class="diff-lines diff-lines--live" id="live-diff" aria-label="Your change against Skill A"></ol>
+          <p class="help" id="skill2-err" data-kind="error" hidden></p>
+        </div>
+
+        <label class="check" id="billing-wrap">
+          <input type="checkbox" id="billing" aria-describedby="billing-err">
+          <span id="billing-text"></span>
+        </label>
+        <p class="help" id="billing-err" data-kind="error" hidden></p>
+
+        <div class="aside-bar aside-bar--band" id="form-aside" hidden>
+          <p id="form-aside-text"></p>
+          <button class="textbtn" type="button" data-recount="run-local">Count all again</button>
+        </div>
+
+        <div class="actions">
+          <button class="key key--go" id="run-local" type="submit" value="local" hidden>Run on the local model (free)</button>
+          <button class="key key--onband" id="run" type="submit" value="forge">Run on Jira (billed)</button>
+          <button class="key key--onband" id="stop" type="button" hidden>Stop</button>
+          <button class="textbtn" id="starter" type="button">Restore the recorded skills</button>
+        </div>
+      </form>
+
+      <div class="band-side">
+        <p class="visually-hidden" id="live" role="status" aria-live="polite"></p>
+        <section id="result-area" class="newrun" aria-labelledby="new-h" aria-busy="false">
+          <h2 id="new-h" tabindex="-1">New run</h2>
+          <p class="note" id="empty">Nothing run in this session. Edit Skill B and run it: the answers appear here with their own label, and the recorded run above stays as it is.</p>
+          <div class="pending" id="pending" hidden>
+            <p id="pending-text">Running.</p>
+            <progress id="progress" max="1" value="0"></progress>
+          </div>
+          <div id="failure" class="failure" hidden>
+            <h3>The replay stopped</h3>
+            <p id="failure-msg"></p>
+            <p class="note">Your skills are unchanged. Edit them or run again.</p>
+          </div>
+          <p class="newrun-hint" id="success-hint" hidden>Done. The full result is below the form.</p>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section class="container newboard" id="success" aria-labelledby="new-result-h" hidden>
+    <p class="plate plate--new" id="result-chip"></p>
+    <h2 id="new-result-h" tabindex="-1"></h2>
+    <p class="score" id="new-score"></p>
+    <ul class="plain note" id="new-compare"></ul>
+    <div id="new-board"></div>
+    <details class="ran"><summary>Skill text that ran</summary>
+      <div class="ran-grid"><div><p class="label">Skill A</p><pre id="ran1"></pre></div><div><p class="label">Skill B</p><pre id="ran2"></pre></div></div>
+    </details>
+  </section>
+
+  <section class="container about" aria-labelledby="about-h">
+    <h2 id="about-h">About these results</h2>
+    <ul class="plain">
+      <li id="about-source"></li>
+      <li id="about-run"></li>
+      <li>One documented rewrite of the line did not remove the regression and moved three more tickets away from Jira (spikes/routing/PROTOCOL.md, step 5).</li>
+      <li>Contesting a Jira choice and keeping Skill B are kept in this page only. Nothing is written to Jira or to your agent.</li>
+      <li>New decisions come from the local model (only on <code class="mono">npm run dev</code>, only for these tickets) or from the Forge resolver <code class="mono">runReplay</code>, one call per ticket. The resolver refuses every model call unless the app developer has set <code class="mono">SKILL_REPLAY_ALLOW_BILLED=true</code> on the installation. These keys live on issues.apache.org, so a Jira site answers “not found” unless it holds them.</li>
+    </ul>
+  </section>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

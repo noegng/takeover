@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { assertAppId, parseArgs, renderManifest, SetupError, PLACEHOLDER } from '../scripts/setup-manifest.mjs';
+
+const REPO = new URL('../', import.meta.url);
+const TEMPLATE = readFileSync(new URL('manifest.template.yml', REPO), 'utf8');
+// A well-formed id for tests only: it names no real app.
+const ID = 'ari:cloud:ecosystem::app/123e4567-e89b-42d3-a456-426614174000';
+
+test('the template carries a placeholder, never an app id', () => {
+  assert.ok(TEMPLATE.includes(`id: '${PLACEHOLDER}'`));
+  assert.ok(!/ari:cloud:ecosystem/.test(TEMPLATE));
+});
+
+test('the generated manifest.yml is ignored by git, so a local setup never commits an app id', () => {
+  // A local manifest.yml may exist after `npm run setup`; what matters is that it stays out of version control.
+  const ignored = readFileSync(new URL('.gitignore', REPO), 'utf8').split('\n').map((line) => line.trim());
+  assert.ok(ignored.includes('manifest.yml'), '.gitignore must list manifest.yml');
+  assert.ok(!ignored.includes('manifest.template.yml') && !ignored.some((line) => line === '*.yml' || line === 'manifest*'), 'the template itself must stay tracked');
+});
+
+test('the template wires a project page, its resolver, the LLM module and a read-only Jira scope', () => {
+  assert.match(TEMPLATE, /^  jira:projectPage:\n    - key: [\w-]+\n/m);
+  assert.match(TEMPLATE, /resource: app\n/);
+  assert.match(TEMPLATE, /resolver:\n {8}function: resolver\n/);
+  assert.match(TEMPLATE, /- key: resolver\n {6}handler: index\.handler/);
+  assert.match(TEMPLATE, /resources:\n {2}- key: app\n {4}path: static\/app\/dist\n/);
+  assert.match(TEMPLATE, /^  llm:\n    - key: [\w-]+\n      model:\n        - claude\n/m);
+  assert.match(TEMPLATE, /permissions:\n {2}scopes:\n {4}- read:jira-work\n/);
+  assert.ok(!/write:|manage:/.test(TEMPLATE), 'the app only reads');
+  assert.ok(!/external:|fetch:|egress/.test(TEMPLATE), 'no outbound network is declared');
+});
+
+test('rendering fills the id once and leaves nothing else changed', () => {
+  const out = renderManifest(TEMPLATE, ID);
+  assert.ok(out.includes(`id: '${ID}'`));
+  assert.ok(!out.includes(PLACEHOLDER));
+  assert.equal(out.replace(ID, PLACEHOLDER), TEMPLATE);
+});
+
+test('anything but a well-formed app id is refused', () => {
+  for (const bad of [undefined, null, '', 'abc', PLACEHOLDER, 'ari:cloud:ecosystem::app/', 'ari:cloud:ecosystem::app/not-a-uuid',
+    'ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000', `${ID}\nextra`, `x${ID}`, ID.replace('app/', 'cloud/')]) {
+    assert.throws(() => assertAppId(bad), SetupError, String(bad));
+    assert.throws(() => renderManifest(TEMPLATE, bad), SetupError);
+  }
+  assert.throws(() => renderManifest(`${TEMPLATE}\n# ${PLACEHOLDER}`, ID), SetupError, 'placeholder must appear exactly once');
+});
+
+test('arguments: flag or environment, nothing else', () => {
+  assert.equal(parseArgs(['--app-id', ID], {}), ID);
+  assert.equal(parseArgs([], { FORGE_APP_ID: ID }), ID);
+  assert.equal(parseArgs(['--app-id', ID], { FORGE_APP_ID: 'other' }), ID);
+  assert.equal(parseArgs([], {}), undefined);
+  assert.throws(() => parseArgs(['--app-id'], {}), SetupError);
+  assert.throws(() => parseArgs(['--app-id', ID, '--force'], {}), SetupError);
+});
+
+test('the script refuses without an id, and writes manifest.yml with one (in a scratch copy)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'skill-replay-setup-'));
+  try {
+    cpSync(new URL('scripts', REPO), join(dir, 'scripts'), { recursive: true });
+    cpSync(new URL('manifest.template.yml', REPO), join(dir, 'manifest.template.yml'));
+    cpSync(new URL('package.json', REPO), join(dir, 'package.json'));
+    const script = join(dir, 'scripts', 'setup-manifest.mjs');
+    const env = { PATH: process.env.PATH };
+
+    assert.ok(!existsSync(join(dir, 'manifest.yml')), 'a fresh copy holds no generated manifest');
+    const refused = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /real app id is required/);
+    assert.ok(!existsSync(join(dir, 'manifest.yml')));
+
+    const out = execFileSync(process.execPath, [script, '--app-id', ID], { env, encoding: 'utf8' });
+    assert.match(out, /manifest\.yml written/);
+    assert.match(out, /static\/app\/dist\/index\.html is missing/);
+    assert.ok(readFileSync(join(dir, 'manifest.yml'), 'utf8').includes(ID));
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});

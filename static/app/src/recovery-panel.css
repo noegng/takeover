@@ -1,0 +1,18 @@
+/* Recovery panel (recovery-panel.ts), outside the workspace host. Uses the notebook tokens from :root. */
+.recovery-slot:empty {display:none}
+.recovery {overflow-wrap:anywhere;max-width:1180px;margin:0 auto 16px;padding:18px 24px 20px;background:var(--color-cotton,#fffaf0);color:var(--taste-ink,#222);border:1.5px solid var(--taste-ink,#222);border-radius:var(--taste-radius,14px);box-shadow:var(--hard,3px 4px #0002)}
+.recovery-title {margin:0 0 6px;font-size:1.25rem;line-height:1.25;font-weight:650}
+.recovery-summary {margin:0;max-width:70ch}
+.recovery-lists {display:flex;flex-wrap:wrap;gap:8px 40px;margin-top:12px}
+.recovery-list {flex:1 1 280px;max-width:62ch}
+.recovery-list h3 {margin:0 0 4px;font:600 12px/1.5 var(--taste-mono,monospace);letter-spacing:.02em}
+.recovery-list ul {margin:0;padding-left:1.1em}
+.recovery-list li + li {margin-top:2px}
+.recovery-actions {display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.recovery-btn {min-height:44px;padding:8px 16px;border:1.5px solid var(--taste-ink,#222);border-radius:9px;background:var(--color-cotton,#fffaf0);color:var(--taste-ink,#222);font:14px/1.3 var(--taste-mono,monospace);cursor:pointer}
+.recovery-btn-main {background:var(--taste-ink,#222);color:var(--taste-ground,#f4eedf);box-shadow:var(--hard,3px 4px #0002)}
+.recovery-btn:focus-visible {outline:3px solid var(--color-focus,#1d4ed8);outline-offset:2px}
+@media (max-width:520px) {
+  .recovery {padding:14px 16px 16px}
+  .recovery-btn {flex:1 1 100%}
+}

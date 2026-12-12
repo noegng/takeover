@@ -1,0 +1,134 @@
+---
+version: alpha
+name: Skill Replay
+description: A signal-box board that shows where a skill change re-routes past Jira tickets.
+colors:
+  primary: "oklch(33.7% 0.055 237.8)"
+  paper: "oklch(96.1% 0.014 93)"
+  paper-2: "oklch(92.4% 0.02 91.6)"
+  paper-3: "oklch(88.5% 0.022 90)"
+  ink: "oklch(33.7% 0.055 237.8)"
+  ink-2: "oklch(27% 0.05 238)"
+  muted: "oklch(49.6% 0.021 224)"
+  rule: "oklch(85.7% 0.01 155)"
+  rule-strong: "oklch(70% 0.015 200)"
+  go: "oklch(43.5% 0.091 159.8)"
+  go-wash: "oklch(93% 0.035 160)"
+  stop: "oklch(47.5% 0.154 26.8)"
+  stop-wash: "oklch(93% 0.03 27)"
+  focus: "oklch(45% 0.16 255)"
+  band: "oklch(33.7% 0.055 237.8)"
+  on-band: "oklch(96.1% 0.014 93)"
+  on-band-muted: "oklch(84% 0.02 230)"
+  on-band-go: "oklch(82% 0.11 160)"
+  on-band-stop: "oklch(80% 0.1 28)"
+  on-band-focus: "oklch(88% 0.12 95)"
+typography:
+  verdict:
+    fontFamily: Archivo Narrow
+    fontSize: 2.5rem
+    fontWeight: 650
+    lineHeight: 1.08
+  section:
+    fontFamily: Archivo Narrow
+    fontSize: 1.5rem
+    fontWeight: 650
+    lineHeight: 1.2
+  body:
+    fontFamily: Archivo Narrow
+    fontSize: 1.0625rem
+    fontWeight: 400
+    lineHeight: 1.5
+  mono:
+    fontFamily: IBM Plex Mono
+    fontSize: 0.875rem
+    fontWeight: 400
+    lineHeight: 1.55
+spacing:
+  3xs: 2px
+  2xs: 4px
+  xs: 8px
+  sm: 12px
+  md: 16px
+  lg: 24px
+  xl: 40px
+  2xl: 64px
+rounded:
+  card: 6px
+  pill: 999px
+---
+
+## Overview
+
+Skill Replay is a regression test for the AI agents in a Jira site: a skill change is replayed on past tickets as Jira knew them, and the screen shows every decision it moves. The direction is "L'aiguillage", a railway signal box: each ticket is a train, the added line is a switch, and the team a person chose in Jira is the platform. It runs as a Forge Custom UI page, so fonts and pictures are self-hosted and the page makes no external request.
+
+The screen reads top to bottom as the demo (v6, 11 Dec 2026): the answer first, then the proof. The first screen pairs a short computed title ("One line fixed 3 tickets and broke 1.") and three figures (Skill A, Skill B, tickets broken) with the signal panel: the added line, then the incident and the first regression drawn large across three station signs. Then the board of every ticket with the desk (selected ticket, your call), why the replay rewinds Jira (diff and the two plates), the same test on three projects, the replay form, a new run, and the notes. Every headline, count and verdict is computed from the recorded or new run, never typed into the markup.
+
+## Colors
+
+- `paper` is the enamel ground; `paper-2` is a raised plate (the diff, the selected row); `ink` is text, tracks and frames.
+- `go` belongs to the added line and every fix; `stop` belongs to a regression only. Neither is decoration.
+- A regression is never colour alone: it carries the word "Regression", a filled tag and a buffer-stop end on its track, so it reads in greyscale.
+- `band` is the replay form surface; text, focus and signals on it use the `on-band-*` roles.
+
+## Themes
+
+| Token | Dark value |
+|---|---|
+| paper | oklch(21.5% 0.03 238) |
+| paper-2 | oklch(26% 0.035 238) |
+| paper-3 | oklch(30% 0.035 238) |
+| ink | oklch(94% 0.014 93) |
+| ink-2 | oklch(98% 0.01 93) |
+| muted | oklch(77% 0.02 224) |
+| rule | oklch(36% 0.02 230) |
+| rule-strong | oklch(52% 0.02 225) |
+| go | oklch(78% 0.13 160) |
+| go-wash | oklch(30% 0.05 160) |
+| stop | oklch(74% 0.15 27) |
+| stop-wash | oklch(31% 0.06 27) |
+| focus | oklch(85% 0.12 95) |
+| band | oklch(16.5% 0.03 238) |
+| on-band | oklch(94% 0.014 93) |
+
+The dark theme follows `prefers-color-scheme`; active tracks brighten and guides stay recessed.
+
+## Typography
+
+- Archivo Narrow names things, like station signs: headlines, team names, buttons, labels. Uppercase is kept for the large then/now plates only.
+- IBM Plex Mono is for ticket keys, skill text and the diff, and the team names an agent answered.
+- Headlines and labels stay sentence case and untracked.
+
+## Layout
+
+- The container is 1440px with a 48px gutter, 24px under 60rem and 16px under 40rem.
+- Desktop: the title and figures take 5 of 12 columns, the signal panel 7; title, sentence, figures and the primary action are visible at 1280 x 800. The board takes the main column and the desk sits sticky beside it; the diff sits beside the incident plates.
+- Under 68rem the first screen stacks: title, sentence, figures, actions, then the panel. The panel keeps its three lanes at every width (they are a third of the panel each) and writes each route in words under the drawing.
+- The board shares three lanes (streams, clients, group-coordinator) under one header. Under 52rem the shared lanes and the drawn tracks are dropped; every row writes its departure, arrival and Jira's choice in words.
+
+## Elevation & Depth
+
+No shadows. Depth comes from surface change (paper, plate, band) and frame weight.
+
+## Shapes
+
+Corners are softened like enamel signs (`rounded.card`). Frames are 1.5px or 2px in ink; the selected row takes a 4px inset bar on its left edge.
+
+## Components
+
+- Signal panel: a `band` surface. The added line in mono with a green bar, three enamel station signs (filled `on-band`, `band` text), then one route per ticket: key, tag, title, the drawing, and the route in words. A route is a wide bed in the signal colour with a dark rail inside it; the ring is Jira's platform; a fix ends in an arrowhead inside the ring, a regression on a buffer stop outside it. A legend names dot, arrow and ring.
+- Figures: three cells between two ink rules, the value in display weight, the label under it; Skill B in `go`, the broken count in `stop`.
+- Projects table: one row per recorded experiment, the current one on `paper-2` with the ink bar; broken counts in `stop`, the incident as fixed (`go`) or still missed (`stop`) in words. The Kafka row follows the board, contested tickets included; the other two are recorded figures recomputed by `src/experiments.test.ts`.
+- Track: two horizontals joined by one short oblique, from Skill A's team to Skill B's. A ring marks the team Jira chose. A fix ends in an arrowhead; a regression ends on a buffer stop. Only the selected row is drawn bold.
+- Plates: "At decision" and "Today" are two plates of the same size, separated by a buffer post. The past plate is outlined; today's is filled ink.
+- Provenance plate: a recorded run and a new run each carry a two-part plate (label, then detail); a new run's plate is green.
+- Actions: one filled primary action per surface. Controls are 44px high at least, with a 3px focus outline that appears instantly.
+
+## Do's and Don'ts
+
+- Do keep recorded results and new runs visibly separate, each with its provenance plate.
+- Do keep contested references and "Keep Skill B" visibly local to the page: nothing is written to Jira.
+- Don't add a CDN or Google Fonts link; add a licensed file under `src/fonts` and its licence under `public/licenses`.
+- Don't add entrance animation; state changes update in place.
+- Don't bring back the generated switchyard illustration: the signal panel is the picture (its terms of use for a public submission were never confirmed).
+- Don't draw every ticket as a bold route: one bold track at a time, the others thin.

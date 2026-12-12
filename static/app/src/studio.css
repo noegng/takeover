@@ -1,0 +1,182 @@
+/* Takeover review workspace. Neutral surfaces, teal for decisions and navigation. */
+:root {
+  --color-paper:#f7f8f6; --color-paper-2:#eef0ed; --color-paper-3:#e3e7e4;
+  --color-cotton:#fff; --color-ink:#1c2423; --color-ink-2:#37413f; --color-print:var(--color-ink);
+  --color-muted:#5b6663; --color-rule:#dfe3e0; --color-rule-2:#cbd2ce;
+  --color-accent:#45a18e; --color-accent-2:#096956; --color-focus:#00755f;
+  --color-paid:var(--color-accent-2); --color-board:#173e35; --color-board-type:var(--color-cotton);
+  --color-desk:#f3f5f3; --wash:#e7f3ef; --selected:#badfd5; --tile:#e3e8e5;
+  --highlight:#f9edc3; --shade:32% .02 175; --radius-stock:8px; --radius-card:8px; --radius-input:6px;
+  --edge-stock:0 0 0 1px var(--color-rule); --cast-stock:0 1px 3px oklch(var(--shade)/.04);
+  --press-groove:inset 0 0 0 1px var(--color-rule);
+}
+html,body {overflow-x:clip}
+button:active,.btn:active {transform:translateY(1px)}
+.glyph {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ws .bar-row {min-height:60px}
+.brand {font-size:19px;letter-spacing:-.03em;font-weight:630}
+.brand-mark {width:24px;height:24px;stroke:var(--color-accent-2)}
+.bar nav a[aria-current] {color:var(--color-accent-2)}
+.ws .cards-page {padding-block:36px 48px}
+.studio {display:grid;grid-template-columns:minmax(0,1fr) 284px;gap:48px}
+.studio .deck {width:100%;min-width:0}
+.coach-head {gap:4px;margin-bottom:20px}
+.coach-top .coach-promise {font-size:21px;line-height:1.2;letter-spacing:-.035em;color:var(--color-ink);margin:0}
+.coach-why {max-width:none;font-size:14px}
+.round {display:flex;align-items:center;gap:12px;margin:0;font-size:13px;color:var(--color-muted)}
+.round span:first-child {color:var(--color-ink);font-weight:550}
+.coach-pips {width:100px;gap:4px}
+.coach-pips span {height:4px}
+.swipe-card {padding:28px 32px 16px;border:1px solid var(--color-rule);border-radius:12px;box-shadow:var(--cast-stock)}
+.stack::before {display:none}
+.stack::after {inset:12px 8px -5px;border-radius:12px;border-color:var(--color-rule)}
+.stack {margin-bottom:12px}
+.card-id {font-size:13px}
+.card-id a,.safety a,.safety h3 {display:inline-flex;gap:8px;align-items:center;text-decoration:none}
+.card-id a {font-family:var(--font-outlier);font-weight:600;color:var(--color-accent-2)}
+.card-id a:hover,.safety a:hover {text-decoration:underline}
+.swipe-card h1 {font-size:26px;margin:16px 0 20px;letter-spacing:-.025em;line-height:1.22;max-width:42ch}
+.source {border-left:2px solid var(--color-rule-2);padding-left:16px;font-size:15px;line-height:1.5;color:var(--color-ink-2);overflow-wrap:anywhere}
+.source strong {display:block;color:var(--color-muted);font-size:13px;margin-bottom:4px}
+.source mark {background:var(--highlight);color:var(--color-ink);font-weight:500}
+.context {font-size:14px;color:var(--color-muted);cursor:auto;user-select:text;overflow-wrap:anywhere}
+.context summary {padding-block:12px;cursor:pointer;width:fit-content;font-size:13px;font-weight:500}
+.context p {margin-bottom:12px}
+.swipe-card p.ownership {font-size:14px;margin:4px 0 20px;color:var(--color-muted)}
+.swipe-card h2 {max-width:none;padding-top:20px;border-top:1px solid var(--color-rule);font-size:15px;line-height:1.4;letter-spacing:-.015em}
+.pair {margin:12px 0 4px;gap:16px}
+.swipe-card .pair button {align-content:start;justify-items:start;text-align:left;gap:4px;padding:14px 16px;border-radius:8px;border:1px solid var(--color-rule-2);background:var(--color-cotton);transition:background-color .15s,border-color .15s}
+.swipe-card .pair span {display:flex;gap:8px;align-items:center;width:100%;font-size:13px;font-weight:520;color:var(--color-muted);margin-bottom:4px}
+.pair .glyph:last-child {margin-left:auto;color:var(--color-accent-2)}
+.pair [data-side=agent] .glyph:last-child {transform:rotate(180deg)}
+.swipe-card .pair strong {font-size:17px;line-height:1.22;letter-spacing:-.02em}
+.pair small {color:var(--color-muted);font-size:13px;line-height:1.42}
+.swipe-card .pair button:is(:hover,[aria-pressed=true]),.swipe-card[data-direction=agent] .pair [data-side=agent],.swipe-card[data-direction=jira] .pair [data-side=jira] {background:var(--wash);border-color:var(--color-accent-2)}
+.deck-controls {min-height:44px;font-size:13px}
+.deck-controls a,.deck-controls .text-btn {font-weight:550;font-size:14px;text-decoration:none;color:var(--color-ink-2)}
+.ledger {align-self:start;padding:4px 0 0;min-width:0}
+.ledger h2 {font-size:16px;letter-spacing:-.01em}
+.ledger p,.ledger dl,.ledger a {font-size:14px;color:var(--color-muted);line-height:1.55}
+.ledger p {margin-top:12px}
+.matrix {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:24px 0 16px}
+.matrix a,.ledger i {background:var(--tile);border-radius:7px;text-decoration:none}
+.matrix a {aspect-ratio:1;display:grid;place-items:center;position:relative}
+.matrix [data-cell=pending],.ledger .swatch-pending {background:var(--selected)}
+.matrix [data-cell=pending]::after,.ledger .swatch-pending::after {content:"";height:32%;width:2px;transform:rotate(40deg);background:var(--color-accent-2);border-radius:2px}
+.matrix [data-cell=saved],.ledger .swatch-saved {background:var(--color-fixed);color:var(--color-cotton)}
+.matrix a[aria-current] {outline:2px solid var(--color-accent-2);outline-offset:1px}
+.matrix a:hover,.matrix a:focus-visible {box-shadow:inset 0 0 0 2px var(--color-ink)}
+.ledger dl {margin:0}
+.ledger dl div,.ledger dt {display:flex;align-items:center;gap:8px}
+.ledger dl div {justify-content:space-between;padding:4px 0}
+.ledger i {width:14px;height:14px;border-radius:4px;display:grid;place-items:center}
+.ledger dd {margin:0;font:550 14px var(--font-outlier);color:var(--color-ink)}
+.safety {margin-top:0;padding-top:20px;border-top:1px solid var(--color-rule)}
+.safety h3 {font-size:16px}
+.safety a {margin-top:12px;color:var(--color-accent-2);font-weight:550;min-height:36px}
+.ticket-info small,.raw-title {color:var(--color-muted);overflow-wrap:anywhere}
+.raw-title {margin:12px 0}
+.btn-ink {text-shadow:none}
+.btn {border-radius:6px}
+.single > header.verdict {width:100%;margin-bottom:0}
+@media(max-width:1000px){
+  .studio {gap:32px;grid-template-columns:minmax(0,1fr) 235px}
+  .swipe-card {padding:24px}
+  .swipe-card h1 {font-size:26px}
+}
+@media(max-width:840px){
+  .studio {display:block;max-width:680px;margin-inline:auto}
+  .ledger {border-top:1px solid var(--color-rule);margin-top:24px;padding-top:28px}
+  .matrix {max-width:300px}
+  .ledger dl {max-width:300px}
+}
+@media(max-width:720px){
+  .bar nav {width:100%}
+  .bar nav a {font-size:13px}
+  .brand {font-size:18px}
+  .brand-mark {height:26px;width:26px}
+  .ws .cards-page {padding-block:20px 32px}
+  .coach-top .coach-promise {font-size:21px}
+  .coach-why {font-size:14px}
+  .round {gap:8px;font-size:12px}
+  .coach-pips {width:64px}
+  .coach-head {margin-bottom:16px}
+  .swipe-card {padding:20px 16px 8px;border-radius:10px}
+  .swipe-card h1 {font-size:22px;margin:16px 0}
+  .source {font-size:14px;padding-left:12px}
+  .swipe-card p.ownership {font-size:13px;margin:4px 0 16px}
+  .swipe-card h2 {font-size:16px}
+  .pair {gap:8px}
+  .swipe-card .pair button {padding:12px 12px}
+  .swipe-card .pair span {font-size:12px;gap:4px}
+  .pair .glyph {width:15px;height:15px}
+  .swipe-card .pair strong {font-size:16px}
+  .pair small {font-size:12px}
+  .deck-controls > span {display:none}
+  .deck-controls {gap:8px}
+  .deck-controls a,.deck-controls .text-btn {font-size:13px}
+}
+@media(max-width:420px){
+  .pair .glyph:first-child {display:none}
+  .coach-top .coach-promise {font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){.swipe-card .pair button,.coach-pips span,.coach-chip {transition:none}}
+.skip-map:not(:focus) {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.skip-map {background:var(--color-cotton);border:0;color:var(--color-accent-2)}
+.deck form small {color:var(--color-muted);overflow-wrap:anywhere}
+.deck form .coach-chip {line-height:1.45}
+.deck form label {overflow-wrap:anywhere}
+.deck form input {font-size:16px}
+.deck form button {white-space:normal}
+.deck form [type=submit]{padding-inline:20px}
+.deck form,.context summary,.matrix a {scroll-margin-block:20px}
+@media(max-width:360px) {
+  .coach-top .coach-promise {font-size:17px}
+  .swipe-card .pair strong {font-size:14px}
+  .pair .glyph:last-child {width:12px}
+  .swipe-card .pair span {font-size:11px}
+  .deck form > div {gap:4px}
+}
+.ws textarea,.ws input[type="text"],.ws #ticket-search {border-color:var(--color-muted)}
+.ws .key-link {min-height:36px}
+.ws .team {font-size:max(12px,.875em);white-space:normal;overflow-wrap:anywhere}
+.swipe-card h1 {text-wrap:balance}
+.ws .context summary {min-height:44px}
+.ws .card-id a {position:relative}
+.ws .card-id a::after {content:"";position:absolute;inset:-12px -4px}
+.ws .coach-chip {border-color:var(--color-muted)}
+.ws .coach-chip[aria-pressed=true] {border-color:var(--color-accent-2)}
+@media(max-width:720px) {
+  .deck-controls > span {display:none}
+  .verdict-compare {gap:12px}
+  .ws .decision-actions button {flex:1}
+}
+@media(max-width:480px) {
+  .ws .decision-actions button {flex:1 0 100%;white-space:nowrap}
+}
+.ws strong {font-weight:600}
+
+.ws .bar nav a {font-size:14px;border-bottom-width:2px}
+.session-list {list-style:none;padding:0;margin:20px 0 0}
+.session-list li {border-bottom:1px solid var(--color-rule)}
+.session-list a {display:grid;grid-template-columns:1fr auto;gap:4px;padding:12px 0;text-decoration:none}
+.session-list .fig,.session-list small {font-size:12px;line-height:1.5}
+.session-list .session-title {grid-column:1/-1;color:var(--color-ink-2);line-height:1.4;overflow-wrap:anywhere}
+.session-list [aria-current] .session-title {font-weight:550}
+.session-list [aria-current],.session-list a:hover .session-title {color:var(--color-accent-2)}
+.session-list [aria-current] {border-left:2px solid currentColor;padding-left:12px;margin-left:-14px}
+.all-tickets summary {font-size:14px;font-weight:500;cursor:pointer;padding:14px 0}
+.all-tickets[open] {padding-bottom:16px}
+.all-tickets .matrix {margin-top:4px}
+.coach-card,.coach-end,.queue {border-radius:10px;box-shadow:var(--cast-stock)}
+.ws .coach-card {border:1px solid var(--color-rule)}
+.ws .coach-rule {border-radius:6px}
+.ws .sheet,.ws .ticket {border-radius:8px}
+@media(max-width:720px){
+  .ws .bar nav a {font-size:13px}
+  .session-list [aria-current] {margin-left:0}
+  .coach-top {min-height:32px}
+  .coach-head .coach-why {font-size:13px}
+  .swipe-card h2 {padding-top:16px}
+}
+@media(max-width:380px){.coach-pips {display:none}}
