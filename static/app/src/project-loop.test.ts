@@ -218,3 +218,37 @@ test('editing while the server measures discards the old report and keeps the ne
   assert.doesNotMatch(ui.html(), /data-act="loop-decide"/);
   assert.match(ui.html(), /name="loop-term" value="ledger"/);
 });
+
+test('the rule picks its component from a radio group of chips, never a drop-down menu', async () => {
+  const ui = mount(backend().call);
+  await settle();
+  assert.doesNotMatch(ui.html(), /<select|<datalist/);
+  assert.match(ui.html(), /<fieldset class="loop-choices"><legend>Component<\/legend>/);
+  for (const [i, t] of ['Payments', 'Platform', 'Ledger'].entries()) {
+    assert.match(ui.html(), new RegExp(`<input type="radio" name="loop-rule-team" id="lp-rule-team-${i}" value="${t}">`));
+  }
+  ui.type('loop-term', 'refund');
+  ui.type('loop-rule-team', 'Ledger');
+  ui.submit('loop-rule');
+  await settle();
+  assert.match(ui.html(), /id="lp-rule-team-2" value="Ledger" checked>/);
+  ui.type('loop-rule-team', 'Payments');
+  assert.ok(ui.focused.includes('#lp-rule-team-0'), 'focus stays on the chip just chosen after the stale measure is dropped');
+});
+
+test('the words of a pattern are offered as buttons that fill the term and drop a stale measure', async () => {
+  const api = backend();
+  const ui = mount(api.call);
+  await settle();
+  await correct(ui, 'ABC-1', 'Ledger', 'Ledger owns the sync job');
+  await correct(ui, 'ABC-2', 'Ledger', 'Ledger owns the sync job');
+  const words = [...ui.html().matchAll(/data-act="loop-term" data-term="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(words.length >= 1, 'the pattern words are offered');
+  ui.submit('loop-rule');
+  await settle();
+  assert.match(ui.read(), /Deterministic simulation/);
+  ui.click('loop-term', { term: 'refund' });
+  assert.match(ui.html(), /name="loop-term" value="refund"/);
+  assert.doesNotMatch(ui.read(), /Deterministic simulation/);
+  assert.ok(ui.focused.includes('#lp-term'));
+});

@@ -116,7 +116,8 @@ function skeleton(projectKey: string): string {
     <p>Confirm or correct a ticket’s component. Each choice becomes a shared test. When a pattern repeats, try a rule on past tickets before your team decides.</p>
   </header>
   <div data-region="loop"></div>
-  <div class="project-grid">
+  <div class="project-grid" role="region" aria-labelledby="pj-h-lookup">
+    <h2 class="project-section" id="pj-h-lookup">Look up any ticket</h2>
     <div class="project-col">
       <div data-region="ticket-form"></div>
       <div data-region="ticket"></div>

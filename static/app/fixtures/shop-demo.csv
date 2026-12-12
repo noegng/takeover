@@ -1,0 +1,7 @@
+Summary,Component,Description
+Receipt email retry sends two notifications,Notifications,The mail worker delivers a second receipt after a provider timeout. The customer is charged only once.
+Card transaction duplicated after retry,Checkout,A second capture appears on the bank statement when a gateway call times out. Both captures have the same order ID.
+Retry creates a pending transaction for a declined payment,Checkout,The gateway rejects the payment but a second attempt leaves an authorization on hold.
+Transaction settlement report misses refunds,Payments,Refunded orders are missing from the daily settlement export.
+Promo code disappears when cart quantity changes,Checkout,Editing an item clears the discount before the customer submits the order.
+Shipping confirmation shows the wrong delivery date,Notifications,The email template uses UTC instead of the delivery address time zone.

@@ -22,7 +22,8 @@ function store(area: () => Storage, name: string) {
 }
 
 async function start() {
-  const project = await connectProject();
+  const fake = import.meta.env.DEV && new URLSearchParams(location.search).has('fake-jira');
+  const project = fake ? (await import('./fake-jira.ts')).fakeJiraProject() : await connectProject();
   if (project.key && !location.hash) history.replaceState(null, '', '#project');
   const shared = store(() => localStorage, key);
   const tab = store(() => sessionStorage, key + '.recovery');

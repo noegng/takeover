@@ -106,6 +106,19 @@ The dark theme follows `prefers-color-scheme`; active tracks brighten and guides
 - Under 68rem the first screen stacks: title, sentence, figures, actions, then the panel. The panel keeps its three lanes at every width (they are a third of the panel each) and writes each route in words under the drawing.
 - The board shares three lanes (streams, clients, group-coordinator) under one header. Under 52rem the shared lanes and the drawn tracks are dropped; every row writes its departure, arrival and Jira's choice in words.
 
+## Jira project page (#project)
+
+Inside Jira the page runs with `layout: blank` (manifest), so it owns the whole viewport and Jira adds no title. It reads as a product page, not the notebook: the Kafka demo's desk background, ring binding, centred 1180px sheet and hard shadows are dropped on this route only (scoped with `:has(main[data-key="project"])` in `project-view.css`).
+
+- Bar: "Takeover" in Gochi Hand, then "Jira project KEY" in mono after a hairline, the Kafka demo link on the right. One row down to 390px.
+- Hero: the computed title "Routing review for KEY" in Gochi Hand (40–64px), one lead sentence under it. No max-width on the page; padding `clamp(20px, 4vw, 64px)`.
+- Figures: the four filters are the key figures, between two ink rules, label above a mono number. "To review" is the largest and turns yellow (`--taste-accent`) when selected; a pressed filter is cotton with an ink frame. 2 × 2 under 640px.
+- Decisions: one cotton card per ticket on an auto-fill grid (min 300px); an open card spans the row for its form. The "Proposed rule" panel sits sticky in a 360–480px column and drops below the list under 1100px.
+- Choices are chips, never drop-down menus: components are a radio group of pill chips (checked = filled ink), the words a pattern shares are toggle buttons (`aria-pressed`). Native radios keep arrow-key navigation.
+- The rule's measure table stacks into labelled rows under 640px, so the verdict column never scrolls out of view.
+- Below a rule, "Look up any ticket" holds the ticket form and the team's tests.
+- Local check: `npm run dev`, then open `/?fake-jira` (SHOP double from `fixtures/shop-demo.csv`, real `project` resolver, dev server only).
+
 ## Elevation & Depth
 
 No shadows. Depth comes from surface change (paper, plate, band) and frame weight.

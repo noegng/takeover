@@ -44,10 +44,40 @@ function localReplay(): Plugin {
   };
 }
 
+/**
+ * Dev server only: POST /__fake-jira runs the real `project` resolver on the SHOP double (scripts/fake-jira.mjs).
+ * Open http://localhost:5173/?fake-jira to see the Jira project page without Forge. Absent from `vite build`.
+ */
+function fakeJira(): Plugin {
+  return {
+    name: 'takeover-fake-jira',
+    apply: 'serve',
+    configureServer(server) {
+      let project: ((payload: unknown) => Promise<unknown>) | null = null;
+      server.middlewares.use('/__fake-jira', async (req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        // Loopback peer and Host header only (DNS rebinding), like the other dev routes.
+        const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '') && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '');
+        if (!local || req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json')) {
+          res.statusCode = local ? 405 : 403;
+          return res.end(JSON.stringify({ ok: false, error: local ? 'POST JSON only.' : 'Local route.' }));
+        }
+        let raw = '';
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 50_000) { res.statusCode = 413; return res.end(JSON.stringify({ ok: false, error: 'Request too large.' })); }
+        }
+        project ??= (await import('./scripts/fake-jira.mjs')).fakeShopProject();
+        res.end(JSON.stringify(await project(JSON.parse(raw || '{}'))));
+      });
+    },
+  };
+}
+
 // Forge serves Custom UI from a sub-path, so every asset URL must be relative.
 export default defineConfig({
   base: './',
-  plugins: [localReplay(), proposalPlugin()],
+  plugins: [localReplay(), proposalPlugin(), fakeJira()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

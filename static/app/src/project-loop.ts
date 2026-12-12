@@ -175,14 +175,16 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       ? `<p class="loop-scope">${plural(d.decisions.length, 'decision')} read from Jira with your permissions: up to ${d.limit} recently updated ${project} tickets with a component${d.truncated ? ', limited to the newest matches' : ''}, plus tickets that already have a shared test. ${d.excluded ? `${plural(d.excluded, 'ticket')} with several components at creation ${d.excluded === 1 ? 'is' : 'are'} left out. ` : ''}Titles are shown as Jira knew them when the component was chosen.</p>`
       : '';
     return `<header class="loop-head">
-  <h2 id="lp-h" tabindex="-1">Routing decisions recorded in Jira</h2>
-  <p>Each component below is the last one recorded in Jira for the ticket, by a person or an automation rule (the author is not read). Confirm or correct it: your answer becomes a shared test that the existing check and the Rovo action consult. No model runs on this page and nothing is written to Jira.</p>
-  ${scope}
+  <div class="loop-bar">
+    <div class="loop-filters" role="group" aria-label="Show decisions">${filters.map(([id, label]) => `<button type="button" class="loop-filter" data-act="loop-filter" data-filter="${id}" aria-pressed="${state.filter === id}"><span class="loop-filter-label">${label}</span> <span class="loop-filter-n">${counts[id]}</span></button>`).join('')}</div>
+    <button type="button" class="btn btn-card" id="lp-refresh" data-act="loop-refresh"${state.loading ? ' aria-disabled="true"' : ''}>Refresh</button>
+  </div>
   ${state.loading ? '<p class="project-hint" role="status">Reading decisions from Jira…</p>' : ''}
   ${state.loadError ? `<p class="project-error" role="alert">${esc(state.loadError)}</p>` : ''}
-  <div class="loop-bar">
-    <div class="loop-filters" role="group" aria-label="Show decisions">${filters.map(([id, label]) => `<button type="button" class="loop-filter" data-act="loop-filter" data-filter="${id}" aria-pressed="${state.filter === id}">${label} <span>${counts[id]}</span></button>`).join('')}</div>
-    <button type="button" class="btn btn-card" id="lp-refresh" data-act="loop-refresh"${state.loading ? ' aria-disabled="true"' : ''}>Refresh</button>
+  <div class="loop-intro">
+    <h2 id="lp-h" tabindex="-1">Routing decisions recorded in Jira</h2>
+    <p>Each component below is the last one recorded in Jira for the ticket, by a person or an automation rule (the author is not read). Confirm or correct it: your answer becomes a shared test that the existing check and the Rovo action consult. No model runs on this page and nothing is written to Jira.</p>
+    ${scope}
   </div>
 </header>`;
   };
@@ -242,7 +244,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   </div>`}
 </li>`;
     }).join('');
-    return `<section class="project-card loop-list" aria-label="Decisions">${checkView()}${rows.length ? `<ol>${items}</ol>` : empty}</section>`;
+    return `<section class="loop-list" aria-label="Decisions">${checkView()}${rows.length ? `<ol>${items}</ol>` : `<div class="loop-empty">${empty}</div>`}</section>`;
   };
 
   const reportView = (r: Report) => {
@@ -250,9 +252,9 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     const mentioned = r.examples.length;
     const rows = r.examples.map((e) => `<tr class="is-${e.outcome}">
   <th scope="row"><span class="project-key">${esc(e.key)}</span><span class="loop-title">${esc(e.title)}</span></th>
-  <td>${team(e.jira)}</td>
-  <td>${esc(e.reference)} <small>${e.source === 'test' ? 'shared test' : 'Jira'}</small></td>
-  <td><strong>${OUTCOME_WORDS[e.outcome]}</strong></td>
+  <td data-label="Jira">${team(e.jira)}</td>
+  <td data-label="Reference">${esc(e.reference)} <small>${e.source === 'test' ? 'shared test' : 'Jira'}</small></td>
+  <td data-label="With the rule"><strong>${OUTCOME_WORDS[e.outcome]}</strong></td>
 </tr>`).join('');
     const blocked = r.blockers.length > 0;
     const needsReason = c.breaks > 0;
@@ -299,13 +301,12 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   <blockquote class="loop-rule-text" aria-live="polite">${esc(rulePreview())}</blockquote>
   <p class="project-hint">${p ? 'Written from your corrections with a fixed template. No model wrote it.' : 'Written by you. No model wrote it.'}</p>
   <form data-form="loop-rule" novalidate>
-    <div class="loop-rule-fields">
-      <div><label for="lp-term">Title word or pair</label>
-      <input type="text" id="lp-term" name="loop-term" value="${esc(state.term)}" autocomplete="off" spellcheck="false"${p ? ` list="lp-terms"` : ''}>
-      ${p ? `<datalist id="lp-terms">${p.terms.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>` : ''}</div>
-      <div><label for="lp-rule-team">Component</label>
-      <select id="lp-rule-team" name="loop-rule-team"><option value="">Choose…</option>${d.teams.map((t) => `<option value="${esc(t)}"${state.ruleTeam === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
-    </div>
+    <label for="lp-term">Title word or pair</label>
+    <input type="text" id="lp-term" name="loop-term" value="${esc(state.term)}" autocomplete="off" spellcheck="false">
+    ${p ? `<div class="loop-chips" role="group" aria-label="Words the corrected titles share">${p.terms.map((t) => `<button type="button" class="loop-chip" data-act="loop-term" data-term="${esc(t)}" aria-pressed="${state.term.trim() === t}">${esc(t)}</button>`).join('')}</div>` : ''}
+    <fieldset class="loop-choices"><legend>Component</legend>
+      <div class="loop-choice-row">${d.teams.map((t, i) => `<label class="loop-choice"><input type="radio" name="loop-rule-team" id="lp-rule-team-${i}" value="${esc(t)}"${state.ruleTeam === t ? ' checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>
+    </fieldset>
     <div class="project-actions"><button type="submit" class="btn btn-ink" id="lp-measure"${state.measuring ? ' aria-disabled="true"' : ''}>${state.measuring ? 'Measuring…' : 'Measure on past decisions'}</button></div>
     ${state.measureError ? `<p class="project-error" id="lp-measure-msg" tabindex="-1" role="alert">${esc(state.measureError)}</p>` : ''}
   </form>
@@ -487,6 +488,13 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
         if (p) { state.ruleSource = p; state.term = p.terms[0]!; state.ruleTeam = p.to; clearReport(); drawRule(); focus('#lp-term'); }
         break;
       }
+      case 'loop-term': {
+        state.term = data.term ?? '';
+        if (state.report || state.measuring) clearReport();
+        drawRule();
+        focus('#lp-term');
+        break;
+      }
       case 'loop-decide': if (data.choice === 'approve' || data.choice === 'reject') void decide(data.choice); break;
     }
   });
@@ -513,7 +521,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       const before = [state.term, state.ruleTeam].join('\n');
       if (t.name === 'loop-term') state.term = value; else state.ruleTeam = value;
       if (before === [state.term, state.ruleTeam].join('\n')) return;
-      if (state.report || state.measuring) { clearReport(); drawRule(); focus(t.name === 'loop-term' ? '#lp-term' : '#lp-rule-team'); }
+      if (state.report || state.measuring) { clearReport(); drawRule(); focus(t.name === 'loop-term' ? '#lp-term' : `#lp-rule-team-${state.data?.teams.indexOf(value) ?? 0}`); }
       else { const el = region.querySelector<HTMLElement>('.loop-rule-text'); if (el) el.textContent = rulePreview(); }
     }
   };
