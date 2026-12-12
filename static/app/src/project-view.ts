@@ -1,6 +1,7 @@
 // Shared tests for one Jira project: pick a ticket, choose its component, save the test, check a proposal.
 // Self-contained: the host passes the Forge `invoke` call and the project key, and owns the route and the page frame.
 // Three regions are redrawn from state, so a late reply never wipes what the person is typing in another one.
+import { checkOrigin, describeSuggestion, parseSuggestion, type Advice } from './routing-advice.ts';
 import { teamName } from './teams.ts';
 
 type Payload = Record<string, unknown>;
@@ -95,8 +96,9 @@ type State = {
   keyInput: string; keyError: string; keyInvalid: boolean;
   ticket: Ticket | null; team: string; reason: string;
   fieldErrors: { team?: string; reason?: string };
-  check: { key: string; team: string; verdict: Verdict } | null;
-  busy: 'inspect' | 'save' | 'check' | null; busyKey: string;
+  advice: Advice | null;
+  check: { key: string; team: string; verdict: Verdict; origin: string } | null;
+  busy: 'inspect' | 'save' | 'check' | 'suggest' | null; busyKey: string;
   notice: string; actionError: string;
 };
 
@@ -133,7 +135,7 @@ function skeleton(projectKey: string, sample: boolean): string {
 }
 
 /** Optional supervision loop drawn in its own region; it tells the page when shared tests change, and back. */
-export type LoopMount = (region: HTMLElement, invoke: Invoke, projectKey: string, onTestsChanged: () => void, options?: { sample?: boolean }) => { refresh: () => void };
+export type LoopMount = (region: HTMLElement, invoke: Invoke, projectKey: string, onChanged: (kind?: 'rules') => void, options?: { sample?: boolean }) => { refresh: () => void };
 
 /** `sample`: the ShopFlow walkthrough copy (always on in the public demo build). */
 export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: string, loop?: LoopMount, options: { sample?: boolean } = {}): void {
@@ -151,10 +153,11 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
   const state: State = {
     links: '', tests: null, listLoading: true, listError: '',
     keyInput: '', keyError: '', keyInvalid: false,
-    ticket: null, team: '', reason: '', fieldErrors: {}, check: null,
+    ticket: null, team: '', reason: '', fieldErrors: {}, advice: null, check: null,
     busy: null, busyKey: '', notice: '', actionError: '',
   };
   let listSeq = 0;
+  let adviceSeq = 0;
 
   const draw = (name: string, html: string) => {
     const region = host.querySelector<HTMLElement>(`[data-region="${name}"]`);
@@ -177,10 +180,10 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
   <form data-form="ticket" novalidate>
     <label for="pj-key">Ticket key</label>
     <div class="project-row">
-      <input type="text" id="pj-key" name="ticket" value="${esc(state.keyInput)}" placeholder="${esc(project)}-12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="pj-key-msg"${state.keyInvalid ? ' aria-invalid="true"' : ''}>
+      <input type="text" id="pj-key" name="ticket" value="${esc(state.keyInput)}" placeholder="${esc(project)}-12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="pj-key-help${message ? ' pj-key-msg' : ''}"${state.keyInvalid ? ' aria-invalid="true"' : ''}>
       <button type="submit" class="btn btn-ink" id="pj-inspect"${lookup ? ' aria-disabled="true"' : ''}>Inspect</button>
     </div>
-    <p class="project-hint">The key of a ticket in ${esc(project)}. You see its title and the components you can choose from.</p>
+    <p class="project-hint" id="pj-key-help">Inspect a ${esc(project)} ticket to get a recommendation or save a test.</p>
     ${message}
   </form>
 </section>`;
@@ -202,7 +205,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     }
     const t = state.ticket;
     if (!t) return '';
-    const working = state.busy === 'save' || state.busy === 'check';
+    const working = state.busy !== null;
     const err = state.fieldErrors;
     const radios = t.teams.length
       ? t.teams.map((team, i) => `<label class="project-radio"><input type="radio" name="team" value="${esc(team)}"${state.team === team ? ' checked' : ''} id="pj-team-${i}"${err.team ? ' aria-invalid="true"' : ''}><span>${component(team)}</span></label>`).join('')
@@ -219,6 +222,14 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
   <h2 id="pj-ticket-title" tabindex="-1">${esc(t.title)}</h2>
   <p class="project-when">${ticketTitle(t)}. ${ticketMove(t)}</p>
   ${state.links}
+  <div class="project-advice">
+    <button type="button" class="btn btn-card" data-act="suggest-ticket"${working ? ' aria-disabled="true"' : ''}>
+      ${state.busy === 'suggest' ? 'Checking…' : 'Get recommendation'}
+    </button>
+    <p class="project-hint">Uses the saved test first, then checks the current title against active rules.</p>
+    <div id="pj-advice" role="status" tabindex="-1">${state.advice ?
+      `<p class="project-verdict is-${state.advice.tone}"><strong>${esc(state.advice.title)}</strong><br>${esc(state.advice.detail)}</p>` : ''}</div>
+  </div>
   <form data-form="proposal" novalidate>
     <fieldset>
       <legend>Which component should own this ticket?</legend>
@@ -226,7 +237,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     </fieldset>
     <label for="pj-reason">Reason <span class="project-hint">(needed to save)</span></label>
     <textarea id="pj-reason" name="reason" rows="3" maxlength="${REASON_MAX}"${err.reason ? ' aria-invalid="true"' : ''}>${esc(state.reason)}</textarea>
-    <p class="project-hint">Your test and reason are visible to everyone who can open this ticket. Checking a proposal saves nothing.</p>
+    <p class="project-hint">${sample ? 'This sample test stays in this tab.' : 'Your test and reason are visible to everyone who can open this ticket.'} Checking a proposal saves nothing.</p>
     <div class="project-actions">
       <button type="button" class="btn btn-card" id="pj-check" data-act="check"${working ? ' aria-disabled="true"' : ''}>Test this proposal</button>
       <button type="submit" class="btn btn-ink" id="pj-save"${working ? ' aria-disabled="true"' : ''}>Save as shared test</button>
@@ -236,8 +247,9 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
 </section>`;
   };
 
-  const verdictSentence = (c: { key: string; team: string; verdict: Verdict }) => {
+  const verdictSentence = (c: NonNullable<State['check']>) => {
     const who = `${component(c.team)} for ${esc(c.key)}`;
+    if (c.origin) return `${who} · ${esc(c.origin)}.`;
     if (c.verdict === 'pass') return `${who} agrees with the shared tests.`;
     if (c.verdict === 'blocked') return `${who} contradicts a shared test.`;
     return `No shared test covers ${esc(c.key)} yet, so ${component(c.team)} cannot be checked.`;
@@ -322,7 +334,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     const kept = existing && ticket.teams.includes(existing.team) ? existing : null;
     Object.assign(state, {
       ticket, team: kept?.team ?? '', reason: existing?.reason ?? '', keyInput: ticket.key, keyError: '', keyInvalid: false,
-      fieldErrors: {}, check: null, notice: '', actionError: '',
+      fieldErrors: {}, advice: null, check: null, notice: '', actionError: '',
     });
     drawKeyForm();
     drawTicket();
@@ -349,6 +361,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     if (invalid) return focus(invalid);
     const { team } = state;
     state.busy = 'save';
+    state.advice = null;
     state.check = null;
     drawTicket();
     focus('#pj-save');
@@ -369,20 +382,51 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     await loadList();
   }
 
+  async function suggestTicket(): Promise<void> {
+    const ticket = state.ticket;
+    if (state.busy || !ticket) return;
+    const request = ++adviceSeq;
+    state.busy = 'suggest';
+    state.advice = state.check = null;
+    state.actionError = state.notice = '';
+    state.fieldErrors = {};
+    drawTicket();
+    focus('[data-act="suggest-ticket"]');
+    const reply = await call(invoke, { op: 'suggest', key: ticket.key });
+    if (signal.aborted || request !== adviceSeq) return;
+    state.busy = null;
+    const suggestion = reply.ok && parseSuggestion(reply.body);
+    if (suggestion) state.advice = describeSuggestion(suggestion, ticket.key, ticket.teams);
+    else state.actionError = reply.ok ? UNEXPECTED : reply.error;
+    drawTicket();
+    focus(state.advice ? '#pj-advice' : '#pj-msg');
+  }
+
   async function check(): Promise<void> {
     const ticket = state.ticket;
     if (state.busy || !ticket) return;
     const invalid = missing(false);
     if (invalid) return focus(invalid);
     const { team } = state;
+    const request = ++adviceSeq;
     state.busy = 'check';
+    state.advice = state.check = null;
     drawTicket();
     focus('#pj-check');
     const reply = await call(invoke, { op: 'check', key: ticket.key, team });
-    if (signal.aborted) return;
+    if (signal.aborted || request !== adviceSeq) return;
     state.busy = null;
     const verdict = reply.ok ? reply.body.verdict : null;
-    if (verdict === 'pass' || verdict === 'blocked' || verdict === 'untested') state.check = { key: ticket.key, team, verdict };
+    if (reply.ok && (verdict === 'pass' || verdict === 'blocked' || verdict === 'untested')) {
+      const explicit = reply.body.source !== undefined;
+      const origin = explicit ? checkOrigin(reply.body) : '';
+      const advice = explicit ? parseSuggestion(reply.body) : null;
+      const consistent = advice?.source === 'rule'
+        ? verdict === (team === advice.team ? 'pass' : 'blocked')
+        : (advice?.source === 'conflict' || advice?.source === 'unavailable') && verdict === 'untested';
+      if (explicit && !consistent) state.actionError = UNEXPECTED;
+      else state.check = { key: ticket.key, team, verdict, origin };
+    }
     else state.actionError = reply.ok ? 'The app sent no verdict for this proposal.' : reply.error;
     drawTicket();
     focus('#pj-msg');
@@ -393,7 +437,18 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
   drawKeyForm();
   drawTests();
   const loopRegion = loop ? host.querySelector<HTMLElement>('[data-region="loop"]') : null;
-  const linked = loop && loopRegion ? loop(loopRegion, invoke, project, () => { if (!signal.aborted) void loadList(); }, { sample }) : null;
+  function onChanged(kind?: 'rules') {
+    if (signal.aborted) return;
+    if (kind !== 'rules') void loadList();
+    const waiting = state.busy === 'check' || state.busy === 'suggest';
+    if (!waiting && !state.check && !state.advice) return;
+    adviceSeq += 1;
+    if (waiting) state.busy = null;
+    state.check = state.advice = null;
+    state.notice = 'Routing changed. Check this ticket again for the latest answer.';
+    drawTicket();
+  }
+  const linked = loop && loopRegion ? loop(loopRegion, invoke, project, onChanged, { sample }) : null;
 
   const target = (event: Event) => (event.target ?? null) as Target | null;
   host.addEventListener('click', (event) => {
@@ -401,6 +456,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     const act = el?.dataset?.act;
     if (act === 'refresh') { if (!state.listLoading) void loadList(true); }
     else if (act === 'open') void inspect(el?.dataset?.key ?? '');
+    else if (act === 'suggest-ticket') void suggestTicket();
     else if (act === 'check') void check();
   }, { signal });
   host.addEventListener('submit', (event) => {

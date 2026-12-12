@@ -28,13 +28,13 @@ const ISSUES: Record<string, ReturnType<typeof routed>> = {
 };
 
 /** The real backend behind a Jira double. `seen` lists every path it was asked for. */
-function backend() {
+function backend(options: { components?: string[]; rules?: Active[] } = {}) {
   const seen: string[] = [];
   const request = async (path: string) => {
     seen.push(path);
     const url = new URL(path, 'https://jira.invalid');
     if (url.pathname === '/rest/api/3/project/ABC') return reply(200, PROJECT);
-    if (url.pathname === '/rest/api/3/project/ABC/components') return reply(200, ['Payments', 'Platform', 'Ledger'].map((name) => ({ name })));
+    if (url.pathname === '/rest/api/3/project/ABC/components') return reply(200, (options.components ?? ['Payments', 'Platform', 'Ledger']).map((name) => ({ name })));
     if (url.pathname === '/rest/api/3/search/jql') return reply(200, { issues: Object.values(ISSUES).map((i) => i.body), isLast: true });
     const m = url.pathname.match(/^\/rest\/api\/3\/issue\/([^/]+)(\/changelog)?$/);
     const found = m ? ISSUES[m[1]!] : undefined;
@@ -42,6 +42,7 @@ function backend() {
     return m![2] ? reply(200, { startAt: 0, total: found.histories.length, isLast: true, values: found.histories }) : reply(200, found.body);
   };
   const map = new Map<string, unknown>();
+  for (const rule of options.rules ?? []) map.set(`rule:${PROJECT.id}:${rule.id}`, rule);
   const store = {
     map,
     get: async (k: string) => structuredClone(map.get(k)),
@@ -54,7 +55,7 @@ function backend() {
 }
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/\s+/g, ' ');
-const settle = async () => { for (let i = 0; i < 40; i += 1) await new Promise<void>((r) => setImmediate(r)); };
+
 
 function mount(invoke: (p: Payload) => Promise<unknown>, options?: { sample?: boolean }) {
   const calls: Payload[] = [];
@@ -80,9 +81,23 @@ function mount(invoke: (p: Payload) => Promise<unknown>, options?: { sample?: bo
     return node;
   };
   let changed = 0;
-  mountLoop(region as unknown as HTMLElement, (p) => { calls.push(p); return invoke(p); }, 'ABC', () => { changed += 1; }, options);
+  // Wait for the actual resolver, including Web Crypto and any follow-up checks.
+  const pending = new Set<Promise<unknown>>();
+  const tracked = (p: Payload) => {
+    calls.push(p);
+    const task = invoke(p);
+    pending.add(task);
+    return task.finally(() => pending.delete(task));
+  };
+  async function settle() {
+    do {
+      await Promise.allSettled([...pending]);
+      await new Promise<void>(resolve => setImmediate(resolve));
+    } while (pending.size);
+  }
+  mountLoop(region as unknown as HTMLElement, tracked, 'ABC', () => { changed += 1; }, options);
   return {
-    calls, focused, changed: () => changed,
+    calls, focused, settle, changed: () => changed,
     html: () => region.innerHTML,
     read: () => text(region.innerHTML),
     click: (act: string, data: Record<string, string> = {}) => fire({ type: 'click', target: el(['[data-act]'], { dataset: { act, ...data } }) }),
@@ -96,13 +111,13 @@ async function correct(ui: ReturnType<typeof mount>, key: string, team: string, 
   ui.type('loop-team', team);
   ui.type('loop-reason', reason);
   ui.submit('loop-save');
-  await settle();
+  await ui.settle();
 }
 
 test('end to end with doubles: decisions, quick corrections, pattern, measured rule, then a human decision', async () => {
   const api = backend();
   const ui = mount(api.call);
-  await settle();
+  await ui.settle();
   assert.deepEqual(ui.calls, [{ op: 'routing' }]);
   assert.match(ui.read(), /5 decisions read from Jira with your permissions/);
   assert.match(ui.read(), /To review 5/);
@@ -122,7 +137,7 @@ test('end to end with doubles: decisions, quick corrections, pattern, measured r
   assert.match(ui.html(), /data-reason="Ledger owns the sync job"/);
   ui.click('loop-reason', { reason: 'Ledger owns the sync job' });
   ui.submit('loop-save');
-  await settle();
+  await ui.settle();
 
   // Two corrections Payments → Ledger whose titles share "ledger sync": a readable rule is proposed.
   assert.match(ui.read(), /You moved ABC-1, ABC-2 from Payments to Ledger\. Their titles share “ledger sync”/);
@@ -130,7 +145,7 @@ test('end to end with doubles: decisions, quick corrections, pattern, measured r
   assert.match(ui.read(), /fixed template\. No model wrote it/);
 
   ui.submit('loop-rule');
-  await settle();
+  await ui.settle();
   assert.deepEqual(ui.calls.at(-1), { op: 'simulate', rule: { term: 'ledger sync', team: 'Ledger' } });
   const report = ui.read();
   assert.match(report, /Deterministic simulation · the rule’s words applied to 5 titles as Jira knew them\. Not an agent’s answer: no model ran\./);
@@ -139,12 +154,12 @@ test('end to end with doubles: decisions, quick corrections, pattern, measured r
 
   // Approval that changes a Jira decision needs a reason; nothing is sent without it.
   ui.click('loop-decide', { choice: 'approve' });
-  await settle();
+  await ui.settle();
   assert.equal(ui.calls.filter((c) => c.op === 'decide').length, 0);
   assert.match(ui.read(), /Explain why changing 1 decision recorded in Jira is acceptable/);
   ui.type('loop-decision-reason', 'ABC-3 is a sync timeout, Ledger owns it');
   ui.click('loop-decide', { choice: 'approve' });
-  await settle();
+  await ui.settle();
   assert.equal(ui.calls.filter((c) => c.op === 'decide').length, 1);
   assert.match(ui.read(), /Approved: Route tickets whose title mentions “ledger sync” to Ledger\. Recorded for ABC\./);
   assert.match(ui.read(), /Rule decisions in ABC Approved · 12 Dec 2026/);
@@ -156,31 +171,31 @@ test('end to end with doubles: decisions, quick corrections, pattern, measured r
 test('a rule that contradicts a shared test cannot be approved from the page', async () => {
   const api = backend();
   const ui = mount(api.call);
-  await settle();
+  await ui.settle();
   await correct(ui, 'ABC-1', 'Ledger', 'Ledger owns the sync job');
   await correct(ui, 'ABC-2', 'Ledger', 'Ledger owns the sync job');
   await correct(ui, 'ABC-4', 'Platform', 'Dashboards are Platform');
   ui.submit('loop-rule');
-  await settle();
+  await ui.settle();
   assert.match(ui.read(), /Approval is blocked\. The rule contradicts 1 shared test\./);
   assert.match(ui.html(), /id="lp-approve" data-act="loop-decide" data-choice="approve" aria-disabled="true"/);
   ui.type('loop-decision-reason', 'Try anyway');
   ui.click('loop-decide', { choice: 'approve' });
-  await settle();
+  await ui.settle();
   assert.equal(ui.calls.filter((c) => c.op === 'decide').length, 0);
   ui.click('loop-decide', { choice: 'reject' });
-  await settle();
+  await ui.settle();
   assert.match(ui.read(), /Rejected: Route tickets/);
 });
 
 test('editing the rule after a measure drops the measure, so a decision never uses a stale one', async () => {
   const api = backend();
   const ui = mount(api.call);
-  await settle();
+  await ui.settle();
   ui.type('loop-term', 'refund');
   ui.type('loop-rule-team', 'Ledger');
   ui.submit('loop-rule');
-  await settle();
+  await ui.settle();
   assert.match(ui.read(), /Deterministic simulation/);
   ui.type('loop-term', 'ledger');
   assert.doesNotMatch(ui.read(), /Deterministic simulation/);
@@ -190,7 +205,7 @@ test('editing the rule after a measure drops the measure, so a decision never us
 test('a malformed or refused reply renders no decision and no fabricated rule', async () => {
   for (const answer of [{ ok: true, decisions: 'x' }, { ok: false, error: 'Project tickets are not accessible.' }, null]) {
     const ui = mount(async () => answer);
-    await settle();
+    await ui.settle();
     assert.match(ui.read(), /Decisions could not be read/);
     assert.doesNotMatch(ui.html(), /loop-row|Proposed rule/);
   }
@@ -209,19 +224,19 @@ test('quick reasons: pattern sentence first, then the team’s earlier reasons, 
 
 test('editing while the server measures discards the old report and keeps the new term', async () => {
   const ui = mount(backend().call);
-  await settle();
+  await ui.settle();
   ui.type('loop-term', 'refund');
   ui.type('loop-rule-team', 'Ledger');
   ui.submit('loop-rule');
   ui.type('loop-term', 'ledger');
-  await settle();
+  await ui.settle();
   assert.doesNotMatch(ui.html(), /data-act="loop-decide"/);
   assert.match(ui.html(), /name="loop-term" value="ledger"/);
 });
 
 test('the rule picks its component from a radio group of chips, never a drop-down menu', async () => {
   const ui = mount(backend().call);
-  await settle();
+  await ui.settle();
   assert.doesNotMatch(ui.html(), /<select|<datalist/);
   assert.match(ui.html(), /<fieldset class="loop-choices"><legend>Component<\/legend>/);
   for (const [i, t] of ['Payments', 'Platform', 'Ledger'].entries()) {
@@ -230,7 +245,7 @@ test('the rule picks its component from a radio group of chips, never a drop-dow
   ui.type('loop-term', 'refund');
   ui.type('loop-rule-team', 'Ledger');
   ui.submit('loop-rule');
-  await settle();
+  await ui.settle();
   assert.match(ui.html(), /id="lp-rule-team-2" value="Ledger" checked>/);
   ui.type('loop-rule-team', 'Payments');
   assert.ok(ui.focused.includes('#lp-rule-team-0'), 'focus stays on the chip just chosen after the stale measure is dropped');
@@ -239,13 +254,13 @@ test('the rule picks its component from a radio group of chips, never a drop-dow
 test('the words of a pattern are offered as buttons that fill the term and drop a stale measure', async () => {
   const api = backend();
   const ui = mount(api.call);
-  await settle();
+  await ui.settle();
   await correct(ui, 'ABC-1', 'Ledger', 'Ledger owns the sync job');
   await correct(ui, 'ABC-2', 'Ledger', 'Ledger owns the sync job');
   const words = [...ui.html().matchAll(/data-act="loop-term" data-term="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(words.length >= 1, 'the pattern words are offered');
   ui.submit('loop-rule');
-  await settle();
+  await ui.settle();
   assert.match(ui.read(), /Deterministic simulation/);
   ui.click('loop-term', { term: 'refund' });
   assert.match(ui.html(), /name="loop-term" value="refund"/);
@@ -255,7 +270,7 @@ test('the words of a pattern are offered as buttons that fill the term and drop 
 
 test('row actions name their ticket, and Cancel gives the focus back to the row that opened the form', async () => {
   const ui = mount(backend().call);
-  await settle();
+  await ui.settle();
   assert.match(ui.html(), /data-act="loop-keep" data-key="ABC-1" aria-label="Jira is right for ABC-1"/);
   assert.match(ui.html(), /data-act="loop-correct" data-key="ABC-1" aria-label="Correct ABC-1"/);
   ui.click('loop-correct', { key: 'ABC-1' });
@@ -266,10 +281,221 @@ test('row actions name their ticket, and Cancel gives the focus back to the row 
 test('sample mode inside Jira: ShopFlow copy, tickets in order, and no claim about Jira or Rovo', async () => {
   const api = backend();
   const ui = mount(api.call, { sample: true });
-  await settle();
+  await ui.settle();
   assert.match(ui.read(), /Sample routing decisions/);
   assert.match(ui.read(), /Shared tests are simulated here\. Nothing connects to Jira or Rovo/);
   assert.doesNotMatch(ui.read(), /read from Jira with your permissions/);
   const keys = [...ui.html().matchAll(/data-key="(ABC-\d+)"/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(keys)], ['ABC-1', 'ABC-2', 'ABC-3', 'ABC-4', 'ABC-5']);
+});
+
+// ── ROUTING-V2: approved rules become active, a title can be tried, a rule can be paused ─────────────────────────
+type Active = { term: string; team: string; at: string; id: string };
+
+async function measureLedgerSync(ui: ReturnType<typeof mount>) {
+  await correct(ui, 'ABC-1', 'Ledger', 'Ledger owns the sync job');
+  await correct(ui, 'ABC-2', 'Ledger', 'Ledger owns the sync job');
+  ui.submit('loop-rule');
+  await ui.settle();
+}
+
+test('before approving, the page says what the rule will do and that Jira is not written', async () => {
+  const ui = mount(backend().call);
+  await ui.settle();
+  await measureLedgerSync(ui);
+  assert.match(ui.read(), /If you approve: new tickets whose title mentions “ledger sync” are recommended to Ledger in ABC\. Shared tests still come first\. Nothing is written to Jira\./);
+  assert.match(ui.html(), /id="lp-approve"[^>]*aria-describedby="lp-effect"/);
+  assert.doesNotMatch(ui.read(), /replaces the active rule/);
+});
+
+test('before approving, an active rule on the same words is named as the one it replaces', async () => {
+  const ui = mount(backend({ rules: [{ term: 'ledger sync', team: 'Payments', at: '2026-12-01T00:00:00Z', id: 'old' }] }).call);
+  await ui.settle();
+  await measureLedgerSync(ui);
+  assert.match(ui.read(), /It replaces the active rule “ledger sync” → Payments: those titles will no longer be recommended to Payments\./);
+});
+
+test('a blocked measure shows its blockers and no promise of an effect', async () => {
+  const ui = mount(backend().call);
+  await ui.settle();
+  await correct(ui, 'ABC-4', 'Platform', 'Dashboards are Platform');
+  await measureLedgerSync(ui);
+  assert.match(ui.read(), /Approval is blocked\./);
+  assert.doesNotMatch(ui.read(), /If you approve/);
+});
+
+test('after approval the effect is shown at once, the rule is listed as active, and a new title can be tried', async () => {
+  const api = backend();
+  const ui = mount(api.call);
+  await ui.settle();
+  assert.match(ui.read(), /Active rules in ABC No rule is active yet/);
+  await measureLedgerSync(ui);
+  ui.type('loop-decision-reason', 'ABC-3 is a sync timeout, Ledger owns it');
+  ui.click('loop-decide', { choice: 'approve' });
+  await ui.settle();
+  assert.match(ui.read(), /Approved: Route tickets whose title mentions “ledger sync” to Ledger\. Recorded for ABC\. Active now: new tickets whose title mentions “ledger sync” are recommended to Ledger\. Nothing was written to Jira\./);
+  assert.match(ui.html(), /data-act="route-try"/);
+  assert.match(ui.read(), /Active rules in ABC 1 Used for recommendations after shared tests\..*“ledger sync” → Ledger · approved 12 Dec 2026 Pause/);
+  assert.match(ui.read(), /Rule decisions in ABC Approved/, 'the history stays');
+
+  ui.click('route-try');
+  assert.equal(ui.focused.at(-1), '#route-title');
+  ui.type('route-title', '  Ledger sync stuck after deploy  ');
+  ui.submit('route-try');
+  await ui.settle();
+  assert.deepEqual(ui.calls.at(-1), { op: 'suggest', title: 'Ledger sync stuck after deploy' });
+  assert.match(ui.html(), /id="route-result"[^>]*role="status"/);
+  assert.match(ui.read(), /Ledger · from an approved rule This title mentions “ledger sync”, and the active rule sends those titles to Ledger\./);
+  assert.equal(ui.focused.at(-1), '#route-title', 'the person can try another title straight away');
+
+  ui.type('route-title', 'Card payment declined');
+  ui.submit('route-try');
+  await ui.settle();
+  assert.match(ui.read(), /No recommendation No shared test and no active rule covers this title\. A person chooses the component\./);
+});
+
+test('the title try refuses an empty or too long title without asking the server, and shows server refusals', async () => {
+  const ui = mount(backend().call);
+  await ui.settle();
+  ui.submit('route-try');
+  ui.type('route-title', 'x'.repeat(256));
+  ui.submit('route-try');
+  await ui.settle();
+  assert.equal(ui.calls.filter((c) => c.op === 'suggest').length, 0);
+  assert.match(ui.read(), /Shorten the title to 255 characters or fewer \(it has 256\)\./);
+  assert.match(ui.html(), /id="route-title"[^>]*maxlength="255"/);
+
+  const refused = mount(async (p) => (p.op === 'suggest' ? { ok: false, error: 'You no longer have access to this project.' } : backend().call(p)));
+  await refused.settle();
+  refused.type('route-title', 'Ledger sync');
+  refused.submit('route-try');
+  await refused.settle();
+  assert.match(refused.read(), /No recommendation could be made: You no longer have access to this project\./);
+});
+
+test('conflicting rules and a removed component are shown as needing a person, never as a team', async () => {
+  const rules = [
+    { term: 'refund', team: 'Payments', at: '2026-12-01T00:00:00Z', id: 'a' },
+    { term: 'email', team: 'Platform', at: '2026-12-02T00:00:00Z', id: 'b' },
+    { term: 'ledger', team: 'Ledger', at: '2026-12-03T00:00:00Z', id: 'c' },
+  ];
+  const ui = mount(backend({ rules, components: ['Payments', 'Platform'] }).call);
+  await ui.settle();
+  ui.type('route-title', 'Refund email bounced');
+  ui.submit('route-try');
+  await ui.settle();
+  assert.match(ui.read(), /A person must decide · rules disagree .*“email” → Platform, “refund” → Payments\. No team is recommended/);
+  ui.type('route-title', 'Ledger export');
+  ui.submit('route-try');
+  await ui.settle();
+  assert.match(ui.read(), /A person must decide · component missing/);
+});
+
+test('a rule whose component left the project is listed for pausing, marked as not used', async () => {
+  const ui = mount(backend({ rules: [{ term: 'ledger', team: 'Billing', at: '2026-12-03T00:00:00Z', id: 'c' }] }).call);
+  await ui.settle();
+  assert.match(ui.read(), /“ledger” → Billing .*Billing is no longer a component of ABC, so this rule recommends nothing\./);
+  assert.match(ui.html(), /data-act="route-pause" data-id="c"/);
+});
+
+test('pausing asks first, then stops the rule and offers the way back through a new measure', async () => {
+  const api = backend({ rules: [{ term: 'ledger sync', team: 'Ledger', at: '2026-12-03T00:00:00Z', id: '77777777777777777777777777777777' }] });
+  const ui = mount(api.call);
+  await ui.settle();
+  ui.click('route-pause', { id: '77777777777777777777777777777777' });
+  assert.equal(ui.calls.filter((c) => c.op === 'pauseRule').length, 0, 'nothing is paused before confirming');
+  assert.match(ui.read(), /Pause “ledger sync” → Ledger\? New titles that mention “ledger sync” will no longer be recommended to Ledger\. Jira issues, rule decisions and shared tests stay as they are\./);
+  assert.equal(ui.focused.at(-1), '[data-act="route-pause-confirm"]');
+
+  ui.click('route-pause-cancel');
+  assert.doesNotMatch(ui.read(), /Pause “ledger sync” → Ledger\?/);
+  assert.equal(ui.focused.at(-1), '[data-act="route-pause"][data-id="77777777777777777777777777777777"]');
+
+  ui.type('route-title', 'Ledger sync stuck');
+  ui.submit('route-try');
+  await ui.settle();
+  assert.match(ui.read(), /Ledger · from an approved rule/);
+  ui.click('route-pause', { id: '77777777777777777777777777777777' });
+  ui.click('route-pause-confirm');
+  await ui.settle();
+  assert.doesNotMatch(ui.read(), /from an approved rule/, 'a paused rule no longer appears to recommend');
+  assert.match(ui.read(), /Active rules changed\. Suggest again to see the current answer\./);
+  assert.deepEqual(ui.calls.filter((c) => c.op === 'pauseRule'), [{ op: 'pauseRule', id: '77777777777777777777777777777777' }]);
+  assert.match(ui.read(), /Paused “ledger sync” → Ledger\. It recommends nothing now\. To bring it back, measure it again and approve it\./);
+  assert.match(ui.read(), /No rule is active yet/);
+  assert.deepEqual((await api.call({ op: 'routing' })).activeRules, []);
+
+  ui.click('route-remeasure');
+  assert.match(ui.html(), /name="loop-term" value="ledger sync"/);
+  assert.match(ui.html(), /value="Ledger" checked>/);
+  assert.equal(ui.focused.at(-1), '#lp-measure');
+});
+
+test('a refused pause keeps the rule listed and says why', async () => {
+  const ui = mount(async (p) => (p.op === 'pauseRule' ? { ok: false, error: 'This rule is no longer active. Refresh to see the current rules.' }
+    : backend({ rules: [{ term: 'refund', team: 'Payments', at: '2026-12-03T00:00:00Z', id: 'x' }] }).call(p)));
+  await ui.settle();
+  ui.click('route-pause', { id: 'x' });
+  ui.click('route-pause-confirm');
+  await ui.settle();
+  assert.match(ui.read(), /The rule was not paused: This rule is no longer active\. Refresh to see the current rules\./);
+  assert.match(ui.read(), /“refund” → Payments/);
+});
+
+test('after a save, the check says its verdicts come from the shared test, not from a rule', async () => {
+  const ui = mount(backend().call);
+  await ui.settle();
+  await correct(ui, 'ABC-1', 'Ledger', 'Ledger owns the sync job');
+  assert.match(ui.read(), /Both verdicts come from the shared test just saved: shared tests come before approved rules\./);
+});
+
+test('an older server without activeRules or suggest keeps the page usable and says so', async () => {
+  const api = backend();
+  const ui = mount(async (p) => {
+    if (p.op === 'suggest') return { ok: false, error: 'Unknown operation.' };
+    const { activeRules: _ignored, ...legacy } = await api.call(p);
+    return legacy;
+  });
+  await ui.settle();
+  assert.match(ui.read(), /No rule is active yet/);
+  assert.match(ui.read(), /To review 5/);
+  ui.type('route-title', 'Ledger sync');
+  ui.submit('route-try');
+  await ui.settle();
+  assert.match(ui.read(), /No recommendation could be made: Unknown operation\./);
+});
+
+test('malformed activeRules are not shown as rules', async () => {
+  const api = backend();
+  const ui = mount(async (p) => { const r = await api.call(p); return p.op === 'routing' ? { ...r, activeRules: [{ term: 'x' }] } : r; });
+  await ui.settle();
+  assert.match(ui.read(), /Active rules could not be read: The app sent a reply this page does not understand\./);
+  assert.doesNotMatch(ui.html(), /data-act="route-pause"/);
+});
+
+test('the measurement warns which titles would lose a recommendation to conflicting terms', async () => {
+  const api = backend();
+  const ui = mount(async (p) => {
+    const reply = await api.call(p);
+    if (p.op === 'simulate') Object.assign(reply.report as object, { conflictingKeys: ['ABC-3'] });
+    return reply;
+  });
+  await ui.settle();
+  await measureLedgerSync(ui);
+  assert.match(ui.read(), /Rules would disagree on ABC-3.*person must choose/i);
+});
+
+test('a legacy approval saved without active rules is never advertised as a live recommendation', async () => {
+  const api = backend();
+  const ui = mount(async (p) => {
+    const { activeRules: _ignored, ...legacy } = await api.call(p);
+    return legacy;
+  });
+  await ui.settle();
+  await measureLedgerSync(ui);
+  ui.type('loop-decision-reason', 'Reviewed the exception');
+  ui.click('loop-decide', { choice: 'approve' });
+  await ui.settle();
+  assert.match(ui.read(), /Approval recorded.*activation could not be confirmed/i);
+  assert.doesNotMatch(ui.read(), /Active now/);
 });

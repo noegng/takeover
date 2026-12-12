@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 // Exercise the same three decisions and two verdicts in both demo entry points.
-export async function checkShopFlow(page) {
+export async function checkShopFlow(page, capture) {
   await page.waitForSelector('[data-key="SHOP-1"]');
   assert.match(await page.evaluate(() => document.body.innerText), /Sample tickets/i);
   assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /read from Jira with your permissions/i);
@@ -26,4 +26,43 @@ export async function checkShopFlow(page) {
   await page.click('#lp-approve');
   await page.waitForSelector('.loop-history li');
   assert.match(await page.$eval('.loop-history', el => el.innerText), /Approved.*transaction.*Payments/s);
+
+  await page.click('[data-act="route-try"]');
+  await page.waitForFunction(() => document.activeElement?.id === 'route-title');
+  await page.type('#route-title', 'Transaction failed');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#route-result')?.innerText.includes('Payments'));
+  assert.match(await page.$eval('#route-result', el => el.innerText), /approved rule.*transaction/is);
+  if (capture) {
+    await capture(page, 'routing-advice', '#route-result');
+    await page.setViewport({ width: 390, height: 844 });
+    await capture(page, 'routing-advice-mobile', '#route-result');
+    await page.setViewport({ width: 1440, height: 900 });
+  }
+
+  // SHOP-4 matches the rule but has no test of its own.
+  await page.type('#pj-key', 'SHOP-4');
+  await page.click('#pj-inspect');
+  await page.waitForSelector('[data-act="suggest-ticket"]');
+  await page.click('[data-act="suggest-ticket"]');
+  await page.waitForFunction(() => document.querySelector('#pj-advice')?.innerText.includes('Payments'));
+  await page.click('input[name="team"][value="Checkout"]');
+  await page.click('#pj-check');
+  await page.waitForSelector('.project-verdict.is-blocked');
+  assert.match(await page.$eval('#pj-msg', el => el.innerText), /approved rule.*transaction/i);
+
+  await page.click('[data-act="route-pause"]');
+  await page.click('[data-act="route-pause-confirm"]');
+  await page.waitForSelector('#route-paused');
+  assert.equal(await page.$('#lp-decision-done [data-act="route-try"]'), null, 'paused rule cannot still say Active now');
+  assert.equal(await page.$('.project-verdict.is-blocked'), null, 'clear the old ticket verdict after pause');
+  await page.click('[data-act="route-suggest"]');
+  await page.waitForFunction(() => document.querySelector('#route-result')?.innerText.includes('No recommendation'));
+  await page.click('[data-act="suggest-ticket"]');
+  await page.waitForFunction(() => document.querySelector('#pj-advice')?.innerText.includes('No recommendation'));
+  await page.click('[data-act="open"][data-key="SHOP-2"]');
+  await page.waitForFunction(() => document.querySelector('#pj-key')?.value === 'SHOP-2' && document.querySelector('#pj-ticket-title'));
+  await page.click('[data-act="suggest-ticket"]');
+  await page.waitForFunction(() => document.querySelector('#pj-advice')?.innerText.includes('shared test'));
+  assert.match(await page.$eval('#pj-advice', el => el.innerText), /Payments/);
 }

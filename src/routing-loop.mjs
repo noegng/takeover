@@ -129,3 +129,37 @@ export function simulate(rule, decisions, tests) {
   if (unmeasuredTests.length > 0) blockers.push(`${unmeasuredTests.length} shared test${unmeasuredTests.length === 1 ? ' is' : 's are'} outside the measured history.`);
   return { rule: { ...rule }, text: ruleText(rule), measured: decisions.length, examples, counts, unmeasuredTests, blockers };
 }
+
+// ---- active rules: approved rules that recommend a team for a title ----
+
+const newestFirst = (a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id);
+
+/**
+ * The rule in force for each term: its latest activation, unless that one was paused. An older activation of the
+ * same term never comes back, whether the latest replaced it or was paused. Newest first.
+ * @param {{term: string, team: string, at: string, id: string, pausedAt?: string}[]} activations
+ */
+export function currentRules(activations) {
+  const latest = new Map();
+  for (const a of [...activations].sort(newestFirst)) if (!latest.has(a.term)) latest.set(a.term, a);
+  return [...latest.values()].filter((a) => a.pausedAt === undefined).map(({ term, team, at, id }) => ({ term, team, at, id }));
+}
+
+/**
+ * Where a title goes, with the same literal match as the simulation. The ticket's shared test wins over any rule.
+ * Otherwise one matching team routes ('rule'); several teams ('conflict') or a removed component ('unavailable')
+ * need a person; no match is 'none'. A team is given only for 'test' and 'rule': nothing is guessed.
+ */
+export function matchingRules(title, rules) {
+  const terms = new Set(titleTerms(title));
+  return rules.filter((r) => terms.has(r.term));
+}
+
+export function routeTitle({ title, test, rules, teams, matches = matchingRules(title, rules) }) {
+  if (test) return { source: 'test', team: test.team, matches };
+  const targets = new Set(matches.map((r) => r.team));
+  if (targets.size === 0) return { source: 'none', team: null, matches };
+  if (targets.size > 1) return { source: 'conflict', team: null, matches };
+  const [team] = targets;
+  return teams.includes(team) ? { source: 'rule', team, matches } : { source: 'unavailable', team: null, matches };
+}

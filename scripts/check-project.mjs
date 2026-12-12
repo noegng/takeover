@@ -30,6 +30,7 @@ async function read(path) {
     return reply({issues:[{key:'PAY-12', fields}], isLast:true});
   }
   if (path.endsWith('/components')) return reply([{name:'Checkout'},{name:'Payments'}]);
+  if (path.includes('/PAY-13?fields=')) return reply({key:'PAY-13',fields:{project,summary:'Payment retry failed',updated:'2026-11-20T10:00:00Z'}});
   if (path.includes('/PAY-12/changelog?')) return reply({values,startAt:0,total:2,isLast:true});
   if (path.includes('/PAY-12?fields=')) return reply({key:'PAY-12',fields:{project,summary:'Resolved duplicate charge',updated:'2026-11-19T10:00:00Z'}});
   throw Error('Unexpected request '+path);
@@ -105,7 +106,7 @@ async function checkOnboarding() {
   await page.setViewport({ width: 1440, height: 900 });
   const baseline = calls.length;
   await page.click(start);
-  await checkShopFlow(page);
+  await checkShopFlow(page, shot);
   await page.click('[data-act="welcome-reset"]');
   await page.waitForFunction(() => document.querySelectorAll('[data-act="loop-keep"]').length === 6);
   assert.equal(await page.$('.loop-history li'), null);
@@ -141,6 +142,16 @@ async function checkHistory(p, second) {
   assert.match(history[0], /Approved.*Payments.*Matches the payment test/s);
   assert.match(history[1], /Rejected.*Checkout.*Keep the payment test intact/s);
   await shot(second,'rule-history','.loop-history');
+  const ask = (issueKey, team) => agent({ issueKey, team }, context);
+  assert.match(await ask('PAY-13'), /^SUGGESTION: TEAM "Payments".*approved title rule.*retry/i);
+  assert.match(await ask('PAY-13', 'Checkout'), /^VERDICT: BLOCKED/);
+  assert.match(await ask('PAY-13', 'Payments'), /^VERDICT: PASS/);
+  await second.click('[data-act="route-pause"]');
+  await second.click('[data-act="route-pause-confirm"]');
+  await second.waitForSelector('#route-paused');
+  assert.match(await ask('PAY-13'), /^SUGGESTION: NONE/);
+  assert.match(await ask('PAY-13', 'Payments'), /^VERDICT: UNTESTED/);
+  assert.match(await ask('PAY-12'), /^SUGGESTION: TEAM "Payments".*protected test/);
 }
 
 async function shot(page, name, selector) {

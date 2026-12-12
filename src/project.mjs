@@ -11,7 +11,7 @@
  * and no model is called.
  */
 
-import { recurringPatterns, ruleTerm, simulate, corrections } from './routing-loop.mjs';
+import { corrections, currentRules, matchingRules, recurringPatterns, routeTitle, ruleTerm, simulate } from './routing-loop.mjs';
 
 const PROJECT_KEY = /^[A-Z][A-Z0-9_]{0,9}$/;
 const ISSUE_NUMBER = /^[1-9]\d{0,9}$/;
@@ -26,6 +26,8 @@ const DECISION_FIELDS = 'summary,updated,created,project,components';
 const SCAN_LIMIT = 50;
 const MAX_TESTS_OUTSIDE_SCAN = 20;
 const MAX_HISTORY = 20;
+const MAX_TITLE = 255;
+const RULE_ID = /^[0-9a-f]{32}$/;
 
 class Refusal extends Error {}
 const refuse = (message) => new Refusal(message);
@@ -191,12 +193,37 @@ async function list(deps, project) {
   return { ok: true, tests: (await sharedTests(deps, project)).visible };
 }
 
+/** Where a title goes for this project: the issue's test, else the active rules (see `routeTitle`). */
+async function route(deps, project, title, test) {
+  const rules = await activeRules(deps, project);
+  // Today's components: a rule whose target was removed must not route anything.
+  const matches = matchingRules(title, rules);
+  const teams = !test && matches.length ? await projectTeams(deps.request, project) : [];
+  return routeTitle({ test, matches, teams });
+}
+
 async function check(deps, project, key, payload) {
   if (!isString(payload.team) || payload.team.trim() === '') throw refuse('Team is required.');
-  if ((await readIssue(deps.request, project, key)) === null) throw refuse(NOT_ACCESSIBLE);
+  const team = payload.team.trim();
+  const issue = await readIssue(deps.request, project, key);
+  if (issue === null) throw refuse(NOT_ACCESSIBLE);
   const test = await storedTest(deps.store, project, key);
-  if (test === null) return { ok: true, verdict: 'untested', tests: [] };
-  return { ok: true, verdict: test.team === payload.team.trim() ? 'pass' : 'blocked', tests: [test] };
+  if (test !== null) return { ok: true, verdict: test.team === team ? 'pass' : 'blocked', tests: [test] };
+  const { source, team: routed, matches } = await route(deps, project, issue.summary, null);
+  if (source === 'none') return { ok: true, verdict: 'untested', tests: [] };
+  const verdict = source === 'rule' ? (routed === team ? 'pass' : 'blocked') : 'untested';
+  return { ok: true, verdict, tests: [], source, team: routed, matches };
+}
+
+/** Exactly one of an issue key (its current summary, read as the user) or a hypothetical title, never stored. */
+async function suggest(deps, project, payload) {
+  const hasKey = payload.key !== undefined;
+  if (hasKey === (payload.title !== undefined)) throw refuse('Give either a ticket key or a title.');
+  if (!hasKey) return { ok: true, ...await route(deps, project, boundedText(payload.title, MAX_TITLE, 'Title'), null) };
+  const key = issueKey(project, payload.key);
+  const issue = await readIssue(deps.request, project, key);
+  if (issue === null) throw refuse(NOT_ACCESSIBLE);
+  return { ok: true, ...await route(deps, project, issue.summary, await storedTest(deps.store, project, key)) };
 }
 
 // ---- supervision loop: decisions recorded in Jira, corrections, pattern, measured rule, human decision ----
@@ -289,8 +316,39 @@ async function ruleHistory(deps, project) {
     .map(({ choice, rule, text, reason, at, counts, measured }) => ({ choice, rule: { term: rule.term, team: rule.team }, text, reason, at, counts, measured }));
 }
 
+// ---- active rules: one record per approval, `rule:<project id>:<server id>`; pausing marks that record ----
+
+const rulePrefix = (project) => `rule:${project.id}:`;
+const isActivation = (v, id) => isObject(v) && v.id === id && isString(v.term) && ruleTerm(v.term) === v.term && isString(v.team) && isString(v.at);
+
+/** Every activation of this project, paused ones included. Refuses rather than drop a page: a lost pause would reactivate a rule. */
+async function activations(deps, project) {
+  const prefix = rulePrefix(project);
+  const found = [];
+  let cursor;
+  for (let page = 0; ; page += 1) {
+    if (page === MAX_STORE_PAGES) throw refuse('Too many routing rules to list.');
+    const { results = [], nextCursor } = (await deps.store.query({ prefix, cursor })) ?? {};
+    for (const { key, value } of results) if (isActivation(value, key.slice(prefix.length))) found.push(value);
+    if (!nextCursor) return found;
+    cursor = nextCursor;
+  }
+}
+
+const activeRules = async (deps, project) => currentRules(await activations(deps, project));
+
+async function pauseRule(deps, project, payload) {
+  const id = isString(payload.id) && RULE_ID.test(payload.id) ? payload.id : null;
+  if (id === null || !(await activeRules(deps, project)).some((r) => r.id === id)) throw refuse('This rule is no longer active. Reload to see the current rules.');
+  const record = await deps.store.get(`${rulePrefix(project)}${id}`);
+  await deps.store.set(`${rulePrefix(project)}${id}`, { ...record, pausedAt: deps.now().toISOString() });
+  return { ok: true, activeRules: await activeRules(deps, project) };
+}
+
 async function routing(deps, project) {
-  const [data, teams, history] = await Promise.all([collect(deps, project), projectTeams(deps.request, project), ruleHistory(deps, project)]);
+  const [data, teams, history, rules] = await Promise.all([
+    collect(deps, project), projectTeams(deps.request, project), ruleHistory(deps, project), activeRules(deps, project),
+  ]);
   const testOf = new Map(data.tests.map((t) => [t.key, t]));
   return {
     ok: true,
@@ -304,6 +362,7 @@ async function routing(deps, project) {
     corrections: corrections(data.decisions, data.tests),
     patterns: recurringPatterns(data.decisions, data.tests),
     history,
+    activeRules: rules,
   };
 }
 
@@ -318,11 +377,16 @@ function parseRule(payload, teams) {
 async function evaluateRule(deps, project, payload) {
   const teams = await projectTeams(deps.request, project);
   const rule = parseRule(payload, teams);
-  const data = await collect(deps, project);
+  const [data, active] = await Promise.all([collect(deps, project), activeRules(deps, project)]);
   const report = { ...simulate(rule, data.decisions, data.tests), scanned: data.scanned, truncated: data.truncated, excluded: data.excluded };
   // A test on a ticket this user cannot open may contradict the rule. Never name it, never approve over it.
   if (data.hidden > 0) report.blockers = [...report.blockers, 'Some shared tests are on tickets you cannot open (restricted, moved or deleted), so someone who can open them must decide.'];
-  return { report, revision: await revision(report) };
+  // A replacement supersedes the same term. A different term can leave a ticket without advice.
+  const competing = active.filter(r => r.term !== rule.term && r.team !== rule.team);
+  report.conflictingKeys = report.examples
+    .filter(e => e.source !== 'test' && matchingRules(e.title, competing).length > 0)
+    .map(e => e.key);
+  return { report, revision: await revision([report, active]) };
 }
 
 async function measure(deps, project, payload) {
@@ -333,25 +397,42 @@ async function decide(deps, project, payload) {
   if (payload.choice !== 'approve' && payload.choice !== 'reject') throw refuse('Choose approve or reject.');
   const reason = isString(payload.reason) ? payload.reason.trim() : '';
   if (reason.length > MAX_REASON) throw refuse(`Reason is at most ${MAX_REASON} characters.`);
-  const { report, revision } = await evaluateRule(deps, project, payload);
-  if (payload.revision !== revision) throw refuse('Tickets or shared tests changed since this measure. Measure the rule again before deciding.');
+  const { report, revision: measured } = await evaluateRule(deps, project, payload);
+  if (payload.revision !== measured) throw refuse('Tickets or shared tests changed since this measure. Measure the rule again before deciding.');
   if (payload.choice === 'approve') {
     if (report.blockers.length) throw refuse(`Approval is blocked. ${report.blockers.join(' ')}`);
     if (report.counts.breaks > 0 && reason === '') throw refuse(`Explain why changing ${report.counts.breaks} decision${report.counts.breaks === 1 ? '' : 's'} recorded in Jira is acceptable.`);
   }
   const at = deps.now().toISOString();
-  const entry = { choice: payload.choice, rule: report.rule, text: report.text, reason, at, counts: report.counts, measured: report.measured, revision };
-  await deps.store.set(`${historyPrefix(project)}${at}:${revision.slice(0, 8)}`, entry);
-  return { ok: true, decision: entry, history: await ruleHistory(deps, project) };
+  const entry = { choice: payload.choice, rule: report.rule, text: report.text, reason, at, counts: report.counts, measured: report.measured, revision: measured };
+  const historyKey = `${historyPrefix(project)}${at}:${measured.slice(0, 8)}`;
+  if (payload.choice === 'approve') {
+    // A new record per approval: it supersedes the term's previous rule, and a pause never uncovers an older one.
+    const id = await revision([project.id, report.rule, at, measured]);
+    const activationKey = `${rulePrefix(project)}${id}`;
+    const activation = { ...report.rule, at, id };
+    if (deps.store.commitApproval) {
+      await deps.store.commitApproval(historyKey, entry, activationKey, activation);
+    } else {
+      // Only in-memory stores run without the Forge transaction API.
+      await deps.store.set(historyKey, entry);
+      await deps.store.set(activationKey, activation);
+    }
+  } else {
+    await deps.store.set(historyKey, entry);
+  }
+  return { ok: true, decision: entry, history: await ruleHistory(deps, project), activeRules: await activeRules(deps, project) };
 }
 
 async function run(deps, payload, context) {
-  if (!isObject(payload) || !['inspect', 'save', 'list', 'check', 'routing', 'simulate', 'decide'].includes(payload.op)) throw refuse('Unknown request.');
+  if (!isObject(payload) || !['inspect', 'save', 'list', 'check', 'routing', 'simulate', 'decide', 'suggest', 'pauseRule'].includes(payload.op)) throw refuse('Unknown request.');
   const project = await verifyProject(deps.request, context);
   if (payload.op === 'list') return list(deps, project);
   if (payload.op === 'routing') return routing(deps, project);
   if (payload.op === 'simulate') return measure(deps, project, payload);
   if (payload.op === 'decide') return decide(deps, project, payload);
+  if (payload.op === 'suggest') return suggest(deps, project, payload);
+  if (payload.op === 'pauseRule') return pauseRule(deps, project, payload);
   const key = issueKey(project, payload.key);
   if (payload.op === 'inspect') return inspect(deps, project, key, context.cloudId);
   if (payload.op === 'save') return save(deps, project, key, payload);

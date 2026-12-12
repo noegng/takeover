@@ -153,3 +153,9 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
   .onboard-sample-actions, .onboard-sample-actions .btn { width: 100%; }
   .onboard-sample-actions .btn { flex: 1 1 0; }
 }
+
+.project-advice { margin-top: var(--space-md); }
+.project-advice .project-verdict { overflow-wrap: anywhere; }
+.project-advice .is-go { border-color: var(--color-accent-2); }
+.project-advice .is-stop { border-color: var(--color-broken); }
+#pj-advice:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }

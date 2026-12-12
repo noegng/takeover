@@ -49,7 +49,8 @@
 .loop-rule blockquote { margin: var(--space-sm) 0 0; padding: var(--space-sm) var(--space-md); border-left: 4px solid var(--taste-ink); background: var(--wash); font: 600 var(--text-md)/1.4 var(--font-body); color: var(--color-ink); overflow-wrap: anywhere; }
 .loop-rule > p { margin: var(--space-xs) 0 0; font-size: var(--text-sm); line-height: 1.5; }
 .loop-rule h2:focus { outline: none; }
-.loop-rule { position: sticky; top: var(--space-lg); max-height: calc(100dvh - 2 * var(--space-lg)); overflow: auto; }
+/* The rule and the title try share the sticky side column; it scrolls on its own when both are taller than the screen. */
+.loop-side { display: grid; gap: var(--space-md); position: sticky; top: var(--space-lg); max-height: calc(100dvh - 2 * var(--space-lg)); overflow: auto; }
 .loop-rule h2 { font-size: 30px; }
 .loop-rule form > label, .loop-choices legend { margin-top: var(--space-md); }
 .loop-rule input[type="text"] { display: block; width: 100%; margin-top: var(--space-2xs); padding: 0 var(--space-sm); }
@@ -91,7 +92,7 @@
 
 @media (max-width: 1100px) {
   .loop-grid { grid-template-columns: minmax(0, 1fr); }
-  .loop-rule { position: static; max-height: none; }
+  .loop-side { position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 640px) {
   .loop-bar { padding-block: var(--space-md); }
@@ -106,4 +107,50 @@
   .loop-table tbody th { grid-column: 1 / -1; min-width: 0; }
   .loop-table th, .loop-table td { padding: 0; border: 0; overflow-wrap: anywhere; }
   .loop-table td::before { content: attr(data-label); display: block; font: 12px/1.4 var(--taste-mono); color: var(--color-muted); }
+}
+
+/* Before approving: what the rule will do. After: the effect, the title try and the active rules (ROUTING-V2). */
+.loop-effect { margin: var(--space-sm) 0 0; padding: var(--space-sm); border: 1.5px solid var(--taste-ink); border-radius: 9px; background: var(--wash); font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.loop-check .loop-origin { margin-top: var(--space-2xs); color: var(--color-muted); }
+.loop-done { display: grid; justify-items: start; gap: var(--space-xs); margin-top: var(--space-md); }
+.loop-done p, .route-paused p { margin: 0; }
+.loop-done:focus, .route-paused:focus { outline: none; }
+.loop-done:focus-visible, .route-paused:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.loop-route h2 { font-size: 26px; }
+.loop-route > .project-hint { margin: var(--space-2xs) 0 0; }
+.route-try { margin-top: var(--space-md); }
+.route-try-row { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-2xs); }
+.route-try-row input { flex: 1 1 14rem; min-width: 0; min-height: 44px; padding: 0 var(--space-sm); }
+.route-try-row .btn { flex: 0 0 auto; }
+.route-result:not(:empty) > div:not(:empty) { margin-top: var(--space-sm); }
+.route-result p { margin: 0; font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.route-for { color: var(--color-muted); }
+.route-advice { margin-top: var(--space-2xs); padding: var(--space-sm); border: 1.5px solid var(--color-rule-2); border-left-width: 4px; border-radius: 9px; background: var(--color-paper); }
+.route-advice-title strong { font: 600 var(--text-md)/1.3 var(--font-body); }
+.route-advice.is-go { border-left-color: var(--color-fixed); }
+.route-advice.is-go .route-advice-title strong { color: var(--color-fixed); }
+/* Needs a person: the words say it first; the dashed frame repeats it in greyscale. */
+.route-advice.is-stop { border-style: dashed; border-color: var(--color-broken); background: var(--color-broken-wash); }
+
+.route-active { margin-top: var(--space-lg); padding-top: var(--space-md); border-top: 1.5px solid var(--color-rule-2); }
+.route-active h3 { display: flex; align-items: baseline; gap: var(--space-xs); font: 600 var(--text-md) var(--font-body); }
+.route-count { font: 500 var(--text-sm) var(--taste-mono); color: var(--color-muted); }
+.route-active > .project-hint { margin: var(--space-2xs) 0 0; }
+.route-rules { display: grid; gap: var(--space-xs); margin: var(--space-sm) 0 0; padding: 0; list-style: none; }
+.route-rule { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-sm); padding: var(--space-xs) var(--space-sm); border: 1px solid var(--color-rule-2); border-radius: 9px; background: var(--color-paper); }
+.route-rule p { margin: 0; font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.route-rule-text { flex: 1 1 12rem; min-width: 0; }
+.route-term { font-family: var(--taste-mono); }
+.route-when { color: var(--color-muted); }
+.route-gone { flex-basis: 100%; color: var(--color-broken); }
+.route-rule.is-gone { border-style: dashed; }
+.route-rule.is-confirming { border-color: var(--taste-ink); }
+.route-confirm { flex-basis: 100%; display: grid; gap: var(--space-xs); }
+.route-active > .project-error, .route-paused { margin-top: var(--space-sm); }
+.route-paused { display: grid; justify-items: start; gap: var(--space-xs); }
+
+@media (max-width: 640px) {
+  .route-try-row .btn, .route-confirm .btn, .loop-done .btn, .route-paused .btn { flex: 1 1 100%; width: 100%; }
+  .route-rule .route-pause { flex: 1 1 100%; }
 }

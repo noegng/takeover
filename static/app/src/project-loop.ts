@@ -1,7 +1,10 @@
 // Supervision loop of one Jira project: the routing decisions people recorded in Jira, quick corrections saved as
 // shared tests, the recurring pattern behind them, a rule written from a fixed template, its measure on the same
 // historical titles, and the team's decision. Everything comes from the `project` resolver: no model, no Jira write.
-// Three regions are redrawn from state, so a late reply never wipes what the person is typing in another one.
+// Approved rules become active for recommendations (ROUTING-V2.md): a title can be tried and a rule paused here.
+// Regions are redrawn from state, so a late reply never wipes what the person is typing in another one.
+import { checkOrigin, describeSuggestion, parseActiveRules, parseSuggestion, titleProblem, TITLE_MAX, type ActiveRule } from './routing-advice.ts';
+
 
 type Payload = Record<string, unknown>;
 type Invoke = (payload: Payload) => Promise<unknown>;
@@ -13,7 +16,7 @@ type Pattern = { from: string | null; to: string; tickets: string[]; terms: stri
 type Rule = { term: string; team: string };
 type Example = { key: string; title: string; jira: string | null; reference: string; source: 'test' | 'jira'; outcome: Outcome };
 type Counts = Record<Outcome, number>;
-type Report = { rule: Rule; text: string; measured: number; scanned: number; truncated: boolean; examples: Example[]; counts: Counts; unmeasuredTests: string[]; blockers: string[] };
+type Report = { rule: Rule; text: string; measured: number; scanned: number; truncated: boolean; examples: Example[]; counts: Counts; unmeasuredTests: string[]; conflictingKeys: string[]; blockers: string[] };
 type RuleDecision = { choice: 'approve' | 'reject'; text: string; reason: string; at: string; counts: Counts; measured: number };
 type Routing = { teams: string[]; scanned: number; limit: number; truncated: boolean; excluded: number; decisions: Decision[]; patterns: Pattern[]; history: RuleDecision[] };
 type Filter = 'todo' | 'corrected' | 'confirmed' | 'all';
@@ -84,13 +87,15 @@ function parseReport(v: unknown): Report | null {
   const counts = parseCounts(r?.counts);
   if (!r || !rule || !str(rule.term) || !str(rule.team) || !str(r.text) || !counts || !Array.isArray(r.examples)) return null;
   if (![r.measured, r.scanned].every(Number.isInteger) || typeof r.truncated !== 'boolean' || !strs(r.unmeasuredTests) || !strs(r.blockers)) return null;
+  const conflictingKeys = r.conflictingKeys === undefined ? [] : r.conflictingKeys;
+  if (!strs(conflictingKeys)) return null;
   const examples: Example[] = [];
   for (const v of r.examples) {
     const e = rec(v);
     if (!e || !str(e.key) || !str(e.title) || !(e.jira === null || str(e.jira)) || !str(e.reference) || (e.source !== 'test' && e.source !== 'jira') || !OUTCOMES.includes(e.outcome as Outcome)) return null;
     examples.push({ key: e.key, title: e.title, jira: e.jira as string | null, reference: e.reference, source: e.source, outcome: e.outcome as Outcome });
   }
-  return { rule: { term: rule.term, team: rule.team }, text: r.text, measured: r.measured as number, scanned: r.scanned as number, truncated: r.truncated, examples, counts, unmeasuredTests: r.unmeasuredTests, blockers: r.blockers };
+  return { rule: { term: rule.term, team: rule.team }, text: r.text, measured: r.measured as number, scanned: r.scanned as number, truncated: r.truncated, examples, counts, conflictingKeys, unmeasuredTests: r.unmeasuredTests, blockers: r.blockers };
 }
 
 type Reply = { ok: true; body: Record<string, unknown> } | { ok: false; error: string };
@@ -134,34 +139,55 @@ export function quickReasons(data: Routing, d: Decision, choice: string, limit =
   }).slice(0, limit);
 }
 
-type CheckLine = { team: string; verdict: Verdict };
+type CheckLine = { team: string; verdict: Verdict; origin: string };
 type State = {
   data: Routing | null; loading: boolean; loadError: string; filter: Filter;
   open: string | null; choice: string; reason: string; saving: boolean; rowError: string;
   saved: { key: string; checks: CheckLine[]; checkError: string } | null;
   term: string; ruleTeam: string; ruleSource: Pattern | null; measuring: boolean; measureError: string;
   report: Report | null; revision: string;
-  decisionReason: string; deciding: boolean; decisionError: string; decisionNotice: string;
+  decisionReason: string; deciding: boolean; decisionError: string; decisionNotice: string; approved: Rule | null;
+  /** null: the server sent rules this page does not understand. */
+  activeRules: ActiveRule[] | null;
+  routeTitle: string; suggesting: boolean; suggested: boolean;
+  confirmPause: string | null; pausing: boolean; pauseError: string; paused: ActiveRule | null;
 };
 
 const demoBuild = import.meta.env?.MODE === 'demo';
 
 /** `sample`: ShopFlow copy and ticket order (always on in the public demo build). */
-export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: string, onTestsChanged: () => void = () => {}, options: { sample?: boolean } = {}): { refresh: () => void } {
+export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: string, onChanged: (kind?: 'rules') => void = () => {}, options: { sample?: boolean } = {}): { refresh: () => void } {
   const demo = options.sample ?? demoBuild;
   const project = esc(projectKey);
   const state: State = {
     data: null, loading: true, loadError: '', filter: 'todo',
     open: null, choice: '', reason: '', saving: false, rowError: '', saved: null,
     term: '', ruleTeam: '', ruleSource: null, measuring: false, measureError: '', report: null, revision: '',
-    decisionReason: '', deciding: false, decisionError: '', decisionNotice: '',
+    decisionReason: '', deciding: false, decisionError: '', decisionNotice: '', approved: null,
+    activeRules: [], routeTitle: '', suggesting: false, suggested: false,
+    confirmPause: null, pausing: false, pauseError: '', paused: null,
   };
   let loadSeq = 0;
   let measureSeq = 0;
+  let suggestSeq = 0;
 
   region.innerHTML = `<section class="loop" aria-labelledby="lp-h">
   <div data-loop="head"></div>
-  <div class="loop-grid"><div data-loop="list"></div><div data-loop="rule"></div></div>
+  <div class="loop-grid"><div data-loop="list"></div><div class="loop-side"><div data-loop="rule"></div>
+    <section class="project-card loop-route" aria-labelledby="lp-h-route">
+      <h2 id="lp-h-route">Where would a new ticket go?</h2>
+      <p class="project-hint">Try a title against active rules. The title is never saved. For an existing ticket, inspect its key below to include its shared test.</p>
+      <form data-form="route-try" class="route-try" novalidate>
+        <label for="route-title">Ticket title</label>
+        <div class="route-try-row">
+          <input type="text" id="route-title" name="route-title" maxlength="${TITLE_MAX}" autocomplete="off" placeholder="e.g. Transaction export fails" aria-describedby="route-result">
+          <button type="submit" class="btn btn-ink" data-act="route-suggest">Suggest a component</button>
+        </div>
+      </form>
+      <div id="route-result" class="route-result" role="status" aria-live="polite"><div data-loop="result"></div></div>
+      <div data-loop="active"></div>
+    </section>
+  </div></div>
 </section>`;
   const draw = (name: string, html: string) => {
     const el = region.querySelector<HTMLElement>(`[data-loop="${name}"]`);
@@ -218,9 +244,14 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     if (!s) return '';
     const words: Record<Verdict, string> = { pass: 'Pass', blocked: 'Blocked', untested: 'Untested' };
     const lines = s.checks.map((c) => `<li class="is-${c.verdict}"><strong>${words[c.verdict]}</strong> · ${esc(c.team)} for ${esc(s.key)}</li>`).join('');
+    const origins = [...new Set(s.checks.map((c) => c.origin))];
+    const origin = !s.checks.length ? ''
+      : origins.length === 1 && origins[0] === 'by shared test'
+        ? `<p class="loop-origin">${s.checks.length === 1 ? 'This verdict comes' : 'Both verdicts come'} from the shared test just saved: shared tests come before approved rules.</p>`
+        : `<p class="loop-origin">${s.checks.map((c) => `${esc(c.team)}: ${esc(c.origin)}.`).join(' ')}</p>`;
     return `<div class="loop-check" id="lp-check" tabindex="-1" role="status">
   <p>${esc(s.key)} saved as a shared test. ${demo ? 'Demo check results' : 'The existing check, used by “Test this proposal” and the Rovo action, now answers'}:</p>
-  ${lines ? `<ul>${lines}</ul>` : ''}${s.checkError ? `<p class="project-error">${esc(s.checkError)}</p>` : ''}
+  ${lines ? `<ul>${lines}</ul>` : ''}${origin}${s.checkError ? `<p class="project-error">${esc(s.checkError)}</p>` : ''}
 </div>`;
   };
 
@@ -265,6 +296,14 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
 </tr>`).join('');
     const blocked = r.blockers.length > 0;
     const needsReason = c.breaks > 0;
+    const replaced = state.activeRules?.find((a) => a.term === r.rule.term);
+    const replacement = !replaced ? ''
+      : replaced.team === r.rule.team ? ` The same rule is already active: approving records this decision and keeps it active.`
+        : ` It replaces the active rule “${esc(replaced.term)}” → ${esc(replaced.team)}: those titles will no longer be recommended to ${esc(replaced.team)}.`;
+    const warning = r.conflictingKeys.length
+      ? ` <strong>Rules would disagree on ${r.conflictingKeys.map(esc).join(', ')}.</strong> A person must choose the component for titles that match both rules.`
+      : '';
+    const effect = blocked ? '' : `<p class="loop-effect" id="lp-effect"><strong>If you approve:</strong> new tickets whose title mentions “${esc(r.rule.term)}” are recommended to ${esc(r.rule.team)} in ${project}. Shared tests still come first. Nothing is written to Jira.${replacement}${warning}</p>`;
     return `<div class="loop-report" id="lp-report" tabindex="-1">
   <p class="loop-provenance">Deterministic simulation · the rule’s words applied to ${plural(r.measured, 'title')} as Jira knew them. Not an agent’s answer: no model ran.</p>
   <p class="loop-sum">The rule mentions <strong>${mentioned} of ${r.measured}</strong> decisions. It fixes <strong>${c.fixes}</strong>, already agrees with <strong>${c.agrees}</strong>, changes <strong>${c.breaks}</strong> decision${c.breaks === 1 ? '' : 's'} recorded in Jira and contradicts <strong>${c['breaks-test']}</strong> shared test${c['breaks-test'] === 1 ? '' : 's'}. The ${r.measured - mentioned} other decisions do not mention “${esc(r.rule.term)}” and are not measured.</p>
@@ -274,9 +313,10 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   <form data-form="loop-decide" novalidate class="loop-decide">
     <label for="lp-decision-reason">Reason${needsReason && !blocked ? ' <span class="project-hint">(needed to approve: it changes Jira decisions)</span>' : ' <span class="project-hint">(optional)</span>'}</label>
     <textarea id="lp-decision-reason" name="loop-decision-reason" rows="2" maxlength="${REASON_MAX}">${esc(state.decisionReason)}</textarea>
-    <p class="project-hint">Everyone with project access can read this rule, its results and your reason. Leave out restricted details. Approval records a decision without changing Jira or the agent.</p>
+    ${effect}
+    <p class="project-hint">Everyone with project access can read this rule, its results and your reason. Leave out restricted details. A rejection only declines this proposal: it never pauses an active rule.</p>
     <div class="project-actions">
-      <button type="button" class="btn btn-ink" id="lp-approve" data-act="loop-decide" data-choice="approve"${blocked || state.deciding ? ' aria-disabled="true"' : ''}${blocked ? ' aria-describedby="lp-report"' : ''}>Approve rule</button>
+      <button type="button" class="btn btn-ink" id="lp-approve" data-act="loop-decide" data-choice="approve"${blocked || state.deciding ? ' aria-disabled="true"' : ''}${blocked ? ' aria-describedby="lp-report"' : ' aria-describedby="lp-effect"'}>Approve rule</button>
       <button type="button" class="btn btn-card" id="lp-reject" data-act="loop-decide" data-choice="reject"${state.deciding ? ' aria-disabled="true"' : ''}>Reject rule</button>
     </div>
     ${state.decisionError ? `<p class="project-error" id="lp-decision-msg" tabindex="-1" role="alert">${esc(state.decisionError)}</p>` : ''}
@@ -318,15 +358,51 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     ${state.measureError ? `<p class="project-error" id="lp-measure-msg" tabindex="-1" role="alert">${esc(state.measureError)}</p>` : ''}
   </form>
   ${state.report ? reportView(state.report) : ''}
-  ${state.decisionNotice ? `<p class="project-notice" id="lp-decision-done" tabindex="-1" role="status">${esc(state.decisionNotice)}</p>` : ''}
+  ${state.decisionNotice ? `<div class="project-notice loop-done" id="lp-decision-done" tabindex="-1" role="status"><p>${esc(state.decisionNotice)}</p>${state.approved ? `<button type="button" class="btn btn-card" data-act="route-try">Try a new title</button>` : ''}</div>` : ''}
   ${historyView(d.history)}
 </section>`;
   };
 
+  const adviceView = (title: string, detail: string, tone: string) => `<div class="route-advice is-${tone}"><p class="route-advice-title"><strong>${esc(title)}</strong></p><p>${esc(detail)}</p></div>`;
+
+  const activeView = () => {
+    const rules = state.activeRules;
+    const teams = state.data?.teams;
+    const heading = `<h3 id="lp-h-active">Active rules in ${project}${rules?.length ? ` <span class="route-count">${rules.length}</span>` : ''}</h3>`;
+    const paused = state.paused ? `<div class="project-notice route-paused" id="route-paused" tabindex="-1" role="status"><p>Paused “${esc(state.paused.term)}” → ${esc(state.paused.team)}. It recommends nothing now. To bring it back, measure it again and approve it.</p><button type="button" class="btn btn-card" data-act="route-remeasure">Measure it again</button></div>` : '';
+    const error = state.pauseError ? `<p class="project-error" id="route-pause-msg" tabindex="-1" role="alert">${esc(state.pauseError)}</p>` : '';
+    if (rules === null) return `<div class="route-active" aria-labelledby="lp-h-active">${heading}<p class="project-error">Active rules could not be read: ${esc(UNEXPECTED)}</p></div>`;
+    const items = rules.map((r) => {
+      const gone = teams !== undefined && !teams.includes(r.team);
+      const confirming = state.confirmPause === r.id;
+      return `<li class="route-rule${gone ? ' is-gone' : ''}${confirming ? ' is-confirming' : ''}">
+  <p class="route-rule-text"><span class="route-term">“${esc(r.term)}”</span> → <strong>${esc(r.team)}</strong> <span class="route-when">· approved <time datetime="${esc(r.at)}">${day(r.at)}</time></span></p>
+  ${gone ? `<p class="route-gone">${esc(r.team)} is no longer a component of ${project}, so this rule recommends nothing. Pause it, or add the component back in Jira.</p>` : ''}
+  ${confirming ? `<div class="route-confirm" role="group" aria-label="Confirm pause">
+    <p>Pause “${esc(r.term)}” → ${esc(r.team)}? New titles that mention “${esc(r.term)}” will no longer be recommended to ${esc(r.team)}. Jira issues, rule decisions and shared tests stay as they are. To bring it back, you will measure it again and approve it.</p>
+    <div class="project-actions"><button type="button" class="btn btn-ink" data-act="route-pause-confirm"${state.pausing ? ' aria-disabled="true"' : ''}>${state.pausing ? 'Pausing…' : 'Pause rule'}</button><button type="button" class="btn btn-card" data-act="route-pause-cancel">Keep it active</button></div>
+  </div>` : `<button type="button" class="btn btn-card route-pause" data-act="route-pause" data-id="${esc(r.id)}" aria-label="Pause rule “${esc(r.term)}” to ${esc(r.team)}">Pause</button>`}
+</li>`;
+    }).join('');
+    return `<div class="route-active" aria-labelledby="lp-h-active">${heading}
+  ${rules.length ? `<p class="project-hint">Used for recommendations after shared tests. Each rule stays active until someone pauses it or approves another rule for the same words.</p><ul class="route-rules">${items}</ul>` : `<p class="project-hint">No rule is active yet. Measure a rule on past decisions and approve it to recommend a component for new titles.</p>`}
+  ${error}${paused}
+</div>`;
+  };
+
+  const drawResult = (html: string, suggested = false) => { state.suggested = suggested; draw('result', html); };
+  /** An answer given under other rules would mislead: replace it with a prompt to ask again. */
+  const rulesChanged = () => {
+    suggestSeq += 1;
+    if (state.suggesting || state.suggested) drawResult('<p class="project-hint">Active rules changed. Suggest again to see the current answer.</p>');
+    state.suggesting = false;
+    onChanged('rules');
+  };
+  const drawActive = () => draw('active', activeView());
   const drawHead = () => draw('head', headView());
   const drawList = () => draw('list', listView());
   const drawRule = () => draw('rule', ruleView());
-  const drawAll = () => { drawHead(); drawList(); drawRule(); };
+  const drawAll = () => { drawHead(); drawList(); drawRule(); drawActive(); };
 
   // ── actions ──────────────────────────────────────────────────────────────────────────────────────────────────
   /** A rule draft from the first pattern, only when the person has not started writing one. */
@@ -363,6 +439,15 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     if (data) {
       const changed = state.data !== null;
       state.data = data;
+      const next = reply.ok ? parseActiveRules(reply.body.activeRules) : null;
+      if (changed && JSON.stringify(next) !== JSON.stringify(state.activeRules)) {
+        rulesChanged();
+        state.paused = null;
+        state.approved = null;
+        state.decisionNotice = '';
+      }
+      state.activeRules = next;
+      if (state.confirmPause && !state.activeRules?.some((r) => r.id === state.confirmPause)) state.confirmPause = null;
       proposeFromPattern();
       if (changed && (state.report || state.measuring)) {
         clearReport();
@@ -412,11 +497,11 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     for (const t of teams) {
       const r = await call(invoke, { op: 'check', key: d.key, team: t });
       const verdict = r.ok ? r.body.verdict : null;
-      if (verdict === 'pass' || verdict === 'blocked' || verdict === 'untested') checks.push({ team: t, verdict });
+      if (r.ok && (verdict === 'pass' || verdict === 'blocked' || verdict === 'untested')) checks.push({ team: t, verdict, origin: checkOrigin(r.body) });
       else checkError = r.ok ? 'The check sent no verdict.' : `The check could not run: ${r.error}`;
     }
     state.saved = { key: d.key, checks, checkError };
-    onTestsChanged();
+    onChanged();
     await load();
     focus('#lp-check');
   }
@@ -434,6 +519,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     state.measuring = true;
     state.measureError = '';
     state.decisionNotice = '';
+    state.approved = null;
     drawRule();
     const reply = await call(invoke, { op: 'simulate', rule });
     if (seq !== measureSeq) return;
@@ -471,11 +557,70 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       drawRule();
       return focus('#lp-decision-msg');
     }
-    state.decisionNotice = `${choice === 'approve' ? 'Approved' : 'Rejected'}: ${r.text} Recorded for ${projectKey}.`;
+    const rules = parseActiveRules(reply.body.activeRules);
+    if (rules && reply.body.activeRules !== undefined) state.activeRules = rules;
+    const active = rules?.some(item => item.term === r.rule.term && item.team === r.rule.team);
+    state.approved = choice === 'approve' && active ? r.rule : null;
     state.decisionReason = '';
+    if (choice === 'reject') {
+      state.decisionNotice = `Rejected: ${r.text} Recorded for ${projectKey}. No rule was activated or paused.`;
+    } else if (active) {
+      state.decisionNotice = `Approved: ${r.text} Recorded for ${projectKey}. Active now: new tickets whose title mentions “${r.rule.term}” are recommended to ${r.rule.team}. Nothing was written to Jira.`;
+    } else {
+      state.decisionNotice = 'Approval recorded. Activation could not be confirmed. Refresh to see the current rules.';
+    }
+    state.paused = null;
+    if (choice === 'approve') rulesChanged();
     clearReport();
+    drawActive();
     await load();
     focus('#lp-decision-done');
+  }
+
+  async function suggest(): Promise<void> {
+    const title = state.routeTitle.trim();
+    const problem = titleProblem(state.routeTitle);
+    if (problem) {
+      drawResult(`<p class="project-error">${esc(problem)}</p>`);
+      return focus('#route-title');
+    }
+    const seq = ++suggestSeq;
+    state.suggesting = true;
+    drawResult('<p class="project-hint">Checking active rules…</p>');
+    const reply = await call(invoke, { op: 'suggest', title });
+    if (seq !== suggestSeq) return;
+    state.suggesting = false;
+    const s = reply.ok ? parseSuggestion(reply.body) : null;
+    if (s) {
+      const a = describeSuggestion(s, 'This title', state.data?.teams);
+      drawResult(`<p class="route-for">For “${esc(title)}”</p>${adviceView(a.title, a.detail, a.tone)}`, true);
+    } else drawResult(`<p class="project-error">No recommendation could be made: ${esc(reply.ok ? UNEXPECTED : reply.error)}</p>`);
+  }
+
+  async function pause(): Promise<void> {
+    const rule = state.activeRules?.find((r) => r.id === state.confirmPause);
+    if (!rule || state.pausing) return;
+    state.pausing = true;
+    state.pauseError = '';
+    drawActive();
+    const reply = await call(invoke, { op: 'pauseRule', id: rule.id });
+    state.pausing = false;
+    const rules = reply.ok ? parseActiveRules(reply.body.activeRules) : null;
+    if (!reply.ok || !rules) {
+      state.pauseError = `The rule was not paused: ${reply.ok ? UNEXPECTED : reply.error}`;
+      drawActive();
+      return focus('#route-pause-msg');
+    }
+    state.activeRules = rules;
+    state.confirmPause = null;
+    state.paused = rule;
+    clearReport();
+    state.decisionNotice = '';
+    state.approved = null;
+    drawRule();
+    rulesChanged();
+    drawActive();
+    focus('#route-paused');
   }
 
   // ── wiring ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -509,6 +654,27 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
         break;
       }
       case 'loop-decide': if (data.choice === 'approve' || data.choice === 'reject') void decide(data.choice); break;
+      case 'route-try': focus('#route-title'); break;
+      case 'route-pause': state.confirmPause = data.id ?? null; state.pauseError = ''; state.paused = null; drawActive(); focus('[data-act="route-pause-confirm"]'); break;
+      case 'route-pause-cancel': {
+        const id = state.confirmPause;
+        state.confirmPause = null;
+        drawActive();
+        if (id) focus(`[data-act="route-pause"][data-id="${id}"]`);
+        break;
+      }
+      case 'route-pause-confirm': void pause(); break;
+      case 'route-remeasure': {
+        const p = state.paused;
+        if (!p) break;
+        state.term = p.term;
+        state.ruleTeam = p.team;
+        state.ruleSource = null;
+        clearReport();
+        drawRule();
+        focus('#lp-measure');
+        break;
+      }
     }
   });
   region.addEventListener('submit', (event) => {
@@ -516,6 +682,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     if (form === 'loop-save') { event.preventDefault(); void save(); }
     else if (form === 'loop-rule') { event.preventDefault(); void measure(); }
     else if (form === 'loop-decide') event.preventDefault();
+    else if (form === 'route-try') { event.preventDefault(); void suggest(); }
   });
   const rulePreview = () => (state.term.trim() && state.ruleTeam
     ? `Route tickets whose title mentions “${state.term.trim().toLowerCase()}” to ${state.ruleTeam}.`
@@ -530,6 +697,12 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       focus(`#lp-team-${state.data?.teams.indexOf(value) ?? 0}`);
     } else if (t?.name === 'loop-reason') state.reason = value;
     else if (t?.name === 'loop-decision-reason') state.decisionReason = value;
+    else if (t?.name === 'route-title' && state.routeTitle !== value) {
+      state.routeTitle = value;
+      suggestSeq += 1;
+      state.suggesting = false;
+      drawResult('');
+    }
     else if (t?.name === 'loop-term' || t?.name === 'loop-rule-team') {
       const before = [state.term, state.ruleTeam].join('\n');
       if (t.name === 'loop-term') state.term = value; else state.ruleTeam = value;

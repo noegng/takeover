@@ -467,3 +467,49 @@ test('a real project keeps its Jira copy and tells the loop it is not a sample',
   assert.match(text(s.host.innerHTML), /Each choice becomes a shared test/);
   assert.deepEqual(seen, [{ sample: false }]);
 });
+
+const active = { term: 'rebalance', team: 'streams', id: 'a1', at: '2026-12-12T10:00:00Z' };
+
+test('a ticket recommendation is requested by key and never fills in a reviewer’s choice', async () => {
+  const ui = await withTicket(() => ({ ok: true, source: 'rule', team: 'streams', matches: [active] }));
+  assert.match(ui.host.innerHTML, /data-act="suggest-ticket"/);
+  ui.click('suggest-ticket');
+  await tick();
+  assert.deepEqual(ui.calls.at(-1), { op: 'suggest', key: 'KAFKA-12' });
+  assert.match(text(ui.host.innerHTML), /from an approved rule.*rebalance/);
+  assert.doesNotMatch(ui.host.innerHTML, / checked/);
+  assert.equal(ui.focused.at(-1), '#pj-advice');
+});
+
+test('ticket check attributes decisions to the correct rule, never to a fabricated shared test', async () => {
+  const ui = await withTicket(() => ({ ok: true, verdict: 'blocked', source: 'rule', team: 'streams', matches: [active] }));
+  ui.choose('clients');
+  ui.click('check');
+  await tick();
+  assert.match(text(ui.host.innerHTML), /Blocked.*approved rule.*rebalance/);
+  assert.doesNotMatch(text(ui.host.innerHTML), /contradicts a shared test/);
+});
+
+test('conflicts ask for human review and a failed recheck clears the old recommendation', async () => {
+  const replies = [
+    { ok: true, source: 'conflict', team: null, matches: [active, { ...active, id: 'a2', term: 'consumer', team: 'clients' }] },
+    { ok: false, error: 'Access denied' },
+  ];
+  const ui = await withTicket(p => p.op === 'suggest' ? replies.shift() : { ok: true, tests: [] });
+  ui.click('suggest-ticket');
+  await tick();
+  assert.match(text(ui.host.innerHTML), /rules disagree/);
+  ui.click('suggest-ticket');
+  await tick();
+  assert.match(text(ui.host.innerHTML), /Access denied/);
+  assert.doesNotMatch(text(ui.host.innerHTML), /rules disagree/);
+});
+
+test('a proposal whose origin is malformed cannot be labelled a pass', async () => {
+  const ui = await withTicket(() => ({ ok: true, verdict: 'pass', source: 'rule', team: 'clients', matches: [active] }));
+  ui.choose('clients');
+  ui.click('check');
+  await tick();
+  assert.match(ui.host.innerHTML, /role="alert"/);
+  assert.doesNotMatch(text(ui.host.innerHTML), /Pass\./);
+});

@@ -16,6 +16,9 @@ const deps = createForgeDeps({ api, assumeTrustedRoute, chat, env: process.env }
 const store = {
   get: key => kvs.get(key),
   set: (key, value) => kvs.set(key, value),
+  commitApproval(historyKey, decision, activationKey, activation) {
+    return kvs.transact().set(historyKey, decision).set(activationKey, activation).execute();
+  },
   query({ prefix, cursor }) {
     const query = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
     return (cursor ? query.cursor(cursor) : query).getMany();
