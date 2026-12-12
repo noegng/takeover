@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertAppId, parseArgs, renderManifest, SetupError, PLACEHOLDER } from '../scripts/setup-manifest.mjs';
+import { assertAppId, parseArgs, renderManifest, takeoverTemplate, SetupError, PLACEHOLDER } from '../scripts/setup-manifest.mjs';
 
 const REPO = new URL('../', import.meta.url);
 const TEMPLATE = readFileSync(new URL('manifest.template.yml', REPO), 'utf8');
@@ -78,7 +78,10 @@ test('the script refuses without an id, and writes manifest.yml with one (in a s
     const out = execFileSync(process.execPath, [script, '--app-id', ID], { env, encoding: 'utf8' });
     assert.match(out, /manifest\.yml written/);
     assert.match(out, /static\/app\/dist\/index\.html is missing/);
-    assert.ok(readFileSync(join(dir, 'manifest.yml'), 'utf8').includes(ID));
+    const generated = readFileSync(join(dir, 'manifest.yml'), 'utf8');
+    assert.ok(generated.includes(ID));
+    assert.doesNotMatch(generated, /llm:|skill-replay-llm|model:/);
+    assert.match(generated, /^  rovo:agent:/m);
   } finally {
     rmSync(dir, { recursive: true });
   }
@@ -101,12 +104,14 @@ test('the rendered Takeover manifest passes the Forge schema offline', async () 
     mkdirSync(join(dir,'static/app/dist'), {recursive:true});
     cpSync(new URL('static/app/index.html', REPO), join(dir,'static/app/dist/index.html'));
     const {GRAPH_SCOPES} = await import('../src/graph.mjs');
-    for (const scopes of [[], GRAPH_SCOPES]) {
-      const rendered = renderManifest(TEMPLATE, ID, scopes);
-      assert.equal(rendered.includes('read:graph:'), scopes.length > 0);
-      writeFileSync(path, rendered);
-      const result = await validate(false, path);
-      assert.ok(result.success, JSON.stringify(result.errors));
+    for (const template of [TEMPLATE, takeoverTemplate(TEMPLATE)]) {
+      for (const scopes of [[], GRAPH_SCOPES]) {
+        const rendered = renderManifest(template, ID, scopes);
+        assert.equal(rendered.includes('read:graph:'), scopes.length > 0);
+        writeFileSync(path, rendered);
+        const result = await validate(false, path);
+        assert.ok(result.success, JSON.stringify(result.errors));
+      }
     }
   } finally { rmSync(dir, {recursive:true,force:true}); }
 });

@@ -29,6 +29,13 @@ export function renderManifest(template, appId, graphScopes = []) {
   return template.replace(PLACEHOLDER, appId).replace('    - storage:app', permissions);
 }
 
+// The original replay lab is kept in the source template only.
+export function takeoverTemplate(template) {
+  const clean = template.replace(/^  llm:\n(?:    [^\n]*\n)+/m, '');
+  if (/^\s*llm\s*:/m.test(clean)) throw new SetupError('Unexpected Forge LLM declaration.');
+  return clean;
+}
+
 export function parseArgs(argv, env = {}) {
   const i = argv.indexOf('--app-id');
   const extra = argv.filter((arg, index) => index !== i && index !== i + 1);
@@ -38,13 +45,14 @@ export function parseArgs(argv, env = {}) {
 
 export function main(argv, env, root, log, scopes = []) {
   const appId = parseArgs(argv, env);
-  const manifest = renderManifest(readFileSync(new URL('manifest.template.yml', root), 'utf8'), appId, scopes);
+  const template = readFileSync(new URL('manifest.template.yml', root), 'utf8');
+  const manifest = renderManifest(takeoverTemplate(template), appId, scopes);
   writeFileSync(new URL('manifest.yml', root), manifest);
   log('manifest.yml written.');
   if (!existsSync(new URL('static/app/dist/index.html', root))) {
     log('Warning: static/app/dist/index.html is missing. Build the Custom UI (cd static/app && npm run build) before `forge deploy`.');
   }
-  log('Next: forge lint, then forge deploy (needs your Atlassian login; this script did neither).');
+  log('Forge LLM module excluded. No deployment performed. Other Forge services may incur costs.');
 }
 
 if (import.meta.main) {
