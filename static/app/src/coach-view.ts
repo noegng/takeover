@@ -39,7 +39,7 @@ export function coachCard(idea: NonNullable<ReturnType<typeof lesson>>, local: b
     <h2 id="coach-card-title" tabindex="-1">Should “${esc(term)}” point to ${esc(teamName(team))}?</h2>
     <p class="coach-evidence">You moved ${total} tickets from ${esc(teamName(from))} to <strong>${esc(teamName(team))}</strong>. ${evidence} mention “${esc(term)}” in the title.</p>
     <ul class="coach-keys">${proof}</ul>
-    <details class="coach-rule"><summary>Exact instruction for the agent</summary><p>${esc(rule)}</p></details>
+    <figure class="coach-rule"><figcaption>Proposed instruction</figcaption><p>${esc(rule)}</p></figure>
     <p class="coach-evidence">Check the impact on past tickets. Your agent stays unchanged until you approve.</p>
     <div class="coach-actions">
       ${local ? '<button type="button" class="btn btn-ink" data-act="test-pattern">Test this rule on 49 tickets</button>' : '<p>Testing this rule requires the local model. You can compare earlier versions against your saved tests here.</p><a class="btn btn-ink" href="#review">Compare recorded versions</a>'}

@@ -28,10 +28,11 @@ test('the quote preserves the masked title and hides later fields', () => {
 test('session shows the current ticket and protected choices before the full map', () => {
   const state = correct(initialState(), {issueKey:'KAFKA-21298',team:'streams',reason:'Task'});
   const html = replayMap(state,'KAFKA-21591',['KAFKA-21298','KAFKA-21591']);
-  const list = html.split('<details')[0]!;
+  const list = html.split('<dialog')[0]!;
   assert.match(list,/href="#KAFKA-21298".*Saved test/);
   assert.match(list,/href="#KAFKA-21591" aria-current="true"/);
-  assert.ok(html.indexOf('<details') < html.indexOf('class="matrix"'));
+  assert.match(html, /<dialog [^>]+>[\s\S]*class="matrix"/);
+  assert.doesNotMatch(html, /<details|<summary/);
 });
 
 test('notebook margin only reports actual saved tests and links to the comparison', () => {
@@ -45,7 +46,9 @@ test('notebook margin only reports actual saved tests and links to the compariso
 test('the plain title stays visible while technical details start closed', () => {
   const ticket = recordedRouting.cases[0]!;
   const html = evidence(ticket, 'active instructions');
-  const [visible, extra] = html.split('<details class="context">');
+  const [visible, extra] = html.split('<dialog class="reading-sheet context"');
+  assert.match(html, /aria-haspopup="dialog"/);
+  assert.doesNotMatch(html, /<summary|<dialog[^>]* open/);
   assert.match(visible!, /<h1 /);
   assert.doesNotMatch(visible!, /Original Jira title|Worth checking/);
   assert.match(extra!, /Original Jira title/);

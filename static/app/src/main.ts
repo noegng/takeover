@@ -213,14 +213,13 @@ function board(target: HTMLElement, report: Report, selected: string, onSelect?:
     parts.push(section);
   }
   const still = report.moves.filter((m) => m.group === 'unchanged');
-  const details = make('details', 'tgroup tgroup--unchanged');
-  const sum = make('summary', 'tgroup-h', `${report.counts.unchanged} unchanged`);
+  const unchanged = make('section', 'tgroup tgroup--unchanged');
+  const sum = make('h4', 'tgroup-h', `${report.counts.unchanged} unchanged`);
   sum.append(' ', make('small', '', `${report.counts.unchangedMatch} match Jira, ${report.counts.unchangedMiss} do not`));
   const list = make('ul', 'tlist');
   list.append(...still.map((m) => row(m, recordedCase(m.issueKey), m.issueKey === selected, onSelect)));
-  details.append(sum, list);
-  if (still.some((m) => m.issueKey === selected)) details.open = true;
-  parts.push(details);
+  unchanged.append(sum, list);
+  parts.push(unchanged);
   target.replaceChildren(...parts);
 }
 
@@ -445,7 +444,6 @@ function clearErrors(): void {
 function showErrors(errors: Partial<Record<SkillField, string>>): void {
   const failing = SKILL_FIELDS.filter((f) => errors[f]);
   SKILL_FIELDS.forEach((f) => setFieldError(f, errors[f]));
-  if (errors.skill1) inputs.skill1.closest('details')?.setAttribute('open', '');
   const title = make('h3', '', failing.length === 1 ? 'One field needs attention' : `${failing.length} fields need attention`);
   const list = make('ul');
   for (const field of failing) {

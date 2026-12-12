@@ -133,3 +133,17 @@ test('return from a removed row keeps the nearest surviving spot', () => {
   assert.equal(returnRow(keys, 'd', ['a','c']), 'c');
   assert.equal(returnRow(keys, 'c', []), undefined);
 });
+
+test('ticket impact opens with risks and keeps unchanged saved tests accessible', async () => {
+  const { impactView } = await import('./workspace.ts');
+  const state = correct(initialState(), { ...protect, issueKey: 'KAFKA-21298', team: 'streams' });
+  const model = vm(state, recordedVersion('B'));
+  const html = impactView(model, 'changed');
+  assert.doesNotMatch(html, /<summary|<details/);
+  assert.match(html, /data-filter="changed" aria-pressed="true"/);
+  assert.match(html, /move-KAFKA-21244/);
+  const saved = impactView(model, 'saved');
+  assert.match(saved, /move-KAFKA-21298/);
+  assert.doesNotMatch(saved, /move-KAFKA-21244/);
+  assert.equal((impactView(model, 'all').match(/data-key="move-/g) ?? []).length, 49);
+});

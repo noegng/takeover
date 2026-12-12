@@ -290,7 +290,7 @@ blockquote { margin: var(--space-xs) 0 0; padding-left: var(--space-sm); border-
 .zero { text-align: center; padding-block: 64px; }
 .zero p { margin: auto; }
 .single { max-width: 760px; margin-inline: auto; display: grid; grid-template-columns: minmax(0,1fr); gap: 24px; justify-items: start; }
-.single > section, .single > div, .single > details { width: 100%; order: 0 !important; }
+.single > section, .single > div { width: 100%; order: 0 !important; }
 .single h1 { max-width: none; }
 .single h1:focus, #ws-title:focus { outline: none; }
 .ticket-page { max-width: 650px; }
@@ -301,13 +301,12 @@ blockquote { margin: var(--space-xs) 0 0; padding-left: var(--space-sm); border-
 .ticket-page .groove-opt span { min-height: 44px; font-size: 14px; }
 .ticket-page .answers > div { grid-template-columns: 35% minmax(0,1fr); }
 .follow-up { flex-wrap: wrap; }
-.settings, .entry details { border-top: 1px solid var(--color-rule); margin-top: 12px; padding: 16px 0; }
-.settings > *, .entry details > *, .instructions { margin-block: 12px; overflow-wrap: anywhere; }
-summary { cursor: pointer; }
+.settings, .entry .decision-note { border-top: 1px solid var(--color-rule); margin-top: 12px; padding: 16px 0; }
+.settings > *, .entry .decision-note > *, .instructions { margin-block: 12px; overflow-wrap: anywhere; }
 .instructions { white-space: pre-wrap; }
 .daily .entry { padding-block: 22px; }
 .entry-what { font-size: 17px; }
-.entry details { border: 0; padding: 0; font-size: 14px; }
+.entry .decision-note { border: 0; padding: 0; font-size: 14px; }
 .daily .notice, .daily .error { max-width: 760px; margin-inline: auto; }
 .daily .move-sum { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
@@ -334,8 +333,6 @@ summary { cursor: pointer; }
   .single .btn { white-space: normal; }
   html { scroll-padding-top: 108px; }
 }
-.all-map { margin-top: 20px; font-size: var(--text-sm); }
-.all-map summary { padding-block: 10px; }
 
 /* One routing decision at a time. */
 .cards-page { padding-block: clamp(20px, 5vh, 58px); }

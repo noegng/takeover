@@ -40,7 +40,6 @@ button:active,.btn:active {transform:translateY(1px)}
 .source strong {display:block;color:var(--color-muted);font-size:13px;margin-bottom:4px}
 .source mark {background:var(--highlight);color:var(--color-ink);font-weight:500}
 .context {font-size:14px;color:var(--color-muted);cursor:auto;user-select:text;overflow-wrap:anywhere}
-.context summary {padding-block:12px;cursor:pointer;width:fit-content;font-size:13px;font-weight:500}
 .context p {margin-bottom:12px}
 .swipe-card p.ownership {font-size:14px;margin:4px 0 20px;color:var(--color-muted)}
 .swipe-card h2 {max-width:none;padding-top:20px;border-top:1px solid var(--color-rule);font-size:15px;line-height:1.4;letter-spacing:-.015em}
@@ -129,7 +128,7 @@ button:active,.btn:active {transform:translateY(1px)}
 .deck form input {font-size:16px}
 .deck form button {white-space:normal}
 .deck form [type=submit]{padding-inline:20px}
-.deck form,.context summary,.matrix a {scroll-margin-block:20px}
+.deck form,.matrix a {scroll-margin-block:20px}
 @media(max-width:360px) {
   .coach-top .coach-promise {font-size:17px}
   .swipe-card .pair strong {font-size:14px}
@@ -141,7 +140,6 @@ button:active,.btn:active {transform:translateY(1px)}
 .ws .key-link {min-height:36px}
 .ws .team {font-size:max(12px,.875em);white-space:normal;overflow-wrap:anywhere}
 .swipe-card h1 {text-wrap:balance}
-.ws .context summary {min-height:44px}
 .ws .card-id a {position:relative}
 .ws .card-id a::after {content:"";position:absolute;inset:-12px -4px}
 .ws .coach-chip {border-color:var(--color-muted)}
@@ -165,8 +163,6 @@ button:active,.btn:active {transform:translateY(1px)}
 .session-list [aria-current] .session-title {font-weight:550}
 .session-list [aria-current],.session-list a:hover .session-title {color:var(--color-accent-2)}
 .session-list [aria-current] {border-left:2px solid currentColor;padding-left:12px;margin-left:-14px}
-.all-tickets summary {font-size:14px;font-weight:500;cursor:pointer;padding:14px 0}
-.all-tickets[open] {padding-bottom:16px}
 .all-tickets .matrix {margin-top:4px}
 .coach-card,.coach-end,.queue {border-radius:10px;box-shadow:var(--cast-stock)}
 .ws .coach-card {border:1px solid var(--color-rule)}

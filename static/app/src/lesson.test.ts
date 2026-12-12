@@ -18,3 +18,11 @@ test('waits for three reroutes, cites only matching examples and leaves the outp
   assert.ok(draft.skill.endsWith('Answer with one label only: streams, clients, or group-coordinator.'));
   assert.notEqual(lesson(state, [draft.id])?.id, draft.id);
 });
+
+test('the exact proposed instruction is visible and escaped without a disclosure', async () => {
+  const { coachCard } = await import('./coach-view.ts');
+  const html = coachCard({id:'test',keys:['KAFKA-21298'],total:1,from:'clients',team:'streams',term:'task',rule:'Check <task>',skill:'test'},false);
+  assert.doesNotMatch(html, /<details|<summary/);
+  assert.match(html, /<figcaption>.*instruction.*<\/figcaption>/i);
+  assert.doesNotMatch(html, /<task>/);
+});

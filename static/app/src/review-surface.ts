@@ -18,21 +18,28 @@ export function icon(name: keyof typeof paths) {
   return `<svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`;
 }
 
+export function readingSheet(label: string, title: string, kind: string, body: string) {
+  return `<button type="button" class="read-note" data-act="read-note" aria-haspopup="dialog">${escape(label)}</button>
+    <dialog class="reading-sheet ${kind}" aria-label="${escape(title)}">
+      <div class="sheet-heading"><h2>${escape(title)}</h2><button type="button" class="text-btn" data-act="close-note" autofocus>Close</button></div>
+      ${body}
+    </dialog>`;
+}
+
 export function evidence(ticket: RecordedRoutingCase, skill: string) {
   const { clue, plain, question } = ticketGuide(ticket.issueKey);
   const title = ticket.input.summary;
   const at = title.indexOf(clue);
   const quote = escape(title.slice(0,at)) + '<mark>' + escape(clue) + '</mark>' + escape(title.slice(at + clue.length));
   return `<h1 id="ws-title" tabindex="-1">${escape(plain)}</h1>
-    <details class="context"><summary>Jira title &amp; technical details</summary>
+    ${readingSheet('Read Jira details', ticket.issueKey, 'context', `
       <div class="source"><strong>Original Jira title</strong><p>${quote}</p></div>
       <p class="ownership"><span>Worth checking</span>${escape(question)}</p>
-      <details><summary>Agent input and instructions</summary>
+      <h3>Agent input</h3>
         <p>${escape(ticket.input.issueType)}, ${escape(ticket.input.status)} at ${escape(ticket.cutoff)}. The agent received the original title, type and status. The highlight is a reading aid.</p>
         <strong>Active instructions</strong><p>${escape(skill)}</p>
-      </details>
       <a class="paper-link" href="#${ticket.issueKey}">Open full ticket</a>
-    </details>`;
+    `)}`;
 }
 
 export function option(side: 'agent' | 'jira' | 'other', value: string, key: string, choice: string, busy: boolean) {
@@ -65,11 +72,11 @@ export function replayMap(state: AgentState, current: string, keys: readonly str
   });
   return `<aside class="ledger"><h2>This session</h2>
     <ol class="session-list">${rows.join('')}</ol>
-    <details class="all-tickets"><summary>All ${cells.length} tickets</summary>
-    <button class="skip-map" data-act="skip-map">Skip ticket map</button>
+    ${readingSheet(`View all ${cells.length} tickets`, 'Ticket map', 'all-tickets', `
+    <button type="button" class="skip-map" data-act="close-note">Skip ticket map</button>
     <div class="matrix">${cells.join('')}</div>
     <dl>${([['match','Agreed'],['pending','To review'],['saved','Saved tests']] as const).map(([k,label]) =>
-      `<div><dt><i class="swatch-${k}"></i>${label}</dt><dd>${counts[k]}</dd></div>`).join('')}</dl></details>
+      `<div><dt><i class="swatch-${k}"></i>${label}</dt><dd>${counts[k]}</dd></div>`).join('')}</dl>`)}
     ${marginNote(state)}</aside>`;
 }
 

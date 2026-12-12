@@ -23,7 +23,7 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 .ws .bar-row {min-height:84px;gap:28px;justify-content:space-between}
 .brand {font:34px/1 var(--taste-hand);letter-spacing:0;gap:0}
 .pen-sketch {width:64px;height:40px}
-.card-id,.paper-link,.round,.source,.deck-controls,.context summary {font:13px/1.5 var(--taste-mono)}
+.card-id,.paper-link,.round,.source,.deck-controls {font:13px/1.5 var(--taste-mono)}
 .ws .bar nav {align-items:center;gap:6px}
 .ws .bar nav a {display:flex;justify-content:center;min-height:42px;padding:4px 14px 0;border:none;color:var(--taste-ink);background:var(--color-cotton);font:20px/1 var(--taste-hand);border-radius:8px;box-shadow:2px 3px #0002}
 .ws .bar nav a:nth-child(2){background:var(--taste-mint)}
@@ -47,12 +47,10 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 .card-id a,.paper-link,.deck-controls .text-btn {color:var(--taste-ink);font:13px/1.5 var(--taste-mono);text-decoration:underline;text-underline-offset:4px}
 .studio .swipe-card h1 {font:600 27px/1.23 var(--font-body);letter-spacing:-.025em;margin:20px 0 4px;max-width:40ch;text-wrap:pretty}
 .context {margin:0}
-.context summary,.impact-details summary {cursor:pointer;color:var(--color-accent-2);font:500 14px/1.5 var(--font-body);padding:12px 0}
 .source {padding:0;border:none;font-size:14px;line-height:1.55}
 .source strong,.ownership span {display:block;margin-bottom:4px;font:21px/1.2 var(--taste-hand);color:var(--taste-ink)}
 .source mark {font-weight:400;background:var(--taste-accent);color:var(--taste-ink)}
 .swipe-card p.ownership {font:15px/1.45 var(--font-body);color:var(--taste-ink);margin:14px 0 0}
-.context[open] {padding-bottom:12px}
 .question {display:flex;align-items:center;gap:12px;margin:12px 0}
 .agent-sketch {width:54px;flex:none}
 .swipe-card .question h2 {padding:0;border:0;font:26px/1.1 var(--taste-hand);letter-spacing:0}
@@ -83,7 +81,7 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 .ws .single {max-width:840px}
 .ws .coach-card,.ws .coach-end,.ws .deck-end,.ws .sheet,.ws .entry,.ws .ticket,.ws header.verdict {background:var(--color-cotton);box-shadow:var(--hard);border:1px solid var(--color-rule-2)}
 .ws .coach-card,.ws .coach-end,.ws .deck-end {margin-top:16px}
-.ws .coach-rule {background:var(--taste-ground);box-shadow:none;border-left:4px solid var(--taste-accent)}
+
 .ws .sec-head h2,.ws .sheet h2,.ws .decision h2 {font:26px/1.1 var(--taste-hand);letter-spacing:0}
 .ws .verdict.is-blocked,.ws .verdict.is-risk {border-top:3px solid var(--color-broken)}
 .ws .verdict.is-better {border-top:3px solid var(--color-fixed)}
@@ -95,7 +93,6 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 .coach-chip:disabled {opacity:.55;cursor:default}
 .ws .deck form label {font-size:14px}
 .custom-reason input {min-width:0}
-.impact-details[open] {background:var(--color-cotton);padding:12px;border-radius:8px}
 @media(max-width:1050px){
   .studio {gap:28px;grid-template-columns:minmax(0,1fr) 240px}
 }
@@ -172,8 +169,7 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 
 .queue-diff {display:inline-block;margin-left:10px;padding:2px 6px;border-radius:4px;background:#ffe0cc;color:#772d17;font:600 12px/1.45 var(--font-body)}
 .ws .settings > a {display:block;width:fit-content;line-height:44px}
-.ws .key-link,.card-id a,.ws .verdict-example a,.entry details a,.paper-link,.ws .coach-keys a {display:inline-flex;align-items:center;min-height:44px}
-.ws .coach-rule summary {cursor:pointer;line-height:1.45;padding:10px 0}
+.ws .key-link,.card-id a,.ws .verdict-example a,.entry .decision-note a,.paper-link,.ws .coach-keys a {display:inline-flex;align-items:center;min-height:44px}
 .correct:has([aria-invalid=true]) .hint {color:var(--color-broken);font-weight:600}
 .correct input[aria-invalid=true] {border-color:var(--color-broken)}
 .ws .filters button {min-height:44px}
@@ -196,4 +192,42 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 @media (max-width:440px){
   .project-switch {font-size:12px;text-align:right}
   .brand-group {gap:4px}
+}
+
+/* Reading a source leaves the review in place. */
+.ws .read-note {
+  display:inline-flex; align-items:center; min-height:44px; padding:0;
+  background:none; border:0; color:var(--color-accent-2);
+  font-size:14px; font-weight:550; cursor:pointer;
+  text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px;
+}
+.ws .read-note:hover {text-decoration-thickness:2px}
+.ws dialog.reading-sheet {
+  width:min(36rem,calc(100% - 24px)); max-height:85dvh; padding:0 clamp(16px,4vw,32px) 24px;
+  margin:auto; border:1px solid var(--color-rule-2); border-radius:14px;
+  background:var(--color-cotton); color:var(--color-ink); overflow-wrap:anywhere; overscroll-behavior:contain;
+}
+.reading-sheet::backdrop {background:rgb(24 26 22 / 40%)}
+.reading-sheet .sheet-heading {
+  position:sticky; top:0; z-index:1; display:flex; gap:12px; align-items:center; justify-content:space-between;
+  padding-block:8px; background:var(--color-cotton); border-bottom:1px solid var(--color-rule); margin-bottom:16px;
+}
+.ws .reading-sheet .sheet-heading h2 {font:26px/1.2 var(--taste-hand)}
+.reading-sheet .text-btn {min-height:44px}
+.reading-sheet h3 {font:600 15px/1.5 var(--font-body)}
+.reading-sheet .matrix {max-width:22rem;margin-inline:auto}
+.ws .coach-rule {box-shadow:none;padding:14px 18px;border:0;border-radius:4px;background:var(--taste-ground)}
+.ws .coach-rule figcaption {color:var(--color-accent-2);font:22px/1.2 var(--taste-hand);margin-bottom:6px}
+.ws .coach-rule p {font:16px/1.5 var(--font-body)}
+.impact-filters {display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:8px}
+.impact-filters button {
+  min-height:44px; padding:6px 0; border:none; border-bottom:3px solid transparent;
+  background:none; font-size:14px; font-weight:500; color:var(--color-muted); cursor:pointer;
+}
+.impact-filters button span {font:13px var(--taste-mono);font-variant-numeric:tabular-nums}
+.impact-filters button:hover {color:var(--color-ink)}
+.impact-filters button[aria-pressed=true] {border-color:var(--color-accent-2);color:var(--color-accent-2);font-weight:650}
+@media (max-width:480px) {
+  .impact-filters {gap:0 10px;justify-content:space-between}
+  .impact-filters button,.impact-filters button span {font-size:13px}
 }

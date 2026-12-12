@@ -5,7 +5,7 @@ import { teamName } from './teams.ts';
 import { localTime, versionName } from './version-name.ts';
 export { versionName } from './version-name.ts';
 import { verdictView } from './verdict-view.ts';
-import { homePage, evidence, icon, option, replayMap, penSketch, agentSketch } from './review-surface.ts';
+import { readingSheet, homePage, evidence, icon, option, replayMap, penSketch, agentSketch } from './review-surface.ts';
 import { ticketGuide } from './ticket-guide.ts';
 import { coachHeader, coachCard, reasonChips, sessionEnd } from './coach-view.ts';
 import { quickReasons, sessionProgress, sessionSummary, startSession } from './coaching.ts';
@@ -195,7 +195,9 @@ export function returnRow(previous: string[], key: string, visible: string[]) {
     ?? previous.slice(0, index).reverse().find(k => visible.includes(k));
 }
 
+type ImpactFilter = 'changed' | 'saved' | 'all';
 interface Ui {
+  impact: ImpactFilter;
   project: ProjectConnection;
   queue: string[];
   missingReason: boolean;
@@ -234,7 +236,7 @@ export function render(root: HTMLElement, vm: ViewModel, act: (action: Action) =
   let ui = uis.get(root);
   if (!ui) {
     ui = {
-      project, deck: freshDeck(), queue: [], missingReason: false, ...restoreInbox(), returnTo: 'inbox',
+      project, impact: 'changed', deck: freshDeck(), queue: [], missingReason: false, ...restoreInbox(), returnTo: 'inbox',
       vm, act, selected: route() === 'ticket' ? location.hash.slice(1) : INCIDENT, editing: false, changing: null, unfold: false, text: vm.draft, lastDraft: vm.draft, generated: false, prevBusy: vm.busy,
       reason: '', historyLength: vm.state.history.length, team: {}, why: {}, confirmReset: false, resetTimer: undefined, focus: null,
     };
@@ -242,6 +244,7 @@ export function render(root: HTMLElement, vm: ViewModel, act: (action: Action) =
     bind(root, ui);
     const current = ui;
     window.addEventListener('hashchange', (event) => {
+      root.querySelector<HTMLDialogElement>('dialog[open]')?.close();
       current.missingReason = false;
       const previousQueue = current.queue;
       if (route() === 'ticket') {
@@ -256,14 +259,12 @@ export function render(root: HTMLElement, vm: ViewModel, act: (action: Action) =
         ? root.querySelector<HTMLElement>(`.moves [data-key="${current.selected}"]`)
         : returning && route() === 'inbox' ? root.querySelector<HTMLElement>(key ? `.queue li[data-key="${key}"] a` : '#ticket-search') : null;
       if (row) {
-        const panel = row.closest('details');
-        if (panel) panel.open = true;
         row.focus();
         row.scrollIntoView({ block: 'center' });
       } else window.scrollTo(0, 0);
     });
   }
-  if (vm.candidate?.id !== ui.vm.candidate?.id) ui.reason = '';
+  if (vm.candidate?.id !== ui.vm.candidate?.id) { ui.reason = ''; ui.impact = 'changed'; }
   if (vm.error && vm.error !== ui.vm.error && document.activeElement?.id !== 'skill-text') ui.focus = '[role="alert"]';
   ui.vm = vm;
   ui.act = act;
@@ -449,7 +450,7 @@ function view(ui: Ui): string {
     const ready = vm.candidate && ui.text === vm.candidate.skill && !vm.busy;
     content = `<div class="single review-page">${ready ? verdictView(vm) : vm.localAvailable ? heading(g.title, g.next)
         : heading('Compare recorded versions', 'Choose a version to check it against Jira and your saved tests. Custom replays require the local model.')}
-      <div id="impact-slot"${attr(!ready, 'hidden')}>${ready ? `<details class="impact-details"><summary>Inspect changed tickets and saved tests</summary>${impactSection(ui)}</details>` : ''}</div>
+      <div id="impact-slot"${attr(!ready, 'hidden')}>${ready ? impactView(vm, ui.impact) : ''}</div>
       ${proposalSection(ui, g)}
       ${ready ? decisionSection(ui, g, decisionGate(vm, ui.text, ui.reason)) : ''}
       </div>`;
@@ -463,11 +464,11 @@ function view(ui: Ui): string {
       <a class="btn btn-ink" href="#review">Review changes</a></section>
       <div id="agent-tools" data-key="${esc(active.id)}"></div>
       ${memorySection(ui)}
-      <details class="settings"><summary>Workspace settings</summary>
+      <section class="settings"><h2>Workspace settings</h2>
       <a href="./lab.html">Open replay lab</a>
       <a href="./licenses/fonts.txt">Font licences</a>
       <p>Reset removes this browser’s corrections, drafts and decisions.</p>
-      <button class="btn btn-card" data-act="reset">${ui.confirmReset ? 'Confirm reset' : 'Reset workspace'}</button></details></div>`;
+      <button class="btn btn-card" data-act="reset">${ui.confirmReset ? 'Confirm reset' : 'Reset workspace'}</button></section></div>`;
   }
   return `<div class="binding" aria-hidden="true">${'<i></i>'.repeat(16)}</div>
   <a class="skip-main" href="#main-content" data-act="skip-main">Skip to content</a>
@@ -654,8 +655,8 @@ function proposalSection(ui: Ui, g: Guide): string {
 </section>`;
 }
 
-function behaviourMap(ui: Ui): string {
-  const { state, candidate, report, busy, progress } = ui.vm;
+function behaviourMap(vm: ViewModel): string {
+  const { state, candidate, report, busy, progress } = vm;
   const cells = behaviourCells(state, busy === 'replay' ? null : candidate, busy === 'replay' ? null : report);
   const top = cells.map((c) => `<span class="cell ${c.before ? 'is-ok' : 'is-off'}${c.yours ? ' is-yours' : ''}" data-act="select" data-key="${c.issueKey}" title="${c.issueKey}"></span>`).join('');
   const bottom = cells.map((c, i) => {
@@ -674,28 +675,42 @@ function behaviourMap(ui: Ui): string {
 </figure>`;
 }
 
-function impactSection(ui: Ui): string {
-  const { state, candidate, report } = ui.vm;
+export function impactView(vm: ViewModel, filter: ImpactFilter): string {
+  const { state, candidate, report } = vm;
   if (!candidate || !report) return '';
-  const head = `<div class="sec-head"><h2 id="impact-title">Ticket-by-ticket impact</h2></div>`;
-  const rows = movedRows(state, candidate, report);
-  const tests = state.corrections.map((c) => `${c.issueKey} ${report.conflicts.includes(c.issueKey) ? 'fails' : 'holds'}`);
-  const delta = report.after - report.before;
-  const change = delta === 0 ? 'Same score.' : (delta > 0 ? '+' : '−') + Math.abs(delta) + ' net.';
-  const list = rows.length
-    ? `<ul class="moves" aria-label="Decisions that move">${rows.map((r) => `<li class="move is-${r.outcome}" data-key="move-${r.issueKey}">
-        <div class="move-id"><button class="key-link fig" type="button" data-act="select" data-key="${r.issueKey}" aria-label="Open ${r.issueKey}">${r.issueKey}</button>${r.yours ? ' <span class="tag tag-yours">Saved test</span>' : ''}<span class="move-sum">${esc(r.summary)}</span></div>
-        <p class="move-path"><span class="visually-hidden">${esc(versionName(state.active))}: </span>${team(r.before)}<span class="move-arrow" aria-hidden="true"></span><span class="visually-hidden">, ${esc(versionName(candidate))}: </span>${team(r.after)}<span class="move-ref">reference ${team(r.reference)}</span></p>
-        <p class="result">${OUTCOME[r.outcome]}</p></li>`).join('')}</ul>`
-    : '<p class="empty">No decision moves. The answers are the same on every ticket; only the wording differs.</p>';
-  return `<section id="impact" class="panel impact" aria-labelledby="impact-title">${head}
-  <div class="score">
-    <p class="score-fig"><span class="fig">${report.before}</span><span class="score-arrow" aria-hidden="true"></span><span class="visually-hidden"> becomes </span><span class="fig">${report.after}</span><span class="score-of">of ${report.total} agree with the reference</span></p>
-    <p class="score-line"><span class="fig delta ${delta > 0 ? 'is-up' : delta < 0 ? 'is-down' : ''}">${change}</span> ${rows.length ? `${plural(report.changed.length, 'decision')} ${report.changed.length === 1 ? 'moves' : 'move'}: ${report.gained.length} fixed, ${report.lost.length} broken.` : 'Nothing moves.'}${tests.length ? ` Your tests: ${tests.join(', ')}.` : ''}</p>
-  </div>
-  ${list}
-  <details class="all-map"><summary>Compare all ${TOTAL} tickets</summary>${behaviourMap(ui)}</details>
-</section>`;
+  const changed = movedRows(state, candidate, report);
+  const moved = new Map(changed.map(row => [row.issueKey, row]));
+  const keys = filter === 'changed' ? [...moved.keys()] : filter === 'saved'
+    ? state.corrections.map(c => c.issueKey) : CASES.map(c => c.issueKey);
+  const choices = [
+    ['changed', 'Changes', changed.length],
+    ['saved', 'Saved tests', state.corrections.length],
+    ['all', 'All', TOTAL],
+  ] as const;
+  const buttons = choices.map(([id, label, count]) =>
+    `<button type="button" data-act="impact-filter" data-filter="${id}" aria-pressed="${filter === id}">${label} <span>${count}</span></button>`
+  ).join('');
+  const items = keys.map(key => {
+    const row = moved.get(key);
+    const ref = referenceOf(state, key);
+    const before = state.active.answers[key]!;
+    const after = candidate.answers[key]!;
+    const result = row ? OUTCOME[row.outcome] : ref.correction ? 'Passes' : after === ref.team ? 'Matches' : 'Differs';
+    const path = before === after ? `Both choose ${team(after)}`
+      : `${team(before)}<span class="move-arrow" aria-hidden="true"></span><span class="visually-hidden"> to </span>${team(after)}`;
+    return `<li class="move is-${row?.outcome ?? 'same'}" data-key="move-${key}">
+      <div class="move-id"><button class="key-link fig" type="button" data-act="select" data-key="${key}" aria-label="Open ${key}">${key}</button>
+      ${ref.correction ? '<span class="tag tag-yours">Saved test</span>' : ''}<span class="move-sum">${esc(CASE.get(key)?.input.summary ?? '')}</span></div>
+      <p class="move-path">${path}<span class="move-ref">Expected ${team(ref.team)}</span></p>
+      <p class="result">${result}</p></li>`;
+  }).join('');
+  const empty = filter === 'saved' ? 'Save a team choice on a ticket to test it here.' : 'Both versions make the same decisions.';
+  return `<section id="impact" class="panel impact" aria-labelledby="impact-title">
+    <h2 id="impact-title">Ticket comparison</h2>
+    <div class="impact-filters" role="group" aria-label="Compare ${esc(versionName(state.active))} with ${esc(versionName(candidate))}">${buttons}</div>
+    ${filter === 'all' ? behaviourMap(vm) : ''}
+    ${items ? `<ul class="moves" aria-label="Ticket results">${items}</ul>` : `<p class="empty">${empty}</p>`}
+  </section>`;
 }
 
 function decisionSection(ui: Ui, g: Guide, gate: DecisionGate): string {
@@ -737,9 +752,9 @@ function historySection(ui: Ui): string {
       <p class="history-score">At decision time · ${score.before}/${score.total} → ${score.after}/${score.total} · ${score.lost.length} broken · ${score.conflicts.length} failed tests</p>
       ${risks(score.lost, 'Broken tickets')}${risks(score.conflicts, 'Failed tests')}
       ${d.reason.trim() ? `<blockquote>${esc(d.reason)}</blockquote>` : ''}
-      <details><summary>View instructions and ${plural(d.corrections.length, 'saved decision')}</summary>
+      ${readingSheet(`Read instructions and ${plural(d.corrections.length, 'saved decision')}`, versionName(d.candidate), 'decision-note', `
       <p class="instructions">${esc(d.candidate.skill)}</p>
-      ${d.corrections.map(c => `<p><a href="#${c.issueKey}">${c.issueKey}</a> · ${team(c.team)} — ${esc(c.reason)}</p>`).join('')}</details></li>`;
+      ${d.corrections.map(c => `<p><a href="#${c.issueKey}">${c.issueKey}</a> · ${team(c.team)} — ${esc(c.reason)}</p>`).join('')}`)}</li>`;
   }).join('');
   return `<section id="history" class="panel" aria-labelledby="history-title">
 
@@ -754,7 +769,7 @@ function bind(root: HTMLElement, ui: Ui): void {
   window.addEventListener('keydown', event => {
     if (!root.querySelector('.swipe-card[data-swipe]') || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!(event.target instanceof Element) || (event.target !== document.body && !event.target.closest('.swipe-card[data-swipe]'))) return;
-    if (event.target.closest('input,textarea,select,details,.matrix')) return;
+    if (event.target.closest('input,textarea,select,dialog,.matrix')) return;
     const side = event.key === 'ArrowLeft' ? 'agent' : event.key === 'ArrowRight' ? 'jira' : '';
     if (side) {
       event.preventDefault();
@@ -832,9 +847,18 @@ function bind(root: HTMLElement, ui: Ui): void {
         ui.deck.priority = last;
         return settle(root, ui, '#ws-title');
       }
-      case 'skip-map':
-        root.querySelector<HTMLElement>('.margin-note a')?.focus();
+      case 'read-note':
+        if (el.nextElementSibling instanceof HTMLDialogElement) el.nextElementSibling.showModal();
         return;
+      case 'close-note':
+        el.closest('dialog')?.close();
+        return;
+      case 'impact-filter': {
+        const filter = el.dataset.filter;
+        if (filter !== 'changed' && filter !== 'saved' && filter !== 'all') return;
+        ui.impact = filter;
+        return paint(root, ui);
+      }
       case 'select':
         location.hash = key;
         return;
@@ -1034,7 +1058,7 @@ function patchNode(node: Node, next: Node): void {
     return;
   }
   for (const { name } of Array.from(node.attributes)) {
-    if (node instanceof HTMLDetailsElement && name === 'open') continue;
+    if (node instanceof HTMLDialogElement && name === 'open') continue;
     if (!next.hasAttribute(name)) node.removeAttribute(name);
   }
   for (const { name, value } of Array.from(next.attributes)) if (node.getAttribute(name) !== value) node.setAttribute(name, value);

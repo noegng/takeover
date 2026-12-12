@@ -83,6 +83,6 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
   .project-grid > [data-region="tests"] { position:sticky; top:20px; max-height:calc(100dvh - 40px); overflow:auto; padding:0 6px 6px 0 }
 }
 .project-links {margin-top:12px;overflow-wrap:anywhere}
-.project-links summary {padding-block:12px;color:var(--color-accent-2);cursor:pointer;font-weight:600}
+.project-links h3 {padding-block:12px;font-size:inherit;font-weight:600}
 .project-links p,.project-links ul {font-size:14px;line-height:1.55;margin-bottom:12px}
 .project-links ul {padding-left:20px}

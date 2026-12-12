@@ -71,7 +71,7 @@ export function bindSwipe(root: HTMLElement) {
     const target = event.target as Element;
     const card = target.closest<HTMLElement>('[data-swipe]');
     if (!card || event.button !== 0) return;
-    const control = target.closest('button,a,input,textarea,select,details');
+    const control = target.closest('button,a,input,textarea,select,dialog,details');
     if (control && !control.matches('.pair button[data-side]')) return;
     gesture = {
       card, pointerId: event.pointerId, x: event.clientX, y: event.clientY, intent: 'wait',

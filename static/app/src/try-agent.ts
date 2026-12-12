@@ -4,10 +4,10 @@ import { recordedRouting } from './routing-data.ts';
 import type { Version } from './takeover-types.ts';
 
 export function tryAgent(active: Version) {
-  const panel = document.createElement('details');
+  const panel = document.createElement('section');
   panel.className = 'try-agent';
   panel.innerHTML = `
-    <summary>Try the active agent on a new ticket</summary>
+    <h2>Try the active agent on a new ticket</h2>
     <form>
       <label>New Kafka bug · title
         <input name="summary" required maxlength="500" autocomplete="off">

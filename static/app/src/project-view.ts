@@ -84,9 +84,9 @@ function currentLinks(value: unknown): string {
     section('Parent', [graph.parent]), section('Goals', graph.goals),
   ].join('');
   if (!groups) return '';
-  return `<details class="project-links"><summary>Current links in Teamwork Graph</summary>
+  return `<section class="project-links"><h3>Current links in Teamwork Graph</h3>
     <p>These links reflect today’s work. They may have changed since the routing decision.</p>
-    ${groups}${graph.partial || graph.truncated ? '<p>Only some links are shown.</p>' : ''}</details>`;
+    ${groups}${graph.partial || graph.truncated ? '<p>Only some links are shown.</p>' : ''}</section>`;
 }
 
 type State = {

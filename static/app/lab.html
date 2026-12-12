@@ -113,12 +113,12 @@
         <p class="note" id="form-note">Each ticket is replayed as Jira knew it 1 ms before a person chose its team. A new run never overwrites the recorded one.</p>
         <div id="error-summary" class="summary" role="alert" tabindex="-1" hidden></div>
 
-        <details class="field field--a">
-          <summary>Skill A, the agent as it runs today</summary>
-          <label for="skill1" class="visually-hidden">Skill A</label>
+        <div class="field field--a">
+          <label for="skill1">Skill A, the agent as it runs today</label>
+
           <textarea id="skill1" name="skill1" rows="6" spellcheck="false" aria-describedby="skill1-err" required></textarea>
           <p class="help" id="skill1-err" data-kind="error" hidden></p>
-        </details>
+        </div>
 
         <div class="field">
           <label for="skill2">Skill B, with your line</label>
@@ -173,9 +173,9 @@
     <p class="score" id="new-score"></p>
     <ul class="plain note" id="new-compare"></ul>
     <div id="new-board"></div>
-    <details class="ran"><summary>Skill text that ran</summary>
+    <div class="ran"><h3>Instructions used for this run</h3>
       <div class="ran-grid"><div><p class="label">Skill A</p><pre id="ran1"></pre></div><div><p class="label">Skill B</p><pre id="ran2"></pre></div></div>
-    </details>
+    </div>
   </section>
 
   <section class="container about" aria-labelledby="about-h">
