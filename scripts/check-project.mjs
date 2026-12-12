@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkShopFlow } from './shop-flow.mjs';
 import puppeteer from 'puppeteer-core';
 import { createProject } from '../src/project.mjs';
 import { createRovoCheck } from '../src/rovo.mjs';
@@ -46,14 +47,14 @@ const service = createProject({request,store});
 const agent = createRovoCheck(service,request);
 const browser = await puppeteer.launch({executablePath:process.env.CHROME_PATH,headless:true});
 const errors = [];
-async function open(mock, width=1440) {
+async function open(mock, width=1440, invoke=service) {
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   page.on('pageerror', e=>errors.push(e.message));
   await page.setViewport({width,height:width===1440?810:844});
   await page.exposeFunction('invokeProject', (name,payload)=>{
     assert.equal(name,'project');
-    return service({payload,context});
+    return invoke({payload,context});
   });
   await page.setRequestInterception(true);
   page.on('request',async req=>{
@@ -68,9 +69,53 @@ async function open(mock, width=1440) {
     } catch {await req.abort()}
   });
   await page.goto('http://localhost/');
-  await page.waitForSelector(mock?'#pj-key':'.welcome');
+  await page.waitForSelector(mock ? '#project-host' : '.welcome');
   await page.evaluate(()=>document.fonts.ready);
   return page;
+}
+
+async function checkOnboarding() {
+  const calls = [];
+  const empty = createProject({
+    store,
+    request: path => path.startsWith('/rest/api/3/search/jql?')
+      ? reply({ issues: [], isLast: true })
+      : request(path),
+  });
+  const page = await open(true, 1440, input => {
+    calls.push(input.payload.op);
+    return empty(input);
+  });
+  const start = '[data-act="welcome-sample"]';
+  await page.waitForSelector(start);
+  for (const width of [1440, 1000, 768, 390, 320]) {
+    await page.setViewport({ width, height: width === 1440 ? 460 : 844 });
+    await shot(page, 'onboarding-' + width);
+    assert.ok(await page.$eval(start, el => el.getBoundingClientRect().bottom <= innerHeight));
+    const contained = await page.$$eval('#project-host article button', buttons =>
+      buttons.length === 2 && buttons.every(button =>
+        button.getBoundingClientRect().right <= button.closest('article').getBoundingClientRect().right
+      ));
+    assert.ok(contained, 'Welcome actions must fit their cards at ' + width + 'px');
+  }
+  await page.click('[data-act="welcome-setup"]');
+  await page.waitForSelector('#wl-setup-title');
+  await shot(page, 'setup-mobile');
+  await page.click('[data-act="welcome-home"]');
+  await page.setViewport({ width: 1440, height: 900 });
+  const baseline = calls.length;
+  await page.click(start);
+  await checkShopFlow(page);
+  await page.click('[data-act="welcome-reset"]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-act="loop-keep"]').length === 6);
+  assert.equal(await page.$('.loop-history li'), null);
+  assert.deepEqual(calls.slice(baseline), [], 'Sample reviews must never invoke Forge');
+  await page.click('[data-act="welcome-back"]');
+  await page.waitForSelector(start);
+  assert.deepEqual(calls.slice(baseline), ['routing']);
+  assert.match(await page.$eval('#wl-title', el => el.innerText), /PAY/);
+  assert.equal(map.size, 0);
+  await page.close();
 }
 
 async function decideRule(page, team, choice, reason) {
@@ -108,7 +153,9 @@ async function shot(page, name, selector) {
 
 try {
   await mkdir(frames,{recursive:true});
+  await checkOnboarding();
   const p = await open(true);
+  await p.waitForSelector('#pj-key');
   await p.type('#pj-key','PAY-12');
   await p.waitForSelector('.loop-row[data-key="PAY-12"]');
   await shot(p,'01-open');

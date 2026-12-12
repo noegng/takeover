@@ -22,7 +22,7 @@ const deferred = <T,>() => {
   return { promise, resolve, reject };
 };
 
-function setup(handler: Handler, projectKey = 'KAFKA', loop?: LoopMount) {
+function setup(handler: Handler, projectKey = 'KAFKA', loop?: LoopMount, options?: { sample?: boolean }) {
   const calls: Payload[] = [];
   const invoke = (payload: Payload) => { calls.push(payload); return Promise.resolve(handler(payload)); };
   const listeners: { type: string; fn: (event: Fake) => void }[] = [];
@@ -63,7 +63,7 @@ function setup(handler: Handler, projectKey = 'KAFKA', loop?: LoopMount) {
     fire({ type: 'submit', target: control(['form[data-form]'], { dataset: { form } }), preventDefault: () => { prevented = true; } });
     return () => prevented;
   };
-  const mount = () => mountProject(host as unknown as HTMLElement, invoke, projectKey, loop);
+  const mount = () => mountProject(host as unknown as HTMLElement, invoke, projectKey, loop, options);
   mount();
   return { host, calls, focused, click, type, choose, submit, mount, listeners };
 }
@@ -446,4 +446,24 @@ test('the supervision loop gets its own region and the same project call, and bo
   await tick();
   assert.equal(seen.refreshed, 1, 'a test saved in the ticket form refreshes the loop');
   assert.match(text(s.host.innerHTML), /Routing review for KAFKA/);
+});
+
+test('sample mode shows the ShopFlow walkthrough, without the public demo reload line, and tells the loop', async () => {
+  const seen: unknown[] = [];
+  const loop: LoopMount = (_region, _invoke, _key, _changed, options) => { seen.push(options); return { refresh: () => {} }; };
+  const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', loop, { sample: true });
+  assert.match(text(s.host.innerHTML), /ShopFlow sample review/);
+  await tick();
+  assert.match(text(s.host.innerHTML), /Confirm SHOP-1, then correct SHOP-2 and SHOP-3 to Payments/);
+  assert.doesNotMatch(text(s.host.innerHTML), /Reload to reset|Each choice becomes a shared test/);
+  assert.deepEqual(seen, [{ sample: true }]);
+});
+
+test('a real project keeps its Jira copy and tells the loop it is not a sample', async () => {
+  const seen: unknown[] = [];
+  const loop: LoopMount = (_region, _invoke, _key, _changed, options) => { seen.push(options); return { refresh: () => {} }; };
+  const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', loop);
+  await tick();
+  assert.match(text(s.host.innerHTML), /Each choice becomes a shared test/);
+  assert.deepEqual(seen, [{ sample: false }]);
 });

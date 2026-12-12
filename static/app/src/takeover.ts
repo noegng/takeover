@@ -27,8 +27,8 @@ async function connection() {
     const { default: csv } = await import('../fixtures/shop-demo.csv?raw');
     return { key: 'SHOP', call: shopProject(csv) };
   }
-  const fake = import.meta.env.DEV && new URLSearchParams(location.search).has('fake-jira');
-  return fake ? (await import('./fake-jira.ts')).fakeJiraProject() : await connectProject();
+  const fake = import.meta.env.DEV ? new URLSearchParams(location.search).get('fake-jira') : null;
+  return fake !== null ? (await import('./fake-jira.ts')).fakeJiraProject(fake) : await connectProject();
 }
 
 async function start() {

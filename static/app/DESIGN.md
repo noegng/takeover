@@ -117,7 +117,10 @@ Inside Jira the page runs with `layout: blank` (manifest), so it owns the whole 
 - Choices are chips, never drop-down menus: components are a radio group of pill chips (checked = filled ink), the words a pattern shares are toggle buttons (`aria-pressed`). Native radios keep arrow-key navigation.
 - The rule's measure table stacks into labelled rows under 640px, so the verdict column never scrolls out of view.
 - Below a rule, "Look up any ticket" holds the ticket form and the team's tests.
-- Local check: `npm run dev`, then open `/?fake-jira` (SHOP double from `fixtures/shop-demo.csv`, real `project` resolver, dev server only).
+- Empty project (no routing decision, no rule history): `project-welcome.ts` replaces the zero counters with one hand-written title ("KEY has no routed tickets yet"), one sentence and two choices. "Try with sample tickets" is the yellow card (the one accent); "Set up my project" is cotton. From 1280px the title sits left and the choices right; under 640px they stack. Any error or unknown reply opens the normal page with its error: the sample never stands in for a failure.
+- Sample mode: a yellow strip above the page says the six ShopFlow tickets live in this tab's memory and that the Jira project is unchanged, with "Reset sample" and "Back to KEY". Below it, the same review page in its ShopFlow copy, driven by the public demo's engine (`scripts/shop.mjs`).
+- Setup guide: three numbered cotton steps (components, a component on a few tickets, check again). Step 1 names the components Jira already returned; step 3 re-reads the project and opens the review page as soon as a decision exists.
+- Local check: `npm run dev`, then open `/?fake-jira` (SHOP double from `fixtures/shop-demo.csv`, real `project` resolver, dev server only). `/?fake-jira=empty` shows the empty-project welcome, `/?fake-jira=error` a refused read.
 
 ## Elevation & Depth
 

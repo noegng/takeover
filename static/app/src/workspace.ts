@@ -1,5 +1,6 @@
 import { mountProject } from './project-view.ts';
 import { mountLoop } from './project-loop.ts';
+import { mountProjectEntry, type PageMount } from './project-welcome.ts';
 import type { ProjectConnection } from './project-bridge.ts';
 import { teamName } from './teams.ts';
 import { localTime, versionName } from './version-name.ts';
@@ -17,6 +18,12 @@ import { ticketsFor, type InboxFilter } from './inbox.ts';
 import { recordedRouting } from './routing-data.ts';
 import { sentenceDiff } from './diff.ts';
 import type { Action, AgentState, Correction, Report, Version, ViewModel } from './takeover-types.ts';
+
+/** The public demo's ShopFlow engine and six tickets, loaded on demand and kept in memory: no Jira, no storage. */
+const loadSample = async () => {
+  const [{ shopProject }, { default: csv }] = await Promise.all([import('../scripts/shop.mjs'), import('../fixtures/shop-demo.csv?raw')]);
+  return shopProject(csv) as (payload: Record<string, unknown>) => Promise<unknown>;
+};
 
 const CASES = recordedRouting.cases;
 const CASE = new Map(CASES.map((c) => [c.issueKey, c]));
@@ -306,7 +313,12 @@ function paint(root: HTMLElement, ui: Ui): void {
   tpl.innerHTML = view(ui);
   patchChildren(host, tpl.content);
   const live = host.querySelector<HTMLElement>('#project-host');
-  if (live && !live.firstChild) mountProject(live, ui.project.call, ui.project.key, mountLoop);
+  if (live && !live.firstChild) {
+    const page: PageMount = (h, invoke, key, options) => mountProject(h, invoke, key, mountLoop, options);
+    // A real Jira project may be empty: offer the ShopFlow sample there. The public demo and the offline page are unchanged.
+    if (ui.project.key && import.meta.env.MODE !== 'demo') mountProjectEntry(live, ui.project.call, ui.project.key, { page, sample: loadSample });
+    else mountProject(live, ui.project.call, ui.project.key, mountLoop);
+  }
   const slot = host.querySelector('#agent-tools');
   if (import.meta.env.DEV && slot) {
     const active = ui.vm.state.active;

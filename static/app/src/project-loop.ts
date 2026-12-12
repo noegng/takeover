@@ -144,9 +144,11 @@ type State = {
   decisionReason: string; deciding: boolean; decisionError: string; decisionNotice: string;
 };
 
-const demo = import.meta.env?.MODE === 'demo';
+const demoBuild = import.meta.env?.MODE === 'demo';
 
-export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: string, onTestsChanged: () => void = () => {}): { refresh: () => void } {
+/** `sample`: ShopFlow copy and ticket order (always on in the public demo build). */
+export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: string, onTestsChanged: () => void = () => {}, options: { sample?: boolean } = {}): { refresh: () => void } {
+  const demo = options.sample ?? demoBuild;
   const project = esc(projectKey);
   const state: State = {
     data: null, loading: true, loadError: '', filter: 'todo',

@@ -56,7 +56,7 @@ function backend() {
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/\s+/g, ' ');
 const settle = async () => { for (let i = 0; i < 40; i += 1) await new Promise<void>((r) => setImmediate(r)); };
 
-function mount(invoke: (p: Payload) => Promise<unknown>) {
+function mount(invoke: (p: Payload) => Promise<unknown>, options?: { sample?: boolean }) {
   const calls: Payload[] = [];
   const listeners: { type: string; fn: (e: Fake) => void }[] = [];
   const focused: string[] = [];
@@ -80,7 +80,7 @@ function mount(invoke: (p: Payload) => Promise<unknown>) {
     return node;
   };
   let changed = 0;
-  mountLoop(region as unknown as HTMLElement, (p) => { calls.push(p); return invoke(p); }, 'ABC', () => { changed += 1; });
+  mountLoop(region as unknown as HTMLElement, (p) => { calls.push(p); return invoke(p); }, 'ABC', () => { changed += 1; }, options);
   return {
     calls, focused, changed: () => changed,
     html: () => region.innerHTML,
@@ -261,4 +261,15 @@ test('row actions name their ticket, and Cancel gives the focus back to the row 
   ui.click('loop-correct', { key: 'ABC-1' });
   ui.click('loop-cancel');
   assert.equal(ui.focused.at(-1), '[data-act="loop-correct"][data-key="ABC-1"]');
+});
+
+test('sample mode inside Jira: ShopFlow copy, tickets in order, and no claim about Jira or Rovo', async () => {
+  const api = backend();
+  const ui = mount(api.call, { sample: true });
+  await settle();
+  assert.match(ui.read(), /Sample routing decisions/);
+  assert.match(ui.read(), /Shared tests are simulated here\. Nothing connects to Jira or Rovo/);
+  assert.doesNotMatch(ui.read(), /read from Jira with your permissions/);
+  const keys = [...ui.html().matchAll(/data-key="(ABC-\d+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(keys)], ['ABC-1', 'ABC-2', 'ABC-3', 'ABC-4', 'ABC-5']);
 });
