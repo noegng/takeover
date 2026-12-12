@@ -73,6 +73,31 @@ async function open(mock, width=1440) {
   return page;
 }
 
+async function decideRule(page, team, choice, reason) {
+  await page.waitForSelector('#lp-term');
+  if (!await page.$eval('#lp-term', el => el.value)) await page.type('#lp-term', 'retry');
+  await page.click(`label:has([name="loop-rule-team"][value="${team}"])`);
+  await page.click('#lp-measure');
+  await page.waitForSelector('#lp-report');
+  const blocked = await page.$eval('#lp-approve', el => el.getAttribute('aria-disabled') === 'true');
+  assert.equal(blocked, choice === 'reject');
+  await page.type('#lp-decision-reason', reason);
+  await page.click('#lp-' + choice);
+  await page.waitForFunction(text => document.querySelector('.loop-history')?.innerText.includes(text), {}, reason);
+}
+
+async function checkHistory(p, second) {
+  await decideRule(p, 'Checkout', 'reject', 'Keep the payment test intact.');
+  await decideRule(p, 'Payments', 'approve', 'Matches the payment test.');
+  await second.reload();
+  await second.waitForSelector('.loop-history li:nth-child(2)');
+  const history = await second.$$eval('.loop-history li', rows => rows.map(row => row.innerText));
+  assert.equal(history.length, 2);
+  assert.match(history[0], /Approved.*Payments.*Matches the payment test/s);
+  assert.match(history[1], /Rejected.*Checkout.*Keep the payment test intact/s);
+  await shot(second,'rule-history','.loop-history');
+}
+
 async function shot(page, name, selector) {
   if (selector) await page.$eval(selector,el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await page.evaluate(()=>document.fonts.ready);
@@ -114,6 +139,7 @@ try {
     await second.setViewport({width,height:844});
     await shot(second,'mobile-'+width,'.project-verdict');
   }
+  await checkHistory(p, second);
   const demo = await open(false);
   await shot(demo,'06-home');
   await demo.click('.welcome-start a');

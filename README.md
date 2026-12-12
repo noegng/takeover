@@ -1,8 +1,12 @@
 # Takeover
 
-Takeover turns a human decision about Jira ticket routing into a test that every future version of a routing agent must pass. A reviewer sees when a new version scores better on average but breaks a decision the team already made, and can block it.
+[Try Takeover in your browser](https://takeover-shopflow.vercel.app/). Confirm the receipt email ticket (SHOP-1), correct SHOP-2 and SHOP-3 to Payments, then measure `retry` and `transaction`. Both rules fix two assignments. Only the first breaks the email test. Reload to reset the six fictional ShopFlow tickets. The Kafka demo uses 49 recorded decisions and keeps its own browser state.
 
-**What works today:** a browser demo on 49 recorded Apache Kafka routing decisions, with no account, model or network. A Forge project page and a read-only Rovo action exist and are tested offline against simulated Jira and storage. **Not done:** no Forge deployment, no installation on a Jira site, no live model call (see [Limits](#limits)).
+The Jira project page ran on a development site on 12 December 2026. The team reviewed six sample tickets and reproduced both outcomes. A second installation, cross-account sharing and live Rovo checks remain unverified.
+
+## Build the standalone demo
+
+With both sets of dependencies installed, run `npm run build:public` from the repository root. Serve only `dist/public/` over HTTPS. Run `CHROME_PATH=/path/to/chrome npm run check:public` to test the static bundle without a server. The demo uses an in-memory project and the same rule evaluator as Forge. The Forge resource is built separately into `static/app/dist/`.
 
 ## Reproduce from a fresh clone
 
@@ -44,7 +48,7 @@ decision engine (static/app/src/decision.ts, pure functions)
 workspace UI (static/app/src/workspace.ts + takeover.ts) → local storage
 ```
 
-Inside Jira (Forge, not deployed), the project page and the Rovo action share one backend:
+Inside Jira, the project page and the Rovo action share one backend:
 
 | Module | Role |
 |---|---|
@@ -96,13 +100,13 @@ Run `npm run setup -- --prepare-registration` once from a fresh checkout. This c
 
 Registration is a separate account action. Review the [billing terms](https://developer.atlassian.com/platform/forge/developer-space/billing-for-developer-spaces/) before proceeding. Development usage can incur charges. If you require a guaranteed zero spend, stop after local preparation.
 
-For an authorized new registration, use the repository's local CLI, `./node_modules/.bin/forge register Takeover`, from the root once. It writes the issued ID into the manifest. Build the UI before linting and deploying. A development installation has yet to be verified.
+For an authorized new registration, use the repository's local CLI, `./node_modules/.bin/forge register Takeover`, from the root once. It writes the issued ID into the manifest. Build the UI before linting and deploying. For external testing, follow the [Forge distribution guide](https://developer.atlassian.com/platform/forge/distribute-your-apps/).
 
 ## Limits
 
-- **Not deployed.** Behaviour in the Forge runtime, Custom UI CSP for the fonts, iframe height, Jira dark theme and the first-use consent for `asUser` are unverified.
-- **Recorded data only in the demo.** The 49 Kafka cases are a fixed corpus; there is no sync with a customer's Jira queues. The Proposal view compares recorded versions; new replays need the local model in development.
-- **Decisions are per browser** in the demo. Shared project tests exist only in the Forge backend, tested with fakes.
+- **Development installation only.** External distribution, Jira dark mode and permissions across real accounts still need testing.
+- **Model runs.** Kafka compares recorded versions. New model replays require a local model in development. ShopFlow checks literal rules without a model.
+- **Storage depends on the environment.** Public ShopFlow resets on reload. Kafka uses browser storage. The installed Jira app uses Forge KVS.
 - **Agreement with Jira is not ground truth.** A reference can be wrong; a correction replaces it but is one person's view.
 - **Small model, small sample.** Qwen 7B, 49 Kafka cases (101 ReactOS, 132 MariaDB). The scores illustrate a regression pattern; they do not measure a production agent.
 - Not tested: screen reader, Safari, Firefox, physical touch devices, a real team.
