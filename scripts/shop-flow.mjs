@@ -20,6 +20,16 @@ export async function checkShopFlow(page, capture) {
     await page.waitForSelector('#lp-report');
     const blocked = await page.$eval('#lp-approve', el => el.getAttribute('aria-disabled') === 'true');
     assert.equal(blocked, term === 'retry');
+    if (blocked) {
+      // Measure should reveal the verdict before the reviewer scrolls or types.
+      await page.waitForFunction(() => {
+        const verdict = document.querySelector('#lp-report .loop-blockers strong');
+        if (!verdict) return false;
+        const { top, bottom } = verdict.getBoundingClientRect();
+        return top >= 0 && bottom <= innerHeight;
+      }, { timeout: 1500 });
+      if (capture) await capture(page, 'shop-blocked');
+    }
     assert.match(await page.$eval('#lp-report', el => el.innerText), /fixes 2/i);
   }
   await page.type('#lp-decision-reason', 'Keeps receipt emails with Notifications.');

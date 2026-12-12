@@ -23,6 +23,7 @@ try {
     await request.abort();
   });
   page.setDefaultTimeout(4000);
+  await page.setViewport({ width: 1440, height: 900 });
   await page.goto(base);
   await checkShopFlow(page);
   await page.setViewport({ width: 390, height: 844 });
@@ -30,6 +31,7 @@ try {
   await page.waitForSelector('[data-key="SHOP-1"]');
   assert.equal(await page.$$eval('[data-act="loop-keep"]', list => list.length), 6);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await checkShopFlow(page);
   await page.click('a.project-switch');
   await page.waitForSelector('.welcome');
   await page.click('.welcome-start a');
