@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Takeover</title>
+<link rel="icon" href="./favicon.svg">
+<style>
+@font-face{font-family:Gochi;src:url('./type/gochi-hand.woff2');font-display:swap}
+:root{--paper:#faf6eb;--ink:#24241f;--green:#115b4e;--accent:#ffe259;--body:system-ui,sans-serif;--hand:Gochi,cursive}
+html,body{overflow-x:clip}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.05rem/1.65 var(--body);overflow-wrap:anywhere}
+main{max-width:42rem;margin:auto;padding:2rem clamp(1.25rem,5vw,3rem) 4rem}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-bottom:2px solid;padding-bottom:1rem}
+header strong{font:2rem var(--hand)}
+a{color:var(--green);text-underline-offset:.2em}
+a:focus-visible{outline:3px solid var(--green);outline-offset:4px}
+h1,h2{min-width:0;overflow-wrap:break-word;line-height:1.2}
+h1{font:clamp(2.6rem,7vw,4rem)/1 var(--hand);margin:2.5rem 0 .4rem}
+h2{font-size:1.35rem;margin:2rem 0 .5rem}
+p{margin:.5rem 0 1rem}
+time{font-size:.9rem}
+footer{border-top:5px solid var(--accent);margin-top:2rem}
+</style>
+</head>
+<body><main>
+<header><strong>Takeover</strong><a href="./">Open the demo</a></header>
+<h1>Privacy policy</h1>
+<time datetime="2026-12-12">Effective 12 December 2026</time>
+<p>Noé Guenego operates Takeover. This policy covers the Takeover app for Jira Cloud and the public ShopFlow and Kafka demos.</p>
+<h2>What the Jira app reads</h2>
+<p>Takeover uses your Jira permissions to read project and ticket identifiers, components, summaries, dates and change histories. It reconstructs the title at the time of a routing decision so you can test routing rules. It does not edit Jira tickets.</p>
+<h2>What your team shares</h2>
+<p>When you save a test, Takeover stores the project and ticket identifiers, expected component, reason and timestamp in Atlassian Forge storage. It checks ticket access before displaying the test. Saving a new test for that ticket replaces the previous one.</p>
+<p>When you approve or reject a rule, Takeover records the rule, decision, reason, timestamp, result counts and a revision identifier. People with access to the project can see this history, including reasons. Keep personal information, secrets and restricted ticket details out of rules and reasons.</p>
+<h2>Processing and retention</h2>
+<p>The routing simulation runs on Forge without a language model. If you use the optional Rovo agent, Atlassian processes your chat and the agent can check a proposed team against a saved test. The installed app does not send Jira data to the public demo or an external AI provider.</p>
+<p>Saved tests and rule history have no automatic expiry while the app is installed. Atlassian describes a 28-day retention period after uninstall in its <a href="https://developer.atlassian.com/platform/forge/runtime-reference/storage-api/">Forge storage documentation</a>. Contact your Jira administrator or the developer about removal.</p>
+<h2>Browser demos</h2>
+<p>The public ShopFlow demo uses fictional tickets. Your choices stay in the tab until you reload or close it. The Kafka exercise uses recorded public examples and saves decisions and drafts in browser storage. Clear site data to remove local copies. Neither exercise requires your Jira credentials.</p>
+<p>Vercel serves this website and may process network information such as your IP address and browser details to deliver and protect it. See <a href="https://vercel.com/legal/privacy-policy">Vercel’s privacy policy</a>. Takeover does not sell personal data or use advertising trackers.</p>
+<footer><h2>Support and privacy requests</h2>
+<p>Email <a href="mailto:noe.guenego@edu.devinci.fr">noe.guenego@edu.devinci.fr</a> to ask about access, correction or deletion. Include the site and project key if relevant. Please omit ticket contents and credentials. Your address and message are used to handle your request.</p></footer>
+</main></body></html>
