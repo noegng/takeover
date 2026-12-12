@@ -37,7 +37,7 @@ test('routeTitle: a test wins, one team routes, distinct teams conflict, a remov
 // ---- resolver with fakes ----
 
 const PROJECT = { id: '100', key: 'ABC' };
-const context = { extension: { project: { ...PROJECT } } };
+const context = { extension: { project: { ...PROJECT } }, accountId: 'acct:reviewer-0001' };
 const reply = (status, body = {}) => ({ status, ok: status >= 200 && status < 300, json: async () => structuredClone(body) });
 const item = (toString) => ({ field: 'Component', fieldId: 'components', fieldtype: 'jira', fromString: null, toString });
 
@@ -62,6 +62,8 @@ function site() {
     paths.push(path);
     const url = new URL(path, 'https://jira.invalid');
     if (!state.project) return reply(404, { errorMessages: ['SECRET-ERROR'] });
+    // The caller administers the project: governance has its own suite (governance.test.mjs).
+    if (url.pathname === '/rest/api/3/mypermissions') return reply(200, { permissions: { ADMINISTER_PROJECTS: { havePermission: true } } });
     if (url.pathname === '/rest/api/3/project/ABC') return reply(200, { id: PROJECT.id, key: 'ABC' });
     if (url.pathname === '/rest/api/3/project/ABC/components') return reply(200, state.teams.map((name, id) => ({ id: String(id), name })));
     const visible = (key) => issues[key] && !state.hidden.has(key);
@@ -131,8 +133,8 @@ test('an approval becomes the active rule of its term, keeps the history shape a
   assert.deepEqual(shapeOf(active), 'at,id,team,term');
   assert.deepEqual({ term: active.term, team: active.team }, LEDGER_SYNC);
   assert.match(active.id, /^[0-9a-f]{32}$/);
-  assert.equal(shapeOf(out.decision), 'at,choice,counts,measured,reason,revision,rule,text');
-  assert.equal(shapeOf(out.history[0]), 'at,choice,counts,measured,reason,rule,text');
+  assert.equal(shapeOf(out.decision), 'actor,at,choice,counts,measured,reason,revision,rule,text');
+  assert.equal(shapeOf(out.history[0]), 'actor,at,choice,counts,measured,reason,rule,text');
   assert.deepEqual((await call({ op: 'routing' })).activeRules, [active]);
 });
 
@@ -174,7 +176,12 @@ test('pausing keeps history, shared tests and Jira untouched, and refuses foreig
   }
   assert.equal((await call({ op: 'pauseRule', id: active.id })).ok, true);
   const changed = [...store.map].filter(([k, v]) => JSON.stringify(before.get(k)) !== JSON.stringify(v)).map(([k]) => k);
-  assert.deepEqual(changed, [`rule:100:${active.id}`]);
+  assert.equal(changed.length, 2);
+  assert.equal(changed[0], `rule:100:${active.id}`);
+  assert.match(changed[1], /^audit:100:/, 'and the line recording who paused it');
+  const { pausedAt, pausedBy, ...kept } = store.map.get(changed[0]);
+  assert.deepEqual(kept, before.get(changed[0]), 'the activation keeps its fields');
+  assert.ok(pausedAt && pausedBy);
   assert.equal((await call({ op: 'routing' })).history.length, 1);
   assert.equal((await call({ op: 'check', key: 'ABC-3', team: 'Payments' })).verdict, 'pass');
   assert.ok(jira.paths.every((p) => p.startsWith('/rest/api/3/')));
@@ -303,15 +310,18 @@ test('an unreadable store page refuses instead of truncating the active rules', 
 test('transaction failure cannot leave a history entry for an approval which never activated', async () => {
   const { store, approve } = setup();
   const writes = [];
-  store.commitApproval = async (historyKey, decision, activationKey, activation) => {
-    writes.push({ historyKey, decision, activationKey, activation });
+  store.commit = async (sets, deletes) => {
+    writes.push({ sets, deletes });
     throw new Error('transaction unavailable');
   };
   assert.deepEqual(await approve(LEDGER_SYNC), { ok: false, error: 'Something went wrong, try again.' });
-  assert.equal(writes.length, 1);
-  assert.match(writes[0].historyKey, /^decision:100:/);
-  assert.equal(writes[0].activationKey, 'rule:100:' + writes[0].activation.id);
-  assert.equal(writes[0].activation.term, writes[0].decision.rule.term);
+  assert.equal(writes.length, 1, 'history, audit and activation go in one transaction');
+  const [[historyKey, decision], [auditKey], [activationKey, activation]] = writes[0].sets;
+  assert.deepEqual(writes[0].deletes, []);
+  assert.match(historyKey, /^decision:100:/);
+  assert.match(auditKey, /^audit:100:/);
+  assert.equal(activationKey, 'rule:100:' + activation.id);
+  assert.equal(activation.term, decision.rule.term);
   assert.equal(store.map.size, 0);
 });
 

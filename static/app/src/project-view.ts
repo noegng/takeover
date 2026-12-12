@@ -1,6 +1,8 @@
 // Shared tests for one Jira project: pick a ticket, choose its component, save the test, check a proposal.
 // Self-contained: the host passes the Forge `invoke` call and the project key, and owns the route and the page frame.
 // Three regions are redrawn from state, so a late reply never wipes what the person is typing in another one.
+// Governance (JURY-V2): `inspect` says whether this person can manage. Anyone saves the first test of a ticket;
+// replacing or retiring it is offered to administrators only. The server enforces it on every call.
 import { checkOrigin, describeSuggestion, parseSuggestion, type Advice } from './routing-advice.ts';
 import { teamName } from './teams.ts';
 
@@ -8,7 +10,7 @@ type Payload = Record<string, unknown>;
 type Invoke = (payload: Payload) => Promise<unknown>;
 type Verdict = 'pass' | 'blocked' | 'untested';
 type Ticket = { key: string; title: string; at: string | null; from: string | null; to: string | null; teams: string[]; revision: string };
-type SharedTest = { key: string; team: string; reason: string; at: string };
+type SharedTest = { key: string; team: string; reason: string; at: string; actor?: string };
 type Reply = { ok: true; body: Record<string, unknown> } | { ok: false; error: string };
 type Target = { closest?: (selector: string) => Target | null; dataset?: Record<string, string | undefined>; name?: string; value?: string };
 
@@ -41,7 +43,8 @@ function parseTests(v: unknown): SharedTest[] | null {
   for (const item of v) {
     const r = record(item);
     if (!r || typeof r.key !== 'string' || typeof r.team !== 'string' || typeof r.reason !== 'string' || typeof r.at !== 'string') return null;
-    tests.push({ key: r.key, team: r.team, reason: r.reason, at: r.at });
+    if (r.actor !== undefined && typeof r.actor !== 'string') return null;
+    tests.push({ key: r.key, team: r.team, reason: r.reason, at: r.at, ...(typeof r.actor === 'string' ? { actor: r.actor } : {}) });
   }
   return tests;
 }
@@ -98,8 +101,11 @@ type State = {
   fieldErrors: { team?: string; reason?: string };
   advice: Advice | null;
   check: { key: string; team: string; verdict: Verdict; origin: string } | null;
-  busy: 'inspect' | 'save' | 'check' | 'suggest' | null; busyKey: string;
+  busy: 'inspect' | 'save' | 'check' | 'suggest' | 'retire' | null; busyKey: string;
   notice: string; actionError: string;
+  /** The ticket's shared test when it was inspected or saved here, and whether this person may replace or retire it. */
+  existing: SharedTest | null; canManage: boolean;
+  retireOpen: boolean; retireReason: string; retireError: string;
 };
 
 function offlineView(): string {
@@ -117,9 +123,10 @@ function skeleton(projectKey: string, sample: boolean): string {
   return `<section class="project" aria-labelledby="ws-title">
   <header class="project-head">
     <h1 id="ws-title" tabindex="-1">${sample && !demoBuild ? 'ShopFlow sample review' : `Routing review for ${key}`}</h1>
+    <p class="project-promise">Which of your team’s decisions could a new routing rule break?</p>
     ${sample ? `${demoBuild ? `
     <p><strong>ShopFlow demo · Sample tickets</strong> · Only this tab sees your decisions. Reload to reset ShopFlow.</p>` : ''}
-    <p>Confirm SHOP-1, then correct SHOP-2 and SHOP-3 to Payments. Compare “retry” with “transaction”. Which rule protects the receipt email?</p>`
+    <p>Six fictitious tickets. The walkthrough below takes you from one decision to a rule your team can trust.</p>`
     : `<p>Confirm or correct a ticket’s component. Each choice becomes a shared test. When a pattern repeats, try a rule on past tickets before your team decides.</p>`}
   </header>
   <div data-region="loop"></div>
@@ -155,6 +162,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     keyInput: '', keyError: '', keyInvalid: false,
     ticket: null, team: '', reason: '', fieldErrors: {}, advice: null, check: null,
     busy: null, busyKey: '', notice: '', actionError: '',
+    existing: null, canManage: false, retireOpen: false, retireReason: '', retireError: '',
   };
   let listSeq = 0;
   let adviceSeq = 0;
@@ -213,6 +221,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     const verdict = state.check && state.check.key === t.key
       ? `<p class="project-verdict is-${state.check.verdict}"><strong>${VERDICT_WORDS[state.check.verdict]}.</strong> ${verdictSentence(state.check)}</p>`
       : '';
+    const locked = lockedMessage();
     const alert = state.actionError || err.team || err.reason;
     const status = alert
       ? `<div id="pj-msg" class="project-msg" tabindex="-1" role="alert"><p class="project-error">${esc(alert)}</p></div>`
@@ -238,13 +247,35 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     <label for="pj-reason">Reason <span class="project-hint">(needed to save)</span></label>
     <textarea id="pj-reason" name="reason" rows="3" maxlength="${REASON_MAX}"${err.reason ? ' aria-invalid="true"' : ''}>${esc(state.reason)}</textarea>
     <p class="project-hint">${sample ? 'This sample test stays in this tab.' : 'Your test and reason are visible to everyone who can open this ticket.'} Checking a proposal saves nothing.</p>
+    ${locked ? `<p class="project-hint project-locked" id="pj-locked">${esc(locked)}</p>` : ''}
     <div class="project-actions">
       <button type="button" class="btn btn-card" id="pj-check" data-act="check"${working ? ' aria-disabled="true"' : ''}>Test this proposal</button>
-      <button type="submit" class="btn btn-ink" id="pj-save"${working ? ' aria-disabled="true"' : ''}>Save as shared test</button>
+      <button type="submit" class="btn btn-ink" id="pj-save"${working || locked ? ' aria-disabled="true"' : ''}${locked ? ' aria-describedby="pj-locked"' : ''}>Save as shared test</button>
     </div>
     ${status}
   </form>
+  ${retireView(t, working)}
 </section>`;
+  };
+
+  /** Why this person cannot save over the ticket's test, or '' when they can. */
+  const lockedMessage = () => state.existing && !state.canManage && state.ticket
+    ? `${state.ticket.key} already has a shared test. Only a project administrator can replace or retire it.` : '';
+
+  /** Administrators only: retiring a test asks for a reason first, in place. */
+  const retireView = (t: Ticket, working: boolean) => {
+    if (!state.existing || !state.canManage) return '';
+    if (!state.retireOpen) return `<div class="project-retire"><button type="button" class="btn btn-card" data-act="retire-open"${working ? ' aria-disabled="true"' : ''}>Retire this test</button></div>`;
+    return `<div class="project-retire is-open" role="group" aria-labelledby="pj-retire-q">
+  <p id="pj-retire-q"><strong>Retire the shared test of ${esc(t.key)}?</strong> Checks and recommendations stop using it. Jira is not changed.</p>
+  <label for="pj-retire-reason">Why it no longer applies <span class="project-hint">(kept with the record)</span></label>
+  <textarea id="pj-retire-reason" name="retire-reason" rows="2" maxlength="${REASON_MAX}"${state.retireError && !state.retireReason.trim() ? ' aria-invalid="true"' : ''}>${esc(state.retireReason)}</textarea>
+  ${state.retireError ? `<p class="project-error" id="pj-retire-msg" tabindex="-1" role="alert">${esc(state.retireError)}</p>` : ''}
+  <div class="project-actions">
+    <button type="button" class="btn btn-ink" data-act="retire-confirm"${working ? ' aria-disabled="true"' : ''}>${state.busy === 'retire' ? 'Retiring…' : 'Retire test'}</button>
+    <button type="button" class="btn btn-card" data-act="retire-cancel">Keep it</button>
+  </div>
+</div>`;
   };
 
   const verdictSentence = (c: NonNullable<State['check']>) => {
@@ -263,7 +294,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     const body = state.tests === null || (!tests.length && state.listLoading)
       ? ''
       : tests.length
-        ? `<ul class="project-tests">${tests.map((t) => `<li><button type="button" class="project-test" data-act="open" data-key="${esc(t.key)}"><span class="visually-hidden">Open test </span><span class="project-key">${esc(t.key)}</span><span class="project-test-team">${component(t.team)}</span><span class="project-test-reason">${esc(t.reason)}</span><time class="project-test-at" datetime="${esc(t.at)}">${day(t.at)}</time></button></li>`).join('')}</ul>`
+        ? `<ul class="project-tests">${tests.map((t) => `<li><button type="button" class="project-test" data-act="open" data-key="${esc(t.key)}"><span class="visually-hidden">Open test </span><span class="project-key">${esc(t.key)}</span><span class="project-test-team">${component(t.team)}</span><span class="project-test-reason">${esc(t.reason)}</span>${t.actor ? `<span class="project-test-by">${esc(t.actor)}</span>` : ''}<time class="project-test-at" datetime="${esc(t.at)}">${day(t.at)}</time></button></li>`).join('')}</ul>`
         : `<p>No shared tests yet. Inspect a ticket, choose its component and save the first one.</p>`;
     return `<section class="project-card" aria-labelledby="pj-h-tests"${state.listLoading ? ' aria-busy="true"' : ''}>
   <div class="project-listhead">
@@ -328,6 +359,14 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
       focus('#pj-key');
       return;
     }
+    const manage = reply.ok ? reply.body.canManage : undefined;
+    if (manage !== undefined && typeof manage !== 'boolean') {
+      state.keyError = UNEXPECTED;
+      state.keyInvalid = true;
+      drawKeyForm();
+      drawTicket();
+      return focus('#pj-key');
+    }
     state.links = reply.ok ? currentLinks(reply.body.graph) : '';
     const latest = reply.ok ? parseTests(reply.body.tests) : null;
     const existing = (latest ?? state.tests)?.find((t) => t.key === ticket.key);
@@ -335,6 +374,8 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     Object.assign(state, {
       ticket, team: kept?.team ?? '', reason: existing?.reason ?? '', keyInput: ticket.key, keyError: '', keyInvalid: false,
       fieldErrors: {}, advice: null, check: null, notice: '', actionError: '',
+      // An older server has no governance: it let everyone replace a test, and it still decides.
+      existing: existing ?? null, canManage: manage ?? true, retireOpen: false, retireReason: '', retireError: '',
     });
     drawKeyForm();
     drawTicket();
@@ -357,6 +398,12 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
   async function save(): Promise<void> {
     const ticket = state.ticket;
     if (state.busy || !ticket) return;
+    const locked = lockedMessage();
+    if (locked) {
+      state.actionError = locked;
+      drawTicket();
+      return focus('#pj-msg');
+    }
     const invalid = missing(true);
     if (invalid) return focus(invalid);
     const { team } = state;
@@ -375,6 +422,8 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     }
     const fresh = parseTicket(reply.body.ticket);
     if (fresh && fresh.key === ticket.key) state.ticket = fresh;
+    state.existing = parseTests(reply.body.tests)?.find((t) => t.key === ticket.key) ?? { key: ticket.key, team, reason: state.reason.trim(), at: new Date().toISOString() };
+    if (typeof reply.body.canManage === 'boolean') state.canManage = reply.body.canManage;
     state.notice = `Saved. ${ticket.key} is now a shared test for ${teamName(team)}.`;
     drawTicket();
     focus('#pj-msg');
@@ -432,6 +481,44 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     focus('#pj-msg');
   }
 
+  async function retire(): Promise<void> {
+    const ticket = state.ticket;
+    if (state.busy || !ticket || !state.existing) return;
+    const reason = state.retireReason.trim();
+    if (!reason) {
+      state.retireError = 'Write why this test no longer applies.';
+      drawTicket();
+      return focus('#pj-retire-reason');
+    }
+    state.busy = 'retire';
+    state.retireError = '';
+    drawTicket();
+    const reply = await call(invoke, { op: 'retireTest', key: ticket.key, revision: ticket.revision, reason });
+    if (signal.aborted) return;
+    state.busy = null;
+    if (!reply.ok) {
+      state.retireError = `The test was not retired: ${reply.error}`;
+      drawTicket();
+      return focus('#pj-retire-msg');
+    }
+    linked?.refresh();
+    void loadList();
+    await inspect(ticket.key);
+    if (signal.aborted || state.ticket?.key !== ticket.key) return;
+    state.notice = `Retired. ${ticket.key} no longer has a shared test.`;
+    drawTicket();
+    focus('#pj-msg');
+  }
+
+  /** Opens the in-place confirmation, or closes it and gives the focus back to the button that opened it. */
+  function toggleRetire(open: boolean) {
+    state.retireOpen = open;
+    state.retireError = '';
+    if (!open) state.retireReason = '';
+    drawTicket();
+    focus(open ? '#pj-retire-reason' : '[data-act="retire-open"]');
+  }
+
   // ── wiring ───────────────────────────────────────────────────────────────
   host.innerHTML = skeleton(project, sample);
   drawKeyForm();
@@ -458,6 +545,9 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     else if (act === 'open') void inspect(el?.dataset?.key ?? '');
     else if (act === 'suggest-ticket') void suggestTicket();
     else if (act === 'check') void check();
+    else if (act === 'retire-open' && !state.busy) toggleRetire(true);
+    else if (act === 'retire-cancel') toggleRetire(false);
+    else if (act === 'retire-confirm') void retire();
   }, { signal });
   host.addEventListener('submit', (event) => {
     const form = target(event)?.closest?.('form[data-form]')?.dataset?.form;
@@ -472,6 +562,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     if (t?.name === 'ticket') state.keyInput = value;
     else if (t?.name === 'team') state.team = value;
     else if (t?.name === 'reason') state.reason = value;
+    else if (t?.name === 'retire-reason') state.retireReason = value;
   };
   host.addEventListener('input', sync, { signal });
   host.addEventListener('change', sync, { signal });

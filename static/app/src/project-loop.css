@@ -154,3 +154,54 @@
   .route-try-row .btn, .route-confirm .btn, .loop-done .btn, .route-paused .btn { flex: 1 1 100%; width: 100%; }
   .route-rule .route-pause { flex: 1 1 100%; }
 }
+
+/* JURY-V2 · ShopFlow walkthrough: five numbered steps in one row, the current one in yellow; on phones only the current step. */
+.loop > div:empty { display: none; }
+.loop-guide { display: grid; gap: var(--space-xs); }
+.loop-guide-head { margin: 0; font: 13px/1.4 var(--taste-mono); color: var(--color-muted); }
+.loop-guide ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-xs); margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.loop-guide-step { display: flex; align-items: center; gap: var(--space-2xs) var(--space-xs); min-height: 44px; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--color-rule-2); border-radius: 12px; background: var(--color-cotton); font: 500 var(--text-sm)/1.3 var(--font-body); color: var(--color-muted); }
+.loop-guide-n { display: inline-grid; place-items: center; flex: 0 0 auto; width: 26px; height: 26px; border: 1.5px solid currentColor; border-radius: 999px; font: 500 13px/1 var(--taste-mono); }
+.loop-guide-step.is-done { color: var(--color-ink-2); }
+.loop-guide-step.is-done .loop-guide-n { border-color: var(--color-fixed); background: var(--color-fixed); color: var(--color-cotton); }
+.loop-guide-step.is-current { border: 1.5px solid var(--taste-ink); background: var(--taste-accent); color: var(--color-ink); font-weight: 600; }
+.loop-guide-label { flex: 1 1 auto; min-width: 0; }
+.loop-guide-go { flex: 0 0 auto; min-height: 36px; padding-inline: var(--space-sm); }
+
+/* The measure leads with its verdict; a ready measure says so in the same place a blocked one does. */
+.loop-report > #lp-verdict { margin: 0 0 var(--space-sm); }
+.loop-protected { margin: var(--space-xs) 0 0; font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.loop-ready { padding: var(--space-sm); border: 1.5px solid var(--color-fixed); border-radius: 9px; background: var(--color-fixed-wash); font-size: var(--text-sm); line-height: 1.45; }
+.loop-ready strong, .loop-blockers > strong { font: 600 var(--text-md) var(--font-body); }
+#lp-verdict:focus { outline: none; }
+#lp-verdict:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* A save reads as a success first; the refused old destination is the expected result, not an error. */
+.loop-check.is-saved { display: grid; justify-items: start; gap: var(--space-2xs); border-color: var(--color-fixed); }
+.loop-check.is-saved ul { justify-self: stretch; }
+.loop-saved { padding-left: var(--space-sm); border-left: 3px solid var(--color-fixed); }
+.loop-saved strong { color: var(--color-fixed); }
+.loop-check.is-saved .is-blocked strong { color: var(--color-ink); text-decoration: line-through; text-decoration-color: var(--color-broken); }
+.loop-check .btn { margin-top: var(--space-2xs); }
+
+/* Governance: who may decide, who did what. Quiet: a note and a folded list. */
+.loop-role { margin: var(--space-sm) 0 0; padding-left: var(--space-sm); border-left: 3px solid var(--color-rule-2); font-size: var(--text-sm); line-height: 1.45; color: var(--color-ink-2); }
+.loop-intro > .loop-role { max-width: 80ch; }
+.loop-by { color: var(--color-muted); }
+.loop-activity { margin-top: var(--space-md); font-size: var(--text-sm); }
+.loop-activity summary { display: flex; align-items: center; gap: var(--space-xs); min-height: 44px; cursor: pointer; font-weight: 600; color: var(--color-ink-2); }
+.loop-activity summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.loop-activity ol { margin: 0; padding-left: var(--space-md); line-height: 1.5; color: var(--color-ink-2); }
+.loop-activity li + li { margin-top: var(--space-2xs); }
+
+.loop [tabindex="-1"], .loop [id^="lp-"], #route-title { scroll-margin-block: var(--space-lg); }
+
+@media (max-width: 1100px) {
+  .loop-guide ol { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+}
+@media (max-width: 640px) {
+  .loop-guide-step:not(.is-current) { display: none; }
+  .loop-guide-step { flex-wrap: wrap; padding: var(--space-sm); }
+  .loop-guide ol { grid-template-columns: minmax(0, 1fr); }
+  .loop-guide-go, .loop-check .btn { flex: 1 1 100%; width: 100%; margin-left: 0; }
+}

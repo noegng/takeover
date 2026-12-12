@@ -15,13 +15,15 @@ function shopIssues(csv) {
   });
 }
 
-/** `request(path)` and the extension context the `project` resolver expects, plus an in-memory store. */
+/** `request(path)` and the extension context the `project` resolver expects (a demo admin account), plus an in-memory store. */
 function fakeShop(csv) {
   const issues = new Map(shopIssues(csv).map((issue) => [issue.body.key, issue]));
   const components = [...new Set([...issues.values()].map((i) => i.body.fields.components[0].name))].sort();
   const reply = (status, body = {}) => ({ status, json: async () => structuredClone(body) });
   const request = async (path) => {
     const url = new URL(path, 'https://jira.invalid');
+    // The demo visitor is this project's administrator: every governed action stays reachable.
+    if (url.pathname === '/rest/api/3/mypermissions') return reply(200, { permissions: { ADMINISTER_PROJECTS: { key: 'ADMINISTER_PROJECTS', havePermission: url.searchParams.get('projectId') === PROJECT.id } } });
     if (url.pathname === '/rest/api/3/project/SHOP') return reply(200, PROJECT);
     if (url.pathname === '/rest/api/3/project/SHOP/components') return reply(200, components.map((name) => ({ name })));
     if (url.pathname === '/rest/api/3/search/jql') return reply(200, { issues: [...issues.values()].map((i) => i.body).reverse(), isLast: true });
@@ -34,9 +36,10 @@ function fakeShop(csv) {
   const store = {
     get: async (k) => structuredClone(map.get(k)),
     set: async (k, v) => { map.set(k, structuredClone(v)); },
+    delete: async (k) => { map.delete(k); },
     query: async ({ prefix }) => ({ results: [...map.keys()].filter((k) => k.startsWith(prefix)).sort().map((key) => ({ key, value: structuredClone(map.get(key)) })) }),
   };
-  return { request, store, context: { extension: { project: PROJECT } } };
+  return { request, store, context: { extension: { project: PROJECT }, accountId: 'shopflow-demo-admin' } };
 }
 
 /** The real `project` resolver bound to the SHOP double: `(payload) => reply`, state kept in memory. */

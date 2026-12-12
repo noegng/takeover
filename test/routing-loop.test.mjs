@@ -75,7 +75,7 @@ test('simulation blocks a rule that mentions nothing and names tests it could no
 // ---- resolver ops with fakes ----
 
 const PROJECT = { id: '100', key: 'ABC' };
-const context = { extension: { project: { ...PROJECT } } };
+const context = { extension: { project: { ...PROJECT } }, accountId: 'acct:reviewer-0001' };
 const NOW = '2026-12-12T10:00:00.000Z';
 const reply = (status, body = {}) => ({ status, json: async () => structuredClone(body) });
 const item = (field, fromString, toString) => ({ field: field === 'components' ? 'Component' : field, fieldId: field, fieldtype: 'jira', fromString, toString });
@@ -119,6 +119,8 @@ function fakeJira({ issues = corpus(), hidden = ['ABC-8'], components = ['Paymen
     if (custom) return custom;
     const url = new URL(path, 'https://jira.invalid');
     let m;
+    // The caller administers the project: governance has its own suite (governance.test.mjs).
+    if (url.pathname === '/rest/api/3/mypermissions') return reply(200, { permissions: { ADMINISTER_PROJECTS: { havePermission: true } } });
     if (url.pathname === '/rest/api/3/project/ABC') return reply(200, { id: PROJECT.id, key: 'ABC' });
     if (url.pathname === '/rest/api/3/project/ABC/components') return reply(200, components.map((name, id) => ({ id: String(id), name })));
     if (url.pathname === '/rest/api/3/search/jql') {

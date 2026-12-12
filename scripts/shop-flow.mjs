@@ -59,6 +59,11 @@ export async function checkShopFlow(page, capture) {
   await page.click('input[name="team"][value="Checkout"]');
   await page.click('#pj-check');
   await page.waitForSelector('.project-verdict.is-blocked');
+  // Same rule as the rule verdict: the ticket verdict lands on screen, no scrolling needed.
+  assert.ok(await page.$eval('.project-verdict.is-blocked', el => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return top >= 0 && bottom <= innerHeight;
+  }), 'ticket verdict must be visible at ' + page.viewport().width + 'px');
   assert.match(await page.$eval('#pj-msg', el => el.innerText), /approved rule.*transaction/i);
 
   await page.click('[data-act="route-pause"]');

@@ -6,7 +6,7 @@ import './helpers.mjs'; // blocks network access
 import { createProject } from '../src/project.mjs';
 
 const PROJECT = { id: '100', key: 'ABC' };
-const context = { extension: { project: { ...PROJECT } } };
+const context = { extension: { project: { ...PROJECT } }, accountId: 'acct:reviewer-0001' };
 const NOW = '2026-12-12T10:00:00.000Z';
 
 const reply = (status, body = {}) => ({ status, json: async () => structuredClone(body) });
@@ -46,6 +46,8 @@ function fakeJira({ project = { ...PROJECT, components: [{ id: '1', name: 'Payme
     if (custom) return custom;
     const url = new URL(path, 'https://jira.invalid');
     let m;
+    // The caller administers the project: governance has its own suite (governance.test.mjs).
+    if (url.pathname === '/rest/api/3/mypermissions') return reply(200, { permissions: { ADMINISTER_PROJECTS: { havePermission: true } } });
     if ((m = url.pathname.match(/^\/rest\/api\/3\/project\/([^/]+)$/))) {
       return decodeURIComponent(m[1]) === project.key ? reply(200, { id: project.id, key: project.key, name: 'SECRET-PROJECT-NAME' }) : reply(404);
     }
@@ -248,9 +250,14 @@ test('save stores a shared test per project and ticket, then returns it', async 
   const { ticket } = await call({ payload: { op: 'inspect', key: 'ABC-12' }, context });
   const out = await call({ payload: { op: 'save', key: 'ABC-12', team: 'Payments', reason: '  Owns the payment loop  ', revision: ticket.revision }, context });
   assert.equal(out.ok, true);
-  assert.deepEqual(out.tests, [{ key: 'ABC-12', team: 'Payments', reason: 'Owns the payment loop', at: NOW }]);
-  assert.deepEqual(store.writes, ['test:100:ABC-12']);
-  assert.deepEqual(store.map.get('test:100:ABC-12'), { key: 'ABC-12', team: 'Payments', reason: 'Owns the payment loop', at: NOW });
+  const actor = out.tests[0].actor;
+  assert.match(actor, /^Member [0-9a-f]{6}$/);
+  assert.deepEqual(out.tests, [{ key: 'ABC-12', team: 'Payments', reason: 'Owns the payment loop', at: NOW, actor }]);
+  // The test and its audit line, nothing else.
+  assert.equal(store.writes.length, 2);
+  assert.equal(store.writes[0], 'test:100:ABC-12');
+  assert.match(store.writes[1], /^audit:100:2026-12-12T10:00:00\.000Z:/);
+  assert.deepEqual(store.map.get('test:100:ABC-12'), { key: 'ABC-12', team: 'Payments', reason: 'Owns the payment loop', at: NOW, actor });
   assert.notEqual(out.ticket.revision, ticket.revision, 'saving changes the revision');
 
   const again = await call({ payload: { op: 'inspect', key: 'ABC-12' }, context });
@@ -263,9 +270,10 @@ test('save refuses a stale revision without writing', async () => {
   const { ticket } = await call({ payload: { op: 'inspect', key: 'ABC-12' }, context });
   // Someone else saves first.
   await call({ payload: { op: 'save', key: 'ABC-12', team: 'Platform', reason: 'Other reviewer', revision: ticket.revision }, context });
+  const written = store.writes.length;
   const out = await call({ payload: { op: 'save', key: 'ABC-12', team: 'Payments', reason: 'Mine', revision: ticket.revision }, context });
   assert.equal(out.ok, false);
-  assert.equal(store.writes.length, 1);
+  assert.equal(store.writes.length, written);
   assert.equal(store.map.get('test:100:ABC-12').team, 'Platform');
 
   const forged = await call({ payload: { op: 'save', key: 'ABC-12', team: 'Payments', reason: 'Mine', revision: 'anything' }, context });

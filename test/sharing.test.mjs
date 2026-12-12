@@ -7,7 +7,7 @@ import { createProject } from '../src/project.mjs';
 import { createRovoCheck } from '../src/rovo.mjs';
 
 const PROJECT = { id: '100', key: 'ABC' };
-const context = { extension: { project: { ...PROJECT } } };
+const contextOf = (who) => ({ extension: { project: { ...PROJECT } }, accountId: `id-${who}` });
 const TEAMS = ['Payments', 'Platform', 'Ledger'];
 
 const reply = (status, body = {}) => ({ status, ok: status >= 200 && status < 300, json: async () => structuredClone(body) });
@@ -29,11 +29,13 @@ function site() {
     // Restricted by an issue security level: only Alice can open it.
     'ABC-8': routed('ABC-8', 'SECRET-TITLE ledger sync payroll', 'Payments', '2026-03-06T00:00:00.000+0000'),
   };
-  const access = { alice: { project: true, hidden: new Set() }, bob: { project: true, hidden: new Set(['ABC-8']) } };
+  // Both administer the project: governance has its own suite (governance.test.mjs).
+  const access = { alice: { project: true, admin: true, hidden: new Set() }, bob: { project: true, admin: true, hidden: new Set(['ABC-8']) } };
   const requestAs = (who) => async (path) => {
     const me = access[who];
     const url = new URL(path, 'https://jira.invalid');
     if (!me.project) return reply(404, { errorMessages: ['SECRET-ERROR'] });
+    if (url.pathname === '/rest/api/3/mypermissions') return reply(200, { permissions: { ADMINISTER_PROJECTS: { havePermission: me.admin } } });
     if (url.pathname === '/rest/api/3/project/ABC') return reply(200, { id: PROJECT.id, key: 'ABC' });
     if (url.pathname === '/rest/api/3/project/ABC/components') return reply(200, TEAMS.map((name, id) => ({ id: String(id), name })));
     const visible = (key) => issues[key] && !me.hidden.has(key);
@@ -71,7 +73,7 @@ function setup() {
   let clock = Date.parse('2026-12-12T10:00:00.000Z');
   const now = () => new Date((clock += 1000));
   // A fresh backend per call: nothing may survive in memory between invocations, only in the store.
-  const as = (who) => (payload) => createProject({ request: jira.requestAs(who), store, now })({ payload, context });
+  const as = (who) => (payload) => createProject({ request: jira.requestAs(who), store, now })({ payload, context: contextOf(who) });
   const rovoAs = (who) => {
     const request = jira.requestAs(who);
     return (input) => createRovoCheck(createProject({ request, store, now }), request)(input, { accountId: `id-${who}` });
@@ -90,8 +92,9 @@ const noSecret = (value) => assert.doesNotMatch(JSON.stringify(value), /SECRET|A
 
 test('a test Alice saves is what Bob finds in a later invocation: list, inspect, check and routing', async () => {
   const { alice, bob } = setup();
-  await saveTest(alice, 'ABC-1', 'Ledger', 'Ledger owns the sync');
-  const expected = { key: 'ABC-1', team: 'Ledger', reason: 'Ledger owns the sync', at: '2026-12-12T10:00:01.000Z' };
+  const { tests: [{ actor }] } = await saveTest(alice, 'ABC-1', 'Ledger', 'Ledger owns the sync');
+  assert.match(actor, /^Member [0-9a-f]{6}$/);
+  const expected = { key: 'ABC-1', team: 'Ledger', reason: 'Ledger owns the sync', at: '2026-12-12T10:00:01.000Z', actor };
   assert.deepEqual((await bob({ op: 'list' })).tests, [expected]);
   assert.deepEqual((await bob({ op: 'inspect', key: 'ABC-1' })).tests, [expected]);
   assert.equal((await bob({ op: 'check', key: 'ABC-1', team: 'Payments' })).verdict, 'blocked');

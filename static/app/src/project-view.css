@@ -159,3 +159,18 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
 .project-advice .is-go { border-color: var(--color-accent-2); }
 .project-advice .is-stop { border-color: var(--color-broken); }
 #pj-advice:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+
+/* JURY-V2: the promise under the title, and governance on a ticket (who may replace or retire a test). */
+.project-head .project-promise { font: clamp(22px, 2.4vw, 30px)/1.2 var(--taste-hand); color: var(--color-ink); text-wrap: balance; }
+.project-locked { padding-left: var(--space-sm); border-left: 3px solid var(--color-rule-2); }
+.project-test-by { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--color-muted); }
+.project-retire { margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px dashed var(--color-rule-2); }
+.project-retire.is-open { display: grid; gap: var(--space-xs); padding: var(--space-md); border: 1.5px dashed var(--color-broken); border-radius: 9px; background: var(--color-broken-wash); }
+.project-retire p { margin: 0; font-size: var(--text-sm); line-height: 1.45; }
+.project-retire label { font: 600 var(--text-sm)/1.4 var(--font-body); }
+.project-retire textarea { width: 100%; }
+/* Focus targets stop clear of the window edge when the page scrolls to them, on phones too. */
+.project [tabindex="-1"], .project [id^="pj-"] { scroll-margin-block: var(--space-lg); }
+@media (max-width: 640px) {
+  .project-retire .btn { flex: 1 1 100%; }
+}

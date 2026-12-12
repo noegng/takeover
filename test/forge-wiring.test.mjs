@@ -109,3 +109,17 @@ test('project context and components are read with the caller permissions', asyn
   }
   assert.deepEqual(fake.calls.map(c=>c.identity),['user','user']);
 });
+
+test('the admin check is one exact mypermissions query as the caller, nothing broader', async () => {
+  const fake = fakeApi();
+  const {requestJira} = createForgeDeps({...fake,chat:async()=>({})});
+  await requestJira('/rest/api/3/mypermissions?projectId=10000&permissions=ADMINISTER_PROJECTS');
+  for (const path of [
+    '/rest/api/3/mypermissions',
+    '/rest/api/3/mypermissions?permissions=ADMINISTER_PROJECTS',
+    '/rest/api/3/mypermissions?projectId=SHOP&permissions=ADMINISTER_PROJECTS',
+    '/rest/api/3/mypermissions?projectId=10000&permissions=ADMINISTER_PROJECTS,ADMINISTER',
+    '/rest/api/3/mypermissions?projectId=10000&permissions=ADMINISTER_PROJECTS&issueKey=SHOP-1',
+  ]) await assert.rejects(requestJira(path), /refusing/, path);
+  assert.deepEqual(fake.calls.map(c=>c.identity),['user']);
+});

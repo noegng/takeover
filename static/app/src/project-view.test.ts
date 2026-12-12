@@ -454,7 +454,8 @@ test('sample mode shows the ShopFlow walkthrough, without the public demo reload
   const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', loop, { sample: true });
   assert.match(text(s.host.innerHTML), /ShopFlow sample review/);
   await tick();
-  assert.match(text(s.host.innerHTML), /Confirm SHOP-1, then correct SHOP-2 and SHOP-3 to Payments/);
+  // The steps themselves are the loop's walkthrough (project-loop.test.ts); the header only introduces them.
+  assert.match(text(s.host.innerHTML), /Which of your team’s decisions could a new routing rule break\? Six fictitious tickets\. The walkthrough below/);
   assert.doesNotMatch(text(s.host.innerHTML), /Reload to reset|Each choice becomes a shared test/);
   assert.deepEqual(seen, [{ sample: true }]);
 });
@@ -512,4 +513,87 @@ test('a proposal whose origin is malformed cannot be labelled a pass', async () 
   await tick();
   assert.match(ui.host.innerHTML, /role="alert"/);
   assert.doesNotMatch(text(ui.host.innerHTML), /Pass\./);
+});
+
+// ── Governance (JURY-V2): a contributor saves a first test; replacing or retiring one is an administrator's call ──
+const protectedTicket = (canManage: boolean, more: Handler = () => ({ ok: true, tests: [] })) => {
+  const test = saved('KAFKA-12', 'streams', 'Owned by streams');
+  const s = setup((p) => p.op === 'inspect' ? { ok: true, ticket: ticket(), tests: [test], canManage } : more(p));
+  return { s, test };
+};
+async function open(s: ReturnType<typeof setup>) {
+  await tick();
+  s.type('ticket', 'KAFKA-12');
+  s.submit('ticket');
+  await tick();
+}
+
+test('a contributor sees who protects a ticket and cannot replace its test or retire it', async () => {
+  const { s } = protectedTicket(false);
+  await open(s);
+  assert.match(text(s.host.innerHTML), /KAFKA-12 already has a shared test\. Only a project administrator can replace or retire it\./);
+  assert.match(s.host.innerHTML, /id="pj-save" aria-disabled="true"/);
+  assert.doesNotMatch(s.host.innerHTML, /data-act="retire-open"/);
+  s.submit('proposal');
+  await tick();
+  assert.equal(s.calls.filter((c) => c.op === 'save').length, 0);
+  assert.match(s.host.innerHTML, /id="pj-check"(?! aria-disabled)/, 'checking a proposal stays open to everyone');
+});
+
+test('an administrator retires a test after confirming with a reason, then the ticket and the list reload', async () => {
+  let retired = false;
+  const s = setup((p) => {
+    if (p.op === 'inspect') return { ok: true, ticket: ticket({ revision: retired ? 'r2' : 'r1' }), tests: retired ? [] : [saved('KAFKA-12')], canManage: true };
+    if (p.op === 'retireTest') { retired = true; return { ok: true }; }
+    return { ok: true, tests: retired ? [] : [saved('KAFKA-12')] };
+  });
+  await open(s);
+  assert.match(s.host.innerHTML, /data-act="retire-open"/);
+  s.click('retire-open');
+  assert.equal(s.focused.at(-1), '#pj-retire-reason');
+  assert.match(text(s.host.innerHTML), /Retire the shared test of KAFKA-12\? Checks and recommendations stop using it\. Jira is not changed\./);
+  s.click('retire-confirm');
+  await tick();
+  assert.equal(s.calls.filter((c) => c.op === 'retireTest').length, 0, 'no retirement without a reason');
+  assert.match(text(s.host.innerHTML), /Write why this test no longer applies\./);
+  s.type('retire-reason', '  Ticket moved to another project  ');
+  s.click('retire-confirm');
+  await tick(); await tick();
+  assert.deepEqual(s.calls.filter((c) => c.op === 'retireTest'), [{ op: 'retireTest', key: 'KAFKA-12', revision: 'r1', reason: 'Ticket moved to another project' }]);
+  const after = s.calls.slice(s.calls.findIndex((c) => c.op === 'retireTest') + 1).map((c) => c.op);
+  assert.ok(after.includes('inspect') && after.includes('list'), 'the ticket and the list are read again');
+  assert.match(text(s.host.innerHTML), /Retired\. KAFKA-12 no longer has a shared test\./);
+  assert.doesNotMatch(s.host.innerHTML, /data-act="retire-open"/);
+});
+
+test('cancelling a retirement sends nothing and gives the focus back; a refusal is shown in place', async () => {
+  const { s } = protectedTicket(true, (p) => p.op === 'retireTest' ? { ok: false, error: 'Only a project administrator can retire a shared test.' } : { ok: true, tests: [] });
+  await open(s);
+  s.click('retire-open');
+  s.click('retire-cancel');
+  assert.equal(s.focused.at(-1), '[data-act="retire-open"]');
+  assert.doesNotMatch(s.host.innerHTML, /data-act="retire-confirm"/);
+  s.click('retire-open');
+  s.type('retire-reason', 'Obsolete');
+  s.click('retire-confirm');
+  await tick();
+  assert.match(text(s.host.innerHTML), /The test was not retired: Only a project administrator can retire a shared test\./);
+  assert.equal(s.focused.at(-1), '#pj-retire-msg');
+  assert.match(s.host.innerHTML, /data-act="retire-confirm"/, 'the confirmation stays open to try again');
+});
+
+test('the team list names who saved a test when the server says so', async () => {
+  const s = setup(() => ({ ok: true, tests: [{ ...saved(), actor: 'Member a1b2c3' }, saved('KAFKA-10')] }));
+  await tick();
+  assert.match(text(s.host.innerHTML), /Owned by streams .*Member a1b2c3/);
+  const bad = setup(() => ({ ok: true, tests: [{ ...saved(), actor: 42 }] }));
+  await tick();
+  assert.match(text(bad.host.innerHTML), /could not be loaded/);
+});
+
+test('the page states its promise before the walkthrough', () => {
+  const sample = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true });
+  assert.match(text(sample.host.innerHTML), /ShopFlow sample review Which of your team’s decisions could a new routing rule break\?/);
+  const real = setup(() => ({ ok: true, tests: [] }), 'PAY');
+  assert.match(text(real.host.innerHTML), /Routing review for PAY Which of your team’s decisions could a new routing rule break\?/);
 });

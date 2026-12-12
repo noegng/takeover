@@ -9,6 +9,12 @@
  * Every call re-checks the project against Jira and every ticket against the user's Jira access,
  * so a stored test is never shown for a ticket the user cannot open. Nothing is written to Jira
  * and no model is called.
+ *
+ * Governance: anyone who can browse the project reads, measures and creates a test on a ticket without one.
+ * Deciding, pausing, retiring a test and replacing a test need ADMINISTER_PROJECTS, asked of Jira as the caller
+ * on every call (any unclear answer is a no). Every write is attributed to a per-project pseudonym of the
+ * `context.accountId` Forge supplies, keyed by a per-project secret (`pseudonymKey`, Forge secret storage in production);
+ * the payload never names the author and no raw account id is stored.
  */
 
 import { corrections, currentRules, matchingRules, recurringPatterns, routeTitle, ruleTerm, simulate } from './routing-loop.mjs';
@@ -28,6 +34,9 @@ const MAX_TESTS_OUTSIDE_SCAN = 20;
 const MAX_HISTORY = 20;
 const MAX_TITLE = 255;
 const RULE_ID = /^[0-9a-f]{32}$/;
+const ACCOUNT_ID = /^[A-Za-z0-9:_-]{1,128}$/;
+const NUMERIC_ID = /^\d{1,18}$/;
+const MAX_AUDIT = 20;
 
 class Refusal extends Error {}
 const refuse = (message) => new Refusal(message);
@@ -49,6 +58,41 @@ async function verifyProject(request, context) {
   const body = await getJson(request, `/rest/api/3/project/${project.key}`);
   if (!isObject(body) || String(body.id) !== project.id || body.key !== project.key) throw refuse('Project not found or not accessible.');
   return { id: project.id, key: project.key };
+}
+
+/** True only when Jira, asked as the caller, plainly grants ADMINISTER_PROJECTS on this project. */
+async function isProjectAdmin(request, project) {
+  if (!NUMERIC_ID.test(project.id)) return false;
+  try {
+    const response = await request(`/rest/api/3/mypermissions?projectId=${project.id}&permissions=ADMINISTER_PROJECTS`);
+    if (!(response?.status >= 200 && response.status < 300)) return false;
+    const body = await response.json();
+    return body?.permissions?.ADMINISTER_PROJECTS?.havePermission === true;
+  } catch {
+    return false;
+  }
+}
+
+const accountOf = (context) => (isString(context?.accountId) && ACCOUNT_ID.test(context.accountId) ? context.accountId : null);
+
+/**
+ * The author of a write: a display name stable for one person within one project, derived from the Forge context only
+ * and keyed by the project's secret. Without the key, anyone who knows an account id (Jira shows them to every member)
+ * could recompute the name.
+ */
+async function authorOf(deps, project, accountId) {
+  const key = await deps.pseudonymKey(project.id);
+  if (!isString(key) || key === '') throw refuse('Something went wrong, try again.');
+  return `Member ${(await revision(['actor', project.id, key, accountId])).slice(0, 6)}`;
+}
+
+/** Manage rights for this call: a known account and a project admin. */
+async function canManage(deps, project, accountId) {
+  return accountId !== null && await isProjectAdmin(deps.request, project);
+}
+
+async function requireAdmin(deps, project, accountId, what) {
+  if (!await canManage(deps, project, accountId)) throw refuse(`Only a project administrator can ${what}.`);
 }
 
 function issueKey(project, key) {
@@ -117,7 +161,7 @@ async function projectTeams(request, project) {
 const storeKey = (project, key) => `test:${project.id}:${key}`;
 const isTest = (value, key) =>
   isObject(value) && value.key === key && isString(value.team) && isString(value.reason) && isString(value.at);
-const asTest = ({ key, team, reason, at }) => ({ key, team, reason, at });
+const asTest = ({ key, team, reason, at, actor }) => ({ key, team, reason, at, ...(isString(actor) ? { actor } : {}) });
 
 /** Changes when the ticket is edited in Jira or its shared test changes. */
 function revisionOf(issue, test) {
@@ -156,16 +200,42 @@ function boundedText(value, max, label) {
   return text;
 }
 
-async function save(deps, project, key, payload) {
+async function inspectView(deps, project, key, cloudId, accountId) {
+  const [view, manage] = await Promise.all([inspect(deps, project, key, cloudId), canManage(deps, project, accountId)]);
+  return { ...view, canManage: manage };
+}
+
+async function save(deps, project, key, payload, accountId) {
   const team = boundedText(payload.team, MAX_TEAM, 'Team');
   const reason = boundedText(payload.reason, MAX_REASON, 'Reason');
   if (!isString(payload.revision)) throw refuse('Reload the ticket before saving.');
   const current = await inspect(deps, project, key);
   if (!current.ticket.teams.includes(team)) throw refuse('Choose a component of this project.');
   if (current.ticket.revision !== payload.revision) throw refuse('This ticket or its test changed. Reload it before saving.');
-  const test = { key, team, reason, at: deps.now().toISOString() };
-  await deps.store.set(storeKey(project, key), test);
-  return inspect(deps, project, key);
+  if (current.tests.length && !await canManage(deps, project, accountId)) {
+    throw refuse('A shared test already protects this ticket. Only a project administrator can replace it.');
+  }
+  const at = deps.now().toISOString();
+  const actor = await authorOf(deps, project, accountId);
+  const test = { key, team, reason, at, actor };
+  await commit(deps.store, [[storeKey(project, key), test], audit(project, { action: 'save', actor, at, detail: TEST_HIDDEN.save }, { key, team })]);
+  return inspectView(deps, project, key, undefined, accountId);
+}
+
+/** Removes the test of a ticket the admin can open, at the revision they inspected. Tickets nobody can open stay. */
+async function retireTest(deps, project, key, payload, accountId) {
+  await requireAdmin(deps, project, accountId, 'retire a shared test');
+  const reason = boundedText(payload.reason, MAX_REASON, 'Reason');
+  if (!isString(payload.revision)) throw refuse('Reload the ticket before retiring its test.');
+  const current = await inspect(deps, project, key);
+  const [test] = current.tests;
+  if (!test) throw refuse('This ticket has no shared test to retire.');
+  if (current.ticket.revision !== payload.revision) throw refuse('This ticket or its test changed. Reload it before retiring the test.');
+  // The ticket, component and motif stay server-side: the audit shows the component only to readers of the ticket.
+  const actor = await authorOf(deps, project, accountId);
+  const entry = audit(project, { action: 'retire', actor, at: deps.now().toISOString(), detail: TEST_HIDDEN.retire }, { key, team: test.team, reason });
+  await commit(deps.store, [entry], [storeKey(project, key)]);
+  return { ok: true };
 }
 
 /** Shared tests of this project, split by whether the current user can open their ticket. */
@@ -313,8 +383,57 @@ async function ruleHistory(deps, project) {
     cursor = nextCursor;
   }
   return decisions.sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_HISTORY)
-    .map(({ choice, rule, text, reason, at, counts, measured }) => ({ choice, rule: { term: rule.term, team: rule.team }, text, reason, at, counts, measured }));
+    .map(({ choice, rule, text, reason, at, counts, measured, actor }) => ({
+      choice, rule: { term: rule.term, team: rule.team }, text, reason, at, counts, measured, ...(isString(actor) ? { actor } : {}),
+    }));
 }
+
+// ---- audit: one record per governed change, `audit:<project id>:<at>:<nonce>`; only safe fields are shown ----
+
+const auditPrefix = (project) => `audit:${project.id}:`;
+const AUDIT_ACTIONS = ['approve', 'reject', 'pause', 'retire', 'save'];
+const isAudit = (v) => isObject(v) && AUDIT_ACTIONS.includes(v.action) && isString(v.actor) && isString(v.at) && isString(v.detail);
+
+/** A `[key, value]` write; `secret` fields are kept for the record and never listed. */
+function audit(project, { action, actor, at, detail }, secret = {}) {
+  return [`${auditPrefix(project)}${at}:${crypto.randomUUID().slice(0, 8)}`, { ...secret, action, actor, at, detail }];
+}
+
+// A test's component is shown only to someone who can open its ticket now; otherwise, and for entries written
+// before the ticket was recorded, a neutral line. The stored detail is always neutral.
+const TEST_HIDDEN = { save: 'Test saved', retire: 'Test retired' };
+const TEST_SHOWN = { save: (team) => `Test → ${team}`, retire: (team) => `Test retired (was ${team})` };
+const isTestAction = (action) => action === 'save' || action === 'retire';
+
+async function auditTrail(deps, project) {
+  const entries = [];
+  let cursor;
+  for (let page = 0; page < MAX_STORE_PAGES; page += 1) {
+    const { results = [], nextCursor } = (await deps.store.query({ prefix: auditPrefix(project), cursor })) ?? {};
+    for (const { value } of results) if (isAudit(value)) entries.push(value);
+    if (!nextCursor) break;
+    cursor = nextCursor;
+  }
+  const recent = entries.sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_AUDIT);
+  const keys = [...new Set(recent.filter((e) => isTestAction(e.action) && isString(e.key) && isString(e.team)).map((e) => e.key))];
+  // Any unclear answer hides the component rather than failing the whole page.
+  const open = await inBatches(keys, (key) => readIssue(deps.request, project, key).catch(() => null));
+  const readable = new Set(keys.filter((_, i) => open[i] !== null));
+  return recent.map(({ action, actor, at, detail, key, team }) => {
+    if (!isTestAction(action)) return { action, actor, at, detail };
+    const shown = readable.has(key) && isString(team);
+    return { action, actor, at, detail: shown ? TEST_SHOWN[action](team) : TEST_HIDDEN[action] };
+  });
+}
+
+/** Writes and deletes together when the store offers a transaction (Forge KVS); in-memory stores apply them in order. */
+async function commit(store, sets, deletes = []) {
+  if (store.commit) return store.commit(sets, deletes);
+  for (const [key, value] of sets) await store.set(key, value);
+  for (const key of deletes) await store.delete(key);
+}
+
+const ruleDetail = (rule) => `"${rule.term}" → ${rule.team}`;
 
 // ---- active rules: one record per approval, `rule:<project id>:<server id>`; pausing marks that record ----
 
@@ -337,17 +456,28 @@ async function activations(deps, project) {
 
 const activeRules = async (deps, project) => currentRules(await activations(deps, project));
 
-async function pauseRule(deps, project, payload) {
+async function pauseRule(deps, project, payload, accountId) {
+  await requireAdmin(deps, project, accountId, 'pause a rule');
   const id = isString(payload.id) && RULE_ID.test(payload.id) ? payload.id : null;
-  if (id === null || !(await activeRules(deps, project)).some((r) => r.id === id)) throw refuse('This rule is no longer active. Reload to see the current rules.');
+  const rule = id === null ? undefined : (await activeRules(deps, project)).find((r) => r.id === id);
+  if (!rule) throw refuse('This rule is no longer active. Reload to see the current rules.');
+  // Only the fields of the activation just re-read are written back, so nothing stale or foreign is copied.
   const record = await deps.store.get(`${rulePrefix(project)}${id}`);
-  await deps.store.set(`${rulePrefix(project)}${id}`, { ...record, pausedAt: deps.now().toISOString() });
+  if (!isActivation(record, id) || record.pausedAt !== undefined) throw refuse('This rule is no longer active. Reload to see the current rules.');
+  const at = deps.now().toISOString();
+  const kept = { term: record.term, team: record.team, at: record.at, id, ...(isString(record.actor) ? { actor: record.actor } : {}) };
+  const actor = await authorOf(deps, project, accountId);
+  await commit(deps.store, [
+    [`${rulePrefix(project)}${id}`, { ...kept, pausedAt: at, pausedBy: actor }],
+    audit(project, { action: 'pause', actor, at, detail: ruleDetail(rule) }),
+  ]);
   return { ok: true, activeRules: await activeRules(deps, project) };
 }
 
-async function routing(deps, project) {
-  const [data, teams, history, rules] = await Promise.all([
+async function routing(deps, project, accountId) {
+  const [data, teams, history, rules, trail, manage] = await Promise.all([
     collect(deps, project), projectTeams(deps.request, project), ruleHistory(deps, project), activeRules(deps, project),
+    auditTrail(deps, project), canManage(deps, project, accountId),
   ]);
   const testOf = new Map(data.tests.map((t) => [t.key, t]));
   return {
@@ -363,6 +493,8 @@ async function routing(deps, project) {
     patterns: recurringPatterns(data.decisions, data.tests),
     history,
     activeRules: rules,
+    canManage: manage,
+    audit: trail,
   };
 }
 
@@ -393,7 +525,8 @@ async function measure(deps, project, payload) {
   return { ok: true, ...await evaluateRule(deps, project, payload) };
 }
 
-async function decide(deps, project, payload) {
+async function decide(deps, project, payload, accountId) {
+  await requireAdmin(deps, project, accountId, 'approve or reject a rule');
   if (payload.choice !== 'approve' && payload.choice !== 'reject') throw refuse('Choose approve or reject.');
   const reason = isString(payload.reason) ? payload.reason.trim() : '';
   if (reason.length > MAX_REASON) throw refuse(`Reason is at most ${MAX_REASON} characters.`);
@@ -404,49 +537,52 @@ async function decide(deps, project, payload) {
     if (report.counts.breaks > 0 && reason === '') throw refuse(`Explain why changing ${report.counts.breaks} decision${report.counts.breaks === 1 ? '' : 's'} recorded in Jira is acceptable.`);
   }
   const at = deps.now().toISOString();
-  const entry = { choice: payload.choice, rule: report.rule, text: report.text, reason, at, counts: report.counts, measured: report.measured, revision: measured };
-  const historyKey = `${historyPrefix(project)}${at}:${measured.slice(0, 8)}`;
+  const actor = await authorOf(deps, project, accountId);
+  const entry = { choice: payload.choice, rule: report.rule, text: report.text, reason, at, counts: report.counts, measured: report.measured, revision: measured, actor };
+  const writes = [
+    [`${historyPrefix(project)}${at}:${measured.slice(0, 8)}`, entry],
+    audit(project, { action: payload.choice, actor, at, detail: ruleDetail(report.rule) }),
+  ];
   if (payload.choice === 'approve') {
     // A new record per approval: it supersedes the term's previous rule, and a pause never uncovers an older one.
     const id = await revision([project.id, report.rule, at, measured]);
-    const activationKey = `${rulePrefix(project)}${id}`;
-    const activation = { ...report.rule, at, id };
-    if (deps.store.commitApproval) {
-      await deps.store.commitApproval(historyKey, entry, activationKey, activation);
-    } else {
-      // Only in-memory stores run without the Forge transaction API.
-      await deps.store.set(historyKey, entry);
-      await deps.store.set(activationKey, activation);
-    }
-  } else {
-    await deps.store.set(historyKey, entry);
+    writes.push([`${rulePrefix(project)}${id}`, { ...report.rule, at, id, actor }]);
   }
+  await commit(deps.store, writes);
   return { ok: true, decision: entry, history: await ruleHistory(deps, project), activeRules: await activeRules(deps, project) };
 }
 
+const WRITES = ['save', 'decide', 'pauseRule', 'retireTest'];
+const OPS = ['inspect', 'list', 'check', 'routing', 'simulate', 'suggest', ...WRITES];
+
 async function run(deps, payload, context) {
-  if (!isObject(payload) || !['inspect', 'save', 'list', 'check', 'routing', 'simulate', 'decide', 'suggest', 'pauseRule'].includes(payload.op)) throw refuse('Unknown request.');
+  if (!isObject(payload) || !OPS.includes(payload.op)) throw refuse('Unknown request.');
   const project = await verifyProject(deps.request, context);
+  const accountId = accountOf(context);
+  if (WRITES.includes(payload.op) && accountId === null) throw refuse('Takeover could not confirm who you are. Reload the page.');
   if (payload.op === 'list') return list(deps, project);
-  if (payload.op === 'routing') return routing(deps, project);
+  if (payload.op === 'routing') return routing(deps, project, accountId);
   if (payload.op === 'simulate') return measure(deps, project, payload);
-  if (payload.op === 'decide') return decide(deps, project, payload);
+  if (payload.op === 'decide') return decide(deps, project, payload, accountId);
   if (payload.op === 'suggest') return suggest(deps, project, payload);
-  if (payload.op === 'pauseRule') return pauseRule(deps, project, payload);
+  if (payload.op === 'pauseRule') return pauseRule(deps, project, payload, accountId);
   const key = issueKey(project, payload.key);
-  if (payload.op === 'inspect') return inspect(deps, project, key, context.cloudId);
-  if (payload.op === 'save') return save(deps, project, key, payload);
+  if (payload.op === 'inspect') return inspectView(deps, project, key, context.cloudId, accountId);
+  if (payload.op === 'save') return save(deps, project, key, payload, accountId);
+  if (payload.op === 'retireTest') return retireTest(deps, project, key, payload, accountId);
   return check(deps, project, key, payload);
 }
 
 /**
  * @param {{ request: (path: string) => Promise<{status: number, json(): Promise<unknown>}>,
- *   store: { get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void>,
- *     query(q: {prefix: string, cursor?: string}): Promise<{results: {key: string, value: unknown}[], nextCursor?: string}> },
- *   now?: () => Date }} deps
+ *   store: { get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void>, delete(key: string): Promise<void>,
+ *     query(q: {prefix: string, cursor?: string}): Promise<{results: {key: string, value: unknown}[], nextCursor?: string}>,
+ *     commit?(sets: [string, unknown][], deletes: string[]): Promise<void> },
+ *   now?: () => Date, pseudonymKey?: (projectId: string) => Promise<string> }} deps
+ * `pseudonymKey` returns the project's secret for author names; the default fixed key is for tests only.
  */
-export function createProject({ request, store, graph, now = () => new Date() }) {
-  const deps = { request, store, graph, now };
+export function createProject({ request, store, graph, now = () => new Date(), pseudonymKey = async () => 'unkeyed' }) {
+  const deps = { request, store, graph, now, pseudonymKey };
   return async ({ payload, context } = {}) => {
     try {
       return await run(deps, payload, context);
