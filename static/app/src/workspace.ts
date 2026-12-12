@@ -438,6 +438,19 @@ function route() {
   return 'inbox';
 }
 
+/** Where the page sits: the Jira or sample project, or the recorded Kafka demo. Same slot and style on both sides. */
+export function barContext(onProject: boolean, key: string, demo: boolean): string {
+  if (onProject) return key ? `<span class="bar-context">${demo ? 'Sample project' : 'Jira project'} <strong>${esc(key)}</strong></span>` : '';
+  return `<span class="bar-context">Recorded demo <strong>Kafka</strong></span>${switchLink(false, key, demo)}`;
+}
+
+/** The one link between the project page and the Kafka demo, named after where it leads. */
+export function switchLink(onProject: boolean, key: string, demo: boolean): string {
+  if (onProject) return '<a class="project-switch" href="#home">Kafka demo&nbsp;<span aria-hidden="true">→</span></a>';
+  const label = !key ? 'About Jira integration' : demo ? 'ShopFlow demo' : `Jira project ${esc(key)}`;
+  return `<a class="project-switch" href="#project"><span aria-hidden="true">←</span>&nbsp;${label}</a>`;
+}
+
 function view(ui: Ui): string {
   const { vm } = ui;
   const g = guide(vm, ui.text);
@@ -496,13 +509,13 @@ function view(ui: Ui): string {
       <p>Reset removes this browser’s corrections, drafts and decisions.</p>
       <button class="btn btn-card" data-act="reset">${ui.confirmReset ? 'Confirm reset' : 'Reset workspace'}</button></section></div>`;
   }
-  return `<div class="binding" aria-hidden="true">${'<i></i>'.repeat(16)}</div>
-  <a class="skip-main" href="#main-content" data-act="skip-main">Skip to content</a>
+  const demo = import.meta.env.MODE === 'demo';
+  return `<a class="skip-main" href="#main-content" data-act="skip-main">Skip to content</a>
   <header class="bar"><div class="container bar-row">
     <div class="brand-group"><a class="brand" href="#home" aria-label="Takeover home"${page === 'home' ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
-      ${page === 'project' ? (ui.project.key ? `<span class="bar-context">${import.meta.env.MODE === 'demo' ? 'Sample project' : 'Jira project'} <strong>${esc(ui.project.key)}</strong></span>` : '') : `<a class="project-switch" href="#project">${!ui.project.key ? 'About Jira integration' : import.meta.env.MODE === 'demo' ? 'ShopFlow demo' : 'Jira project · ' + esc(ui.project.key)}</a>`}
+      ${barContext(page === 'project', ui.project.key, demo)}
     </div>
-    ${page === 'project' ? '<a class="project-switch" href="#home">Kafka demo&nbsp;<span aria-hidden="true">→</span></a>' : `<nav aria-label="Kafka demo">${nav('cards','Review')}${nav('inbox','Tickets')}${nav('review','Proposal')}${nav('history','History')}${nav('agent','Agent')}</nav>`}
+    ${page === 'project' ? switchLink(true, ui.project.key, demo) : `<nav aria-label="Kafka demo">${nav('cards','Review')}${nav('inbox','Tickets')}${nav('review','Proposal')}${nav('history','History')}${nav('agent','Agent')}</nav>`}
   </div></header>
   <main id="main-content" tabindex="-1" class="container daily ${page === 'cards' ? 'cards-page' : ''}" data-key="${page}">
     <div aria-live="polite">${page === 'project' ? '' : ui.confirmReset ? '<p class="notice">Press Confirm reset within 12 seconds to clear local decisions and drafts.</p>' : ''}${page !== 'project' && vm.notice && !vm.notice.startsWith('Saved. Future proposals') && (page !== 'cards' || vm.notice.startsWith('Storage')) ? `<p class="notice">${esc(vm.notice)}</p>` : ''}</div>

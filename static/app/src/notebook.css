@@ -1,5 +1,6 @@
-/* Takeover notebook. One task per page, with the session alongside it. */
-@font-face{font-family:"Gochi Hand";src:url("/type/gochi-hand.woff2") format("woff2");font-display:swap}
+/* Takeover notebook. One task per page, with the session alongside it.
+   Same frame as the ShopFlow project page: cream ground, cotton bar, hand-written titles, one yellow accent. No desk, no binding, no hard shadows. */
+@font-face{font-family:"Gochi Hand";src:url("/type/gochi-hand.woff2") format("woff2");font-display:block}
 @font-face{font-family:"DM Mono";src:url("/type/dm-mono.woff2") format("woff2");font-display:swap}
 :root{
  --taste-ground:#f4eedf; --taste-ink:#222222; --taste-ink-soft:#55503f; --taste-line:#d8cfbb;
@@ -12,28 +13,23 @@
   --color-ink-2:#383529; --color-muted:var(--taste-ink-soft); --color-rule:var(--taste-line);
   --color-rule-2:#aba28d; --color-board:var(--taste-ink); --color-accent-2:#164f42;
   --highlight:var(--taste-accent); --wash:#d6f1e2; --color-paper-2:#ede6d4; --color-paper-3:#ded6c2;
-  --font-outlier:var(--taste-mono); --color-desk:var(--color-paper-2); --hard:3px 4px #0002;
-  --grid:radial-gradient(rgb(34 34 34 / .13) 1px,transparent 1.35px) 0 0/24px 24px;
-  --page-pad:clamp(28px,3.3vw,54px);
+  --font-outlier:var(--taste-mono); --color-desk:var(--color-paper-2); --hard:0 0 #0000;
+  --page-pad:clamp(20px,4vw,64px);
 }
-body {background:var(--taste-desk);padding:24px 28px 40px}
-.ws {position:relative;max-width:1180px;margin:auto;min-height:calc(100dvh - 72px);background:var(--grid),var(--taste-ground);border-radius:var(--taste-radius);box-shadow:0 10px #0002}
+/* The ground is set on body so the page is cream before the script paints anything. */
+html,body {background:var(--taste-ground)}
+body {padding:0}
+.ws {position:relative;min-height:100dvh;background:var(--taste-ground)}
 .ws .container {max-width:none;padding-inline:var(--page-pad)}
-.ws .bar {position:static;background:none;border:none}
-.ws .bar-row {min-height:84px;gap:28px;justify-content:space-between}
-.brand {font:34px/1 var(--taste-hand);letter-spacing:0;gap:0}
+.ws .bar {position:static;background:var(--color-cotton);border:0;border-bottom:1px solid var(--color-rule-2)}
+.ws .bar-row {min-height:64px;gap:var(--space-md);justify-content:space-between}
+.brand {font:30px/1 var(--taste-hand);letter-spacing:0;gap:0}
 .pen-sketch {width:64px;height:40px}
 .card-id,.paper-link,.round,.source,.deck-controls {font:13px/1.5 var(--taste-mono)}
 .ws .bar nav {align-items:center;gap:6px}
-.ws .bar nav a {display:flex;justify-content:center;min-height:42px;padding:4px 14px 0;border:none;color:var(--taste-ink);background:var(--color-cotton);font:20px/1 var(--taste-hand);border-radius:8px;box-shadow:2px 3px #0002}
-.ws .bar nav a:nth-child(2){background:var(--taste-mint)}
-.ws .bar nav a:nth-child(3){background:var(--taste-accent)}
-.ws .bar nav a:nth-child(4){background:var(--taste-lilac)}
-.ws .bar nav a:nth-child(5){background:#ffc2ac}
-.ws .bar nav a[aria-current] {box-shadow:inset 0 0 0 2px var(--taste-ink)}
+.ws .bar nav a {display:flex;align-items:center;justify-content:center;min-height:44px;padding:2px 14px 0;border:1.5px solid transparent;color:var(--taste-ink);background:none;font:20px/1 var(--taste-hand);border-radius:9px}
+.ws .bar nav a[aria-current] {border-color:var(--taste-ink);background:var(--taste-accent)}
 .ws .bar nav a:hover {text-decoration:underline;text-underline-offset:4px}
-.binding {pointer-events:none;position:absolute;inset:0 auto 0 -7px;display:flex;flex-direction:column;justify-content:space-around}
-.binding i {width:21px;height:9px;border:3px solid #555;border-radius:20px;background:var(--taste-ground)}
 .ws .daily {padding-block:14px 28px}
 .studio {display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:48px}
 .studio .deck {width:100%;min-width:0}
@@ -55,7 +51,7 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 .agent-sketch {width:54px;flex:none}
 .swipe-card .question h2 {padding:0;border:0;font:26px/1.1 var(--taste-hand);letter-spacing:0}
 .swipe-card .pair {gap:14px}
-.swipe-card .pair button,.ws .coach-chip,.ws .btn-card {border:1.5px solid var(--taste-ink);border-radius:9px;background:var(--color-cotton);box-shadow:2px 3px #0002}
+.swipe-card .pair button,.ws .coach-chip,.ws .btn-card {border:1.5px solid var(--taste-ink);border-radius:9px;background:var(--color-cotton);box-shadow:none}
 .swipe-card .pair button {padding:16px}
 .swipe-card .pair button:is(:hover,:focus-visible),.swipe-card[data-direction=agent] .pair [data-side=agent],.swipe-card[data-direction=jira] .pair [data-side=jira],.ws .coach-chip:enabled:hover {background:var(--wash);border-color:var(--color-accent-2)}
 .swipe-card .pair span {font:13px var(--taste-mono);color:var(--taste-ink);gap:6px}
@@ -74,7 +70,7 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 .session-list a {padding:10px 0}
 .session-list [aria-current] {border-left:0;margin:0;padding-left:0}
 .session-list [aria-current] .fig {background:var(--taste-accent);color:var(--taste-ink);width:fit-content}
-.margin-note {margin:12px 0;padding:14px 16px;background:var(--taste-mint);transform:rotate(-1deg);box-shadow:var(--hard)}
+.margin-note {margin:12px 0;padding:14px 16px;background:var(--taste-accent);border:1.5px solid var(--taste-ink);border-radius:12px}
 .margin-note p {margin:0;font:20px/1.15 var(--taste-hand);color:var(--taste-ink)}
 .margin-note a {display:inline-flex;align-items:center;gap:6px;font:13px var(--taste-mono);margin-top:8px;text-underline-offset:3px;color:var(--taste-ink)}
 .ws .btn-ink {background:var(--taste-ink);color:var(--taste-ground);box-shadow:var(--hard);font:14px var(--taste-mono)}
@@ -84,6 +80,8 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 .ws .coach-card,.ws .coach-end,.ws .deck-end {margin-top:16px}
 
 .ws .sec-head h2,.ws .sheet h2,.ws .decision h2 {font:26px/1.1 var(--taste-hand);letter-spacing:0}
+/* Page titles are hand-written, as on the ShopFlow page; ticket titles stay in the body face. */
+.ws :is(.page-head,.inbox-head,.verdict,.coach-end,.deck-end) h1,.ws #case-title {font:clamp(34px,4vw,48px)/1.08 var(--taste-hand);letter-spacing:0;font-weight:400}
 .ws .verdict.is-blocked,.ws .verdict.is-risk {border-top:3px solid var(--color-broken)}
 .ws .verdict.is-better {border-top:3px solid var(--color-fixed)}
 .ws .studio .deck form {margin:12px 0 20px;gap:12px}
@@ -98,7 +96,6 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
   .studio {gap:28px;grid-template-columns:minmax(0,1fr) 240px}
 }
 @media(max-width:860px){
-  body {padding:16px 14px 28px}
   .studio {display:block}
   .ledger {margin-top:24px;padding-top:20px}
   .margin-note {max-width:350px}
@@ -107,8 +104,6 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
   .pen-sketch {width:44px}
 }
 @media(max-width:720px){
-  body {padding:12px 8px 24px}
-  .binding {display:none}
   .ws {--page-pad:16px}
   .ws .bar-row {min-height:auto;gap:8px;padding-top:12px}
   .brand {font-size:28px}
@@ -143,12 +138,18 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 
 /* The first notebook page pairs a short walkthrough with one worked example. */
 .welcome {display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(28px,5vw,76px);align-items:center;padding:clamp(18px,4vw,60px) 0}
-.welcome-copy h1 {font:650 clamp(36px,4.2vw,58px)/1.07 Geist,sans-serif;letter-spacing:-.045em;text-wrap:balance;margin:0}
+.welcome-copy h1 {font:clamp(40px,5vw,64px)/1.02 var(--taste-hand);letter-spacing:0;text-wrap:balance;margin:0}
 .welcome-copy em {font-style:normal;background:linear-gradient(transparent 65%,var(--taste-accent) 65% 94%,transparent 94%)}
 .welcome-copy p {font-size:18px;line-height:1.5;margin:20px 0}
 .welcome-copy ol {display:grid;gap:14px;list-style:none;padding:0;counter-reset:steps;margin:26px 0}
 .welcome-copy li {position:relative;padding-left:40px;line-height:1.5;counter-increment:steps}
 .welcome-copy li:before {content:counter(steps);position:absolute;left:0;top:0;width:27px;height:27px;text-align:center;border:1.5px solid;border-radius:48% 55% 50% 45%;font:21px/28px var(--taste-hand)}
+.welcome-facts {display:grid;gap:0;margin:24px 0;border-block:1.5px solid var(--taste-ink)}
+.welcome-facts div {display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:4px 16px;padding:12px 0}
+.welcome-facts div + div {border-top:1px dashed var(--color-rule-2)}
+.welcome-facts dt {font:600 var(--text-sm)/1.5 var(--font-body);color:var(--color-muted)}
+.welcome-facts dd {margin:0;line-height:1.5;overflow-wrap:anywhere}
+.welcome-facts strong {font-weight:650;font-variant-numeric:tabular-nums}
 .welcome-start,.sample-label {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .welcome-start span {color:var(--color-muted);font-size:14px}
 .welcome-start a {min-height:48px}
@@ -181,7 +182,8 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 .history-score {margin-top:12px;font-weight:550;overflow-wrap:anywhere}
 .ws .entry a,.ws .verdict-overlap a,.ws .verdict-earlier a {display:inline-flex;align-items:center;min-height:44px}
 
-.brand-group {display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.brand-group {display:flex;align-items:center;gap:var(--space-md);min-width:0}
+.brand-group > .project-switch {margin-left:auto}
 .project-switch {display:inline-flex;align-items:center;justify-content:center;min-height:44px;font:14px/1.3 var(--taste-mono);color:var(--color-accent-2);text-underline-offset:4px;white-space:nowrap}
 .project-switch:focus-visible {outline:2px solid currentColor;outline-offset:3px}
 .ws .bar-row:not(:has(nav)) .brand-group {width:100%}
@@ -232,3 +234,8 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
   .impact-filters {gap:0 10px;justify-content:space-between}
   .impact-filters button,.impact-filters button span {font-size:13px}
 }
+/* Kafka bar on a phone: the nav already names the demo, so the context gives its row to the way back. */
+@media (max-width:640px){
+  .ws:not(:has(> main[data-key="project"])) .bar-context,.ws:not(:has(> main[data-key="project"])) .pen-sketch {display:none}
+}
+@media (max-width:480px){ .welcome-facts div {grid-template-columns:minmax(0,1fr)} }

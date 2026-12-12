@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { correct, evaluate, initialState, recordedVersion } from './decision.ts';
-import { returnRow, ticketOrigin, nextInQueue, agentProgress, agreement, behaviourCells, decisionGate, guide, movedRows, provenance, versionName } from './workspace.ts';
+import { barContext, switchLink, returnRow, ticketOrigin, nextInQueue, agentProgress, agreement, behaviourCells, decisionGate, guide, movedRows, provenance, versionName } from './workspace.ts';
 import type { AgentState, Version, ViewModel } from './takeover-types.ts';
 
 const protect = { issueKey: 'KAFKA-21244', team: 'group-coordinator', reason: 'Broker-side configuration' };
@@ -150,4 +150,17 @@ test('ticket impact opens with risks and keeps unchanged saved tests accessible'
   assert.match(saved, /move-KAFKA-21298/);
   assert.doesNotMatch(saved, /move-KAFKA-21244/);
   assert.equal((impactView(model, 'all').match(/data-key="move-/g) ?? []).length, 49);
+});
+
+test('the bar names where the page sits and links both ways between the project and the Kafka demo', () => {
+  assert.equal(barContext(true, 'SHOP', true), '<span class="bar-context">Sample project <strong>SHOP</strong></span>');
+  assert.match(barContext(true, 'OPS', false), /Jira project <strong>OPS<\/strong>/);
+  assert.equal(barContext(true, '', false), '');
+  assert.match(switchLink(true, 'SHOP', true), /class="project-switch" href="#home">Kafka demo/);
+  const kafka = barContext(false, 'SHOP', true);
+  assert.match(kafka, /Recorded demo <strong>Kafka<\/strong>/);
+  assert.match(kafka, /class="project-switch" href="#project"><span aria-hidden="true">←<\/span>&nbsp;ShopFlow demo/);
+  assert.match(barContext(false, 'OPS', false), /Jira project OPS<\/a>/);
+  assert.match(barContext(false, '', false), /About Jira integration/);
+  assert.doesNotMatch(barContext(false, '<b>', false), /<b>/);
 });

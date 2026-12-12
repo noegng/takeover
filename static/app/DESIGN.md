@@ -106,9 +106,21 @@ The dark theme follows `prefers-color-scheme`; active tracks brighten and guides
 - Under 68rem the first screen stacks: title, sentence, figures, actions, then the panel. The panel keeps its three lanes at every width (they are a third of the panel each) and writes each route in words under the drawing.
 - The board shares three lanes (streams, clients, group-coordinator) under one header. Under 52rem the shared lanes and the drawn tracks are dropped; every row writes its departure, arrival and Jira's choice in words.
 
+## Shared frame: ShopFlow and the Kafka demo (12 Dec 2026)
+
+ShopFlow (`#project`) and the recorded Kafka demo (`#home`, `#review-cards`, `#tickets`, `#proposal`, `#history`, `#agent`) are one product with one promise: **a person's decision becomes a test that can block a change**. In ShopFlow the test can block a routing rule; in Kafka it can block a new version of the AI router. The Kafka home says so in its lead and names the ShopFlow demo.
+
+- Ground: `--taste-ground` cream on `html` and `body`, so the page is cream before the script paints (no orange flash). No desk colour, ring binding, dot grid, framed sheet or hard shadow; `--hard` is transparent. Orange survives only as the pencil's eraser.
+- Bar: cotton, a 1px `rule-2` hairline under it, 64px. "Takeover" in Gochi Hand with the pencil, then a mono context after a hairline: "Sample project SHOP" / "Jira project KEY" on the project page, "Recorded demo Kafka" on the Kafka pages.
+- The way across: one `.project-switch` link, mono, underlined. From the project: "Kafka demo →". From Kafka: "← ShopFlow demo" (public build), "← Jira project KEY" (Forge), "About Jira integration" (no project). Built by `barContext` / `switchLink` in `workspace.ts`. Under 640px the Kafka context and pencil hide so the way back keeps its row.
+- Kafka nav: plain Gochi Hand words; the current page is yellow (`--taste-accent`) with an ink frame, like the pressed "To review" filter. No per-tab colours.
+- Titles: page titles are hand-written (welcome, page heads, verdict, session end, ticket page); ticket titles stay in the body face. Gochi Hand uses `font-display: block` so titles never swap face after load.
+- Accent: yellow is the one accent (highlighted word, current tab, margin note, "To review"). Mint and lilac stay inside the robot sketch only.
+- Kafka home facts, between two ink rules: "To review" (`N of 49` past tickets where the AI and the person disagree), "Results" (recorded date and model, Skill A 37/49 and Skill B 39/49, "no AI runs on this page"; with the local model, says replays run on this computer), "Your data" (kept in this browser, apart from ShopFlow and Jira). Numbers come from `routing-data.ts`, never typed.
+
 ## Jira project page (#project)
 
-Inside Jira the page runs with `layout: blank` (manifest), so it owns the whole viewport and Jira adds no title. It reads as a product page, not the notebook: the Kafka demo's desk background, ring binding, centred 1180px sheet and hard shadows are dropped on this route only (scoped with `:has(main[data-key="project"])` in `project-view.css`).
+Inside Jira the page runs with `layout: blank` (manifest), so it owns the whole viewport and Jira adds no title. It reads as a product page, in the shared frame below.
 
 - Bar: "Takeover" in Gochi Hand, then "Jira project KEY" in mono after a hairline, the Kafka demo link on the right. One row down to 390px.
 - Hero: the computed title "Routing review for KEY" in Gochi Hand (40–64px), one lead sentence under it. No max-width on the page; padding `clamp(20px, 4vw, 64px)`.

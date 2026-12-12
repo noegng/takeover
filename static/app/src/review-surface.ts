@@ -103,18 +103,26 @@ export const agentSketch = `<svg class="agent-sketch" aria-hidden="true" viewBox
   <path d="M37 44v7m39-9v7" stroke-width="6"/><path d="M48 57q9 9 18-1"/>
   <path d="m100 22 6-10m1 16 11-4M29 17l-5-6"/></g></svg>`;
 
+const recordedDay = new Date(recordedRouting.recordedOn).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const total = recordedRouting.cases.length;
+const matched = (i: number) => recordedRouting.cases.filter(c => c.answers[i] === c.jira).length;
+
+/** First Kafka page: the promise shared with ShopFlow, then what is recorded, what is left and where decisions are kept. */
 export function homePage(pending: number, started: boolean, local: boolean) {
   const action = !pending ? 'Compare versions' : started ? 'Resume review' : 'Start reviewing';
-  const progress = pending ? `${pending} ticket${pending === 1 ? '' : 's'} left to review` : 'All disagreements reviewed';
+  const progress = pending ? `${pending} of ${total} tickets to review` : 'All disagreements reviewed';
+  const results = local
+    ? `Skill A and Skill B were recorded on ${recordedDay} with ${recordedRouting.model}. A rule you write here is replayed by the local model on this computer.`
+    : `Recorded on ${recordedDay} with ${recordedRouting.model}: Skill A matched ${matched(0)}/${total} Jira decisions, Skill B ${matched(1)}/${total}. Compare recorded versions here; no AI runs on this page.`;
   return `<section class="welcome">
     <div class="welcome-copy">
-      <h1 id="ws-title" tabindex="-1">Teach your AI where to send <em>Jira tickets.</em></h1>
-      <p>Your AI picks a team for each ticket. When it disagrees with the person who handled it, you decide who should take it.</p>
-      <ol>
-        <li><strong>Pick a team.</strong> Swipe or tap, then explain why. Skip any ticket you’re unsure about.</li>
-        <li><strong>Turn your choice into a test.</strong> Every new version must respect your saved decisions.</li>
-        <li><strong>Check the impact.</strong> ${local ? 'Try a rule on 49 past tickets' : 'Compare recorded versions on 49 past tickets'} before you approve a change.</li>
-      </ol>
+      <h1 id="ws-title" tabindex="-1">Your decision becomes <em>a test.</em></h1>
+      <p>Same promise as the ShopFlow demo. There, the test can block a routing rule. Here, it can block a new version of an AI that routes Kafka tickets.</p>
+      <dl class="welcome-facts">
+        <div><dt>To review</dt><dd>${pending ? `<strong>${pending} of ${total}</strong> past tickets: the AI and the person who routed them disagree.` : `All ${total} past tickets reviewed.`}</dd></div>
+        <div><dt>Results</dt><dd>${results}</dd></div>
+        <div><dt>Your data</dt><dd>Decisions stay in this browser, apart from ShopFlow and from Jira.</dd></div>
+      </dl>
       <div class="welcome-start"><a class="btn btn-ink" href="#${pending ? 'review-cards' : 'proposal'}">${action} ${icon('arrow')}</a><span>${progress}</span></div>
     </div>
     <aside class="sample" aria-label="Example from Kafka">

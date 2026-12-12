@@ -71,3 +71,15 @@ test('home explains the human decision and adapts to progress and replay availab
   assert.match(homePage(7,true,true), /Resume review/);
   assert.match(homePage(0,true,false), /href="#proposal">Compare versions/);
 });
+
+test('home shares the ShopFlow promise and states what is recorded, left and kept apart', () => {
+  const fresh = homePage(12, false, false);
+  assert.match(fresh, /Your decision becomes <em>a test/);
+  assert.match(fresh, /ShopFlow demo\. There, the test can block a routing rule\. Here, it can block a new version of an AI/);
+  assert.match(fresh, /<strong>12 of 49<\/strong> past tickets/);
+  assert.match(fresh, /12 of 49 tickets to review/);
+  assert.match(fresh, /Skill A matched 37\/49 Jira decisions, Skill B 39\/49/);
+  assert.match(fresh, /no AI runs on this page/);
+  assert.match(fresh, /stay in this browser, apart from ShopFlow and from Jira/);
+  assert.doesNotMatch(homePage(12, false, true), /no AI runs/);
+});
