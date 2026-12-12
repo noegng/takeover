@@ -1,6 +1,6 @@
 # Architecture
 
-How Takeover answers "does this rule or agent version respect the decisions we already made?", and which code does what. For what has been checked on a live Jira site, see [VERIFICATION.md](VERIFICATION.md).
+How Takeover answers "which decision of your team will this improvement break?", and which code does what. The ShopFlow project page asks it of a routing rule; the Kafka exercise asks it of a recorded agent version. For what has been checked on a live Jira site, see [VERIFICATION.md](VERIFICATION.md). Recommendations and pause run on the public demo and in local tests; they have not been seen on Forge.
 
 ## The loop
 
@@ -8,7 +8,7 @@ How Takeover answers "does this rule or agent version respect the decisions we a
 2. **Decide.** A reviewer answers "is Jira right, or should another team own this?". The answer and a reason are stored as one shared test per project and ticket (Forge KVS).
 3. **Suggest.** When two corrections move tickets from the same component to the same new one and their titles share a word, a rule is proposed from a template. The reviewer can edit its keyword or phrase and its destination.
 4. **Measure.** The rule's literal words are applied to the historical titles. Only matching tickets count. For each one the table says whether the rule fixes it, already agrees, changes a decision recorded in Jira, or contradicts a shared test. No model runs.
-5. **Approve or reject.** The server repeats the measurement before it records a decision. A contradicted or unmeasured shared test blocks approval, and so does a shared test of the project that the caller cannot read with their own Jira access (the message does not reveal how many, which ticket or why). Rejection stays possible. Changing a Jira reference requires a reason. The rule, counts and reason are visible to everyone with project access, so reasons must not contain restricted details.
+5. **Approve or reject.** The server repeats the measurement before it records a decision. A contradicted or unmeasured shared test blocks approval, and so does a shared test of the project that the caller cannot read with their own Jira access (the message does not reveal how many, which ticket or why). Rejection stays possible. Changing a Jira reference requires a reason. The rule, counts and reason are visible to everyone with project access, so reasons must not contain restricted details. In the published versions any user with project access can approve; see [Governance](#governance-local-not-yet-published) for the local change.
 
 ## Recommendations
 
@@ -19,7 +19,23 @@ Each new approval records a decision and activates a rule in the same Forge KVS 
 - **Ask Rovo** which component should handle a ticket by key, or provide a proposed component for a verdict. The action invokes the same resolver as the page. Supplying an empty or invalid component gives a refusal. Omit it to request advice.
 - **Review a conflict** when matching terms point to different teams or a rule targets a removed component. Takeover recommends no team. Before approval the report lists unprotected historical tickets where the proposed term and another active term disagree. This warning only covers the measured titles. A saved test that the proposal contradicts still blocks approval.
 
-The measurement revision includes active rules, so an intervening change requires a new measurement. Concurrent approvals for a term are ordered by server timestamp and then activation ID. Reads of the active list use KVS queries. Visibility immediately after a write remains to be verified on Forge. Project access is required, with no separate approver role.
+The measurement revision includes active rules, so an intervening change requires a new measurement. Concurrent approvals for a term are ordered by server timestamp and then activation ID. Reads of the active list use KVS queries. Visibility immediately after a write remains to be verified on Forge. In the published versions, project access is enough to approve or pause, with no separate approver role.
+
+## Governance (local, not yet published)
+
+The local build adds roles on top of the loop. It is not on the public demo or on Forge, and it has been checked with simulated Jira rights only.
+
+| Action | Who can do it |
+|---|---|
+| Add a shared test on a ticket that has none, measure a proposed rule | Any user with project access |
+| Approve or reject a rule, pause an active rule | Jira administrator of the project |
+| Replace an existing shared test, retire one on a ticket the administrator can open | Jira administrator of the project |
+
+The server asks Jira, as the caller, for `ADMINISTER_PROJECTS` on every governed call (`/rest/api/3/mypermissions`). Any unclear answer counts as no.
+
+A test on a ticket nobody can open anymore (restricted, moved or deleted) cannot be retired: the server refuses it as inaccessible and keeps the test, so it still blocks approvals. Removing such a test needs a decision outside the app and remains open.
+
+Each governed change (save, approve, reject, pause, retire) writes an audit record. The rule history and a folded “Recent activity” list show the action, a short detail and the author as `Member` plus six hexadecimal characters, to everyone with project access. The stored detail of a test change is neutral (“Test saved”, “Test retired”); its ticket, component and, for a retirement, reason stay server-side, and the list shows the component only to a reader who can open that ticket now. Ticket keys, titles and reasons are never listed; only the 20 most recent entries are returned. The pseudonym is the start of a SHA-256 of `["actor", project id, per-project secret, account ID]`, where the secret is random, created once per project (first writer wins) and kept in Forge secret storage (`pseudonymKey` in `src/index.js`); it is never returned to a page. It is stable for one person within one project and differs across projects; knowing an account ID is not enough to recompute it, but the app can. It hides the Jira name from the list; it does not make the author anonymous.
 
 ## Inside Jira
 
@@ -38,6 +54,8 @@ Forge KVS (shared tests, rule decisions, active and paused rules)
 
 Rovo action check-team-decision (src/rovo.mjs) ──► the same project.mjs verdict
 ```
+
+The Rovo action, its inputs and answers: [ROVO.md](ROVO.md).
 
 | Module | Role |
 |---|---|

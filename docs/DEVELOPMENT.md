@@ -13,7 +13,7 @@ npm run check           # TypeScript, frontend tests, production build into stat
 npm run dev -- --host 127.0.0.1
 ```
 
-Open the address Vite prints. The Kafka walkthrough is in the [README](../README.md#try-it-in-two-minutes) (step 5) and in [static/app/README.md](../static/app/README.md). The tests use bundled reference data. The optional browser checks need a local Chrome executable.
+Open the address Vite prints. The Kafka walkthrough is in the [README](../README.md#try-it-in-three-minutes) (step 7) and in [static/app/README.md](../static/app/README.md). The tests use bundled reference data. The optional browser checks need a local Chrome executable.
 
 To see the Jira project page without Forge, open the dev server with `?fake-jira`: a development-only route runs the real project resolver against a fake SHOP project. Use `?fake-jira=empty` to preview onboarding and `?fake-jira=error` to check a refused read. These flags are absent from `vite build`.
 
@@ -30,7 +30,10 @@ Serve only `dist/public/` over HTTPS. The demo uses an in-memory project and the
 
 | Command | Needs | Writes |
 |---|---|---|
-| `npm test` (root), `npm run check` (`static/app`) | nothing | `static/app/dist/` (build) |
+| `npm test` (root) | nothing | nothing |
+| `npm run check` (`static/app`) | `static/app` dependencies | `static/app/dist/` (build) |
+| `node scripts/verify-rovo.mjs` | nothing, no network | nothing; prints each prompt of [ROVO.md](ROVO.md) and the line the action returns |
+| `node scripts/measure-impact.mjs` (`--json`) | nothing, no network | nothing; prints the figures of [IMPACT.md](IMPACT.md) |
 | `npm run setup -- --app-id <ari>` | a real Forge app id | `manifest.yml` at the root (git-ignored) |
 | `npm run setup -- --prepare-registration` | nothing, no network | an unregistered, git-ignored `manifest.yml` without app id or LLM module; keeps an existing manifest |
 | `npm run build:public` | `static/app` dependencies | `dist/public/` |
@@ -56,6 +59,6 @@ Billed model calls are off. The resolver refuses them (`billing_disabled`) unles
 
 ## Tests
 
-- `npm test` (root): replay engine, Jira reader, masking, project service, shared-test access between two simulated users, Rovo action, Graph context, resolver, Forge wiring, manifest and setup script. Fakes only.
+- `npm test` (root): replay engine, Jira reader, masking, project service, shared-test access between two simulated users, governance (administrator roles, keyed pseudonym, test retirement, audit visibility), active rules, Rovo action and the quotes in `docs/ROVO.md`, impact figures, Graph context, resolver, Forge wiring, manifest and setup script. Fakes only. Run a single file with `node --test test/<name>.test.mjs`.
 - `npm test` in `static/app`: decision engine, workspace view, review deck, coaching, proposal routes (fake model), provenance of the recorded data against `fixtures/provenance/`.
 - Browser checks: `check:public` (static bundle) and `check:project` (project page). Both need `CHROME_PATH`.
