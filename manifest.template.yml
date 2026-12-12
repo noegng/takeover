@@ -4,6 +4,7 @@ modules:
   jira:projectPage:
     - key: skill-replay-project-page
       title: Takeover
+      layout: blank
       resource: app
       resolver:
         function: resolver

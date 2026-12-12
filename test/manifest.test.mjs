@@ -35,6 +35,12 @@ test('the template wires a project page, its resolver, the LLM module and a read
   assert.ok(!/external:|fetch:|egress/.test(TEMPLATE), 'no outbound network is declared');
 });
 
+test('the project page fills the viewport without Jira controls, in the template and the rendered manifest', () => {
+  const page = /^  jira:projectPage:\n((?:    [^\n]*\n)+)/m.exec(TEMPLATE)?.[1] ?? '';
+  assert.match(page, /^      layout: blank\n/m);
+  assert.match(renderManifest(takeoverTemplate(TEMPLATE), ID), /title: Takeover\n      layout: blank\n/);
+});
+
 test('rendering fills the id once and leaves nothing else changed', () => {
   const out = renderManifest(TEMPLATE, ID);
   assert.ok(out.includes(`id: '${ID}'`));
