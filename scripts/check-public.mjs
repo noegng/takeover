@@ -27,6 +27,7 @@ try {
   assert.match(await page.evaluate(() => document.body.innerText), /Sample tickets/i);
   assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /read from Jira with your permissions/i);
   for (const n of [1, 2, 3]) {
+    assert.equal(await page.$eval('.loop-row', row => row.dataset.key), 'SHOP-' + n);
     const action = n === 1 ? 'keep' : 'correct';
     await page.click('[data-act="loop-' + action + '"][data-key="SHOP-' + n + '"]');
     if (n !== 1) await page.click('label:has([name="loop-team"][value="Payments"])');

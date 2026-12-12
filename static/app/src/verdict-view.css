@@ -72,3 +72,6 @@ header.verdict.is-better { border-top-color: var(--color-fixed); }
 }
 .verdict-example a:hover { text-decoration-thickness: 2px; }
 .verdict-example a:active { opacity: 0.7; }
+
+/* The ticket key sits on its own line so the title wraps evenly at phone widths. */
+.ws .verdict-example > a.fig { display: flex; width: fit-content; }

@@ -226,6 +226,8 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     const d = state.data;
     if (!d) return '';
     const rows = d.decisions.filter((x) => state.filter === 'all' || statusOf(x) === state.filter);
+    // Follow the guided demo in ticket order. Jira keeps its most recently updated tickets first.
+    if (demo) rows.sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }));
     const empty = d.decisions.length === 0
       ? `<p>No ticket of ${project} has a component yet, so there is no routing decision to review. Set a component on a ticket in Jira, then refresh.</p>`
       : `<p>No decision in this view.</p>`;
@@ -242,8 +244,8 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   <p class="loop-meta">Jira: <strong>${team(x.jira)}</strong> · ${when}</p>
   ${verdict}
   ${open ? formView(x, d.teams) : `<div class="loop-actions">
-    ${x.jira && x.test?.team !== x.jira ? `<button type="button" class="btn btn-card" data-act="loop-keep" data-key="${esc(x.key)}">Jira is right</button>` : ''}
-    <button type="button" class="btn btn-card" data-act="loop-correct" data-key="${esc(x.key)}">${x.test ? 'Change' : 'Correct'}</button>
+    ${x.jira && x.test?.team !== x.jira ? `<button type="button" class="btn btn-card" data-act="loop-keep" data-key="${esc(x.key)}" aria-label="Jira is right for ${esc(x.key)}">Jira is right</button>` : ''}
+    <button type="button" class="btn btn-card" data-act="loop-correct" data-key="${esc(x.key)}" aria-label="${x.test ? 'Change' : 'Correct'} ${esc(x.key)}">${x.test ? 'Change' : 'Correct'}</button>
   </div>`}
 </li>`;
     }).join('');
@@ -484,7 +486,13 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       case 'loop-filter': state.filter = (data.filter as Filter) ?? 'todo'; state.open = null; drawHead(); drawList(); focus(`[data-filter="${state.filter}"]`); break;
       case 'loop-keep': openRow(data.key ?? '', true); break;
       case 'loop-correct': openRow(data.key ?? '', false); break;
-      case 'loop-cancel': state.open = null; drawList(); break;
+      case 'loop-cancel': {
+        const key = state.open;
+        state.open = null;
+        drawList();
+        if (key) focus(`[data-act="loop-correct"][data-key="${key}"]`);
+        break;
+      }
       case 'loop-reason': state.reason = data.reason ?? ''; drawList(); focus('#lp-reason'); break;
       case 'loop-pattern': {
         const p = state.data?.patterns[Number(data.index)];

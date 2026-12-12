@@ -148,7 +148,7 @@ try {
   await demo.click('[data-side=jira]');
   await shot(demo,'08-reason','.coach-chip');
   await demo.click('.coach-chip');
-  await demo.click('a[href="#review"]');
+  await demo.click('a[href="#proposal"]');
   await demo.waitForSelector('.verdict-main');
   await shot(demo,'09-score');
   await demo.click('a[href="#KAFKA-21244"]');

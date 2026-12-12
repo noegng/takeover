@@ -1,7 +1,7 @@
 import { teamName } from './teams.ts';
 import { previousDecision } from './decision.ts';
 import { ticketGuide } from './ticket-guide.ts';
-// The verdict on a replayed proposal, read first on #review: what the change does, the proof, the limits, one example.
+// The verdict on a replayed proposal, read first on #proposal: what the change does, the proof, the limits, one example.
 // Pure: draws the controller's ViewModel; `jump` reuses the workspace handler that focuses the decision.
 import { recordedCase } from './routing-data.ts';
 import type { Report, ViewModel } from './takeover-types.ts';
@@ -124,7 +124,7 @@ export function verdictView(vm: ViewModel): string {
   ${earlier(vm, r, to)}
   <div class="verdict-foot">
     <p class="verdict-limits">Limits: ${r.total} recorded tickets only. The reference is the team chosen in Jira, or your correction, and it can be wrong.</p>
-    <a class="btn btn-ink" href="#review" data-act="jump">Go to decision</a>
+    <a class="btn btn-ink" href="#proposal" data-act="jump">Go to decision</a>
   </div>
 </header>`;
 }

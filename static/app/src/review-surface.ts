@@ -86,7 +86,7 @@ export function marginNote(state: AgentState) {
     ? `${count} saved test${count === 1 ? '' : 's'}. New rules must pass ${count === 1 ? 'it' : 'them all'}.`
     : 'Your first test starts with one saved choice.';
   return `<aside class="margin-note"><p>${message}</p>
-    <a href="#review">Compare versions ${icon('arrow')}</a></aside>`;
+    <a href="#proposal">Compare versions ${icon('arrow')}</a></aside>`;
 }
 
 export const penSketch = `<svg class="pen-sketch" aria-hidden="true" viewBox="0 0 124 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
@@ -115,14 +115,14 @@ export function homePage(pending: number, started: boolean, local: boolean) {
         <li><strong>Turn your choice into a test.</strong> Every new version must respect your saved decisions.</li>
         <li><strong>Check the impact.</strong> ${local ? 'Try a rule on 49 past tickets' : 'Compare recorded versions on 49 past tickets'} before you approve a change.</li>
       </ol>
-      <div class="welcome-start"><a class="btn btn-ink" href="#${pending ? 'cards' : 'review'}">${action} ${icon('arrow')}</a><span>${progress}</span></div>
+      <div class="welcome-start"><a class="btn btn-ink" href="#${pending ? 'review-cards' : 'proposal'}">${action} ${icon('arrow')}</a><span>${progress}</span></div>
     </div>
     <aside class="sample" aria-label="Example from Kafka">
       <div class="sample-label">${agentSketch} A real example</div>
       <div class="sample-paper">
         <span class="fig">KAFKA-21298 · Bug</span>
         <h2>${escape(ticketGuide('KAFKA-21298').plain)}</h2>
-        <dl><div><dt>AI version A</dt><dd>Group Coordinator</dd></div><div><dt>Jira reviewer</dt><dd>Streams</dd></div></dl>
+        <dl><div><dt>AI, Skill A</dt><dd>Group Coordinator</dd></div><div><dt>Jira reviewer</dt><dd>Streams</dd></div></dl>
         <p>If you choose Streams, a future version that picks Group Coordinator for this ticket will be blocked.</p>
       </div>
       <p class="sample-note">You decide. Jira stays unchanged.</p>

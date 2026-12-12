@@ -116,6 +116,10 @@ test('ticket navigation keeps the source view and the filtered queue', () => {
   assert.equal(ticketOrigin('#history', 'inbox'), 'history');
   assert.equal(ticketOrigin('#KAFKA-21298', 'review'), 'review');
   assert.equal(ticketOrigin('#cards', 'inbox'), 'cards');
+  assert.equal(ticketOrigin('#review', 'cards'), 'review');
+  assert.equal(ticketOrigin('#review-cards', 'inbox'), 'cards');
+  assert.equal(ticketOrigin('#proposal', 'cards'), 'review');
+  assert.equal(ticketOrigin('#tickets', 'cards'), 'inbox');
   const state = initialState();
   assert.equal(nextInQueue(state, 'KAFKA-21298', 'KAFKA-21298', 'all'), undefined);
   assert.equal(nextInQueue(state, 'KAFKA-21298', 'KAFKA-21591', 'pending'), 'KAFKA-21591');

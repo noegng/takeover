@@ -39,7 +39,7 @@ async function start() {
   const dispatch = (action: SessionAction) => { void act(action); };
   const showRecovery = mountRecoveryPanel(root, (step) => {
     if (step === 'dismiss' && !window.confirm('Delete the recovery copy from this tab? Shared decisions will stay unchanged.')) return;
-    if (step === 'review' || step === 'resume' || step === 'restore-draft') location.hash = 'review';
+    if (step === 'review' || step === 'resume' || step === 'restore-draft') location.hash = 'proposal';
     dispatch(stepAction(step));
   });
   const act = createSession(shared.store, (view) => {

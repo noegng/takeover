@@ -104,7 +104,7 @@ function offlineView(): string {
   return `<section class="project project-offline" aria-labelledby="ws-title">
   <h1 id="ws-title" tabindex="-1">Project tests work only inside Jira</h1>
   <p>Open Takeover in an installed Jira project to review routing decisions with your team. You can try the same review process here with recorded Kafka tickets. Your choices stay in this browser.</p>
-  <p><a class="btn btn-ink" href="#cards">Back to the ticket cards</a></p>
+  <p><a class="btn btn-ink" href="#review-cards">Back to the ticket cards</a></p>
 </section>`;
 }
 

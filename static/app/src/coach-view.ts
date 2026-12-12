@@ -42,7 +42,7 @@ export function coachCard(idea: NonNullable<ReturnType<typeof lesson>>, local: b
     <figure class="coach-rule"><figcaption>Proposed instruction</figcaption><p>${esc(rule)}</p></figure>
     <p class="coach-evidence">Check the impact on past tickets. Your agent stays unchanged until you approve.</p>
     <div class="coach-actions">
-      ${local ? '<button type="button" class="btn btn-ink" data-act="test-pattern">Test this rule on 49 tickets</button>' : '<p>Testing this rule requires the local model. You can compare earlier versions against your saved tests here.</p><a class="btn btn-ink" href="#review">Compare recorded versions</a>'}
+      ${local ? '<button type="button" class="btn btn-ink" data-act="test-pattern">Test this rule on 49 tickets</button>' : '<p>Testing this rule requires the local model. You can compare earlier versions against your saved tests here.</p><a class="btn btn-ink" href="#proposal">Compare recorded versions</a>'}
       <button type="button" class="text-btn" data-act="continue-session">Back to review</button>
     </div>
   </aside>`;
@@ -51,8 +51,8 @@ export function coachCard(idea: NonNullable<ReturnType<typeof lesson>>, local: b
 /** End of a session: what was taught, and the next step. */
 export function sessionEnd(done: number, remaining: number, counts: import('./coaching.ts').SessionSummary): string {
   const next = remaining > 0
-    ? `<button type="button" class="btn btn-ink" data-act="next-session">Start the next session</button><a class="text-btn" href="#review">Review agent changes</a>`
-    : `<a class="btn btn-ink" href="#review">Review agent changes</a>`;
+    ? `<button type="button" class="btn btn-ink" data-act="next-session">Start the next session</button><a class="text-btn" href="#proposal">Review agent changes</a>`
+    : `<a class="btn btn-ink" href="#proposal">Review agent changes</a>`;
   return `<section class="coach-end">
     <h1 id="ws-title" tabindex="-1">${done ? `You saved ${plural(done, 'decision')}` : 'Session finished'}</h1>
     <p>${counts.toJira.length} matched Jira · ${counts.keptAgent.length} kept the agent’s choice · ${counts.other.length} chose another team</p>

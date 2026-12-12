@@ -169,8 +169,21 @@ export function guide(vm: ViewModel, text: string): Guide {
 const originNames = { inbox: 'tickets', review: 'proposal', cards: 'review', agent: 'agent', history: 'history' };
 type TicketOrigin = keyof typeof originNames;
 
+// Preserve links from earlier releases, where #review opened the proposal.
+function pageId(hash: string) {
+  const part = hash.slice(1);
+  if (part === 'review-cards') return 'cards';
+  if (part === 'proposal') return 'review';
+  if (part === 'tickets') return 'inbox';
+  return part;
+}
+
+function pageSlug(id: TicketOrigin) {
+  return id === 'cards' ? 'review-cards' : originNames[id];
+}
+
 export function ticketOrigin(hash: string, previous: TicketOrigin): TicketOrigin {
-  const page = hash.slice(1);
+  const page = pageId(hash);
   if (CASE.has(page)) return previous;
   if (!page) return 'cards';
   return Object.hasOwn(originNames, page) ? page as TicketOrigin : 'inbox';
@@ -387,7 +400,8 @@ function cards(ui: Ui): string {
     </form>` : '';
   return `<div class="studio"><section class="deck">
     ${header}
-    <p class="review-hint"${undo ? ' role="status"' : ''}>${undo ? `Saved test · ${esc(deck.last)} → ${esc(teamName(state.corrections.find(c => c.issueKey === deck.last)!.team))}. Future versions must match.` : 'Your AI and Jira disagree. Pick the right team to test future AI updates. Jira stays unchanged.'}</p>
+    <p class="review-hint" role="status">${undo ? `Saved test: ${esc(deck.last)} goes to ${esc(teamName(state.corrections.find(c => c.issueKey === deck.last)!.team))}. Future versions must match.` : ''}</p>
+    ${undo ? '' : '<p class="review-hint">Your AI and Jira disagree. Pick the right team to test future AI updates. Jira stays unchanged.</p>'}
     <article class="swipe-card" data-key="${key}"${!deck.choice && !busy ? ' data-swipe' : ''}>
       <div class="card-id"><a href="#${key}">${icon(ticket.input.issueType === 'Bug' ? 'bug' : 'ticket')}${key}</a>
         <span>${esc(ticket.input.issueType)} / ${day(ticket.cutoff)}</span></div>
@@ -404,7 +418,7 @@ function cards(ui: Ui): string {
 }
 
 function route() {
-  const part = location.hash.slice(1);
+  const part = pageId(location.hash);
   if (part === 'project' || part === 'home') return part;
   if (!part || part === 'cards') return 'cards';
   if (CASE.has(part)) return 'ticket';
@@ -419,8 +433,8 @@ function view(ui: Ui): string {
   const pending = ticketsFor(vm.state, '', 'pending');
   const started = !!(vm.state.corrections.length || vm.state.history.length || vm.examples?.length || ui.text !== (vm.candidate?.skill ?? active.skill));
   const page = !location.hash && !started ? 'home' : route();
-  const nav = (id: string, label: string) =>
-    `<a href="#${id}"${(page === 'ticket' ? ui.returnTo : page) === id ? ' aria-current="page"' : ''}>${label}</a>`;
+  const nav = (id: TicketOrigin, label: string) =>
+    `<a href="#${pageSlug(id)}"${(page === 'ticket' ? ui.returnTo : page) === id ? ' aria-current="page"' : ''}>${label}</a>`;
   const heading = (title: string, detail: string) => `<header class="page-head">
     <h1 tabindex="-1" id="ws-title">${esc(title)}</h1><p>${esc(detail)}</p></header>`;
   let content = '';
@@ -440,11 +454,11 @@ function view(ui: Ui): string {
       : index >= 0 ? changes[index + 1]?.issueKey : undefined;
     const back = 'Back to ' + originNames[ui.returnTo];
     content = `<div class="single ticket-page">
-      <a class="back" href="#${ui.returnTo}">← ${back}</a>
+      <a class="back" href="#${pageSlug(ui.returnTo)}">← ${back}</a>
       ${caseSection(ui)}
       <div class="follow-up">
-        ${next ? `<a class="btn btn-ink" href="#${next}">Next ticket</a>` : `<a class="btn btn-ink" href="#${ui.returnTo}">${back}</a>`}
-        ${ui.returnTo !== 'review' && vm.state.corrections.some(c => c.issueKey === ui.selected) ? '<a href="#review">Check agent changes</a>' : ''}
+        ${next ? `<a class="btn btn-ink" href="#${next}">Next ticket</a>` : `<a class="btn btn-ink" href="#${pageSlug(ui.returnTo)}">${back}</a>`}
+        ${ui.returnTo !== 'review' && vm.state.corrections.some(c => c.issueKey === ui.selected) ? '<a href="#proposal">Check agent changes</a>' : ''}
       </div></div>`;
   } else if (page === 'review') {
     const ready = vm.candidate && ui.text === vm.candidate.skill && !vm.busy;
@@ -456,12 +470,12 @@ function view(ui: Ui): string {
       </div>`;
   } else if (page === 'history') {
     content = `<div class="single">${heading('Decision history', 'See what changed, when you decided and why.')}
-      <a class="btn btn-ink" href="#cards">Return to review</a>${historySection(ui)}<a href="#review">Review a proposal</a></div>`;
+      <a class="btn btn-ink" href="#review-cards">Return to review</a>${historySection(ui)}<a href="#proposal">Review a proposal</a></div>`;
   } else {
     content = `<div class="single">${heading('Kafka routing agent', versionName(active) + ' is active in this browser.')}
       ${progressSummary(vm.state)}
       <section class="sheet stock"><h2>Current instructions</h2><p class="instructions">${esc(active.skill)}</p>
-      <a class="btn btn-ink" href="#review">Review changes</a></section>
+      <a class="btn btn-ink" href="#proposal">Review changes</a></section>
       <div id="agent-tools" data-key="${esc(active.id)}"></div>
       ${memorySection(ui)}
       <section class="settings"><h2>Workspace settings</h2>
@@ -474,14 +488,14 @@ function view(ui: Ui): string {
   <a class="skip-main" href="#main-content" data-act="skip-main">Skip to content</a>
   <header class="bar"><div class="container bar-row">
     <div class="brand-group"><a class="brand" href="#home" aria-label="Takeover home"${page === 'home' ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
-      ${page === 'project' ? (ui.project.key ? `<span class="bar-context">${import.meta.env.MODE === 'demo' ? 'Sample project' : 'Jira project'} <strong>${esc(ui.project.key)}</strong></span>` : '') : `<a class="project-switch" href="#project">${ui.project.key ? (import.meta.env.MODE === 'demo' ? 'Demo · ' : 'Jira · ') + esc(ui.project.key) : 'About Jira integration'}</a>`}
+      ${page === 'project' ? (ui.project.key ? `<span class="bar-context">${import.meta.env.MODE === 'demo' ? 'Sample project' : 'Jira project'} <strong>${esc(ui.project.key)}</strong></span>` : '') : `<a class="project-switch" href="#project">${!ui.project.key ? 'About Jira integration' : import.meta.env.MODE === 'demo' ? 'ShopFlow demo' : 'Jira project · ' + esc(ui.project.key)}</a>`}
     </div>
-    ${page === 'project' ? '<a class="project-switch" href="#home">Kafka demo →</a>' : `<nav aria-label="Kafka demo">${nav('cards','Review')}${nav('inbox','Tickets')}${nav('review','Proposal')}${nav('history','History')}${nav('agent','Agent')}</nav>`}
+    ${page === 'project' ? '<a class="project-switch" href="#home">Kafka demo&nbsp;<span aria-hidden="true">→</span></a>' : `<nav aria-label="Kafka demo">${nav('cards','Review')}${nav('inbox','Tickets')}${nav('review','Proposal')}${nav('history','History')}${nav('agent','Agent')}</nav>`}
   </div></header>
   <main id="main-content" tabindex="-1" class="container daily ${page === 'cards' ? 'cards-page' : ''}" data-key="${page}">
     <div aria-live="polite">${page === 'project' ? '' : ui.confirmReset ? '<p class="notice">Press Confirm reset within 12 seconds to clear local decisions and drafts.</p>' : ''}${page !== 'project' && vm.notice && !vm.notice.startsWith('Saved. Future proposals') && (page !== 'cards' || vm.notice.startsWith('Storage')) ? `<p class="notice">${esc(vm.notice)}</p>` : ''}</div>
     <div role="alert" tabindex="-1">${page !== 'project' && vm.error ? `<p class="error">${esc(vm.error)}</p>` : ''}</div>
-    ${vm.busy && page !== 'review' ? '<a href="#review" class="jump">Work in progress · View or stop</a>' : ''}
+    ${vm.busy && page !== 'review' ? '<a href="#proposal" class="jump">Work in progress · View or stop</a>' : ''}
     ${content}
   </main>`;
 }
@@ -527,7 +541,7 @@ function inbox(ui: Ui, count: number) {
     <div class="filters" role="group" aria-label="Ticket status">${tab('pending','To review',count)}${tab('protected','Saved tests',state.corrections.length)}${tab('all','All',TOTAL)}</div>
     <input id="ticket-search" type="search" aria-label="Search tickets" placeholder="Search by title, key or team" value="${esc(ui.query)}">
   </div>
-  ${edited || state.corrections.length || state.history.length ? `<a class="resume" href="#review">${edited ? 'Continue your draft' : candidate ? 'Review the proposed change' : 'Check a new change'} →</a>` : ''}
+  ${edited || state.corrections.length || state.history.length ? `<a class="resume" href="#proposal">${edited ? 'Continue your draft' : candidate ? 'Review the proposed change' : 'Check a new change'} →</a>` : ''}
   <span class="visually-hidden" role="status">${results.length} tickets</span>
   ${first ? `<ul class="queue">${rows}</ul>` : `<div class="zero"><p>${empty}</p><button class="text-btn" data-act="clear">${ui.query && ui.filter !== 'all' ? 'Search all tickets' : 'Show all tickets'}</button></div>`}`;
 }
@@ -616,7 +630,7 @@ function proposalSection(ui: Ui, g: Guide): string {
   const loaded = candidate?.source === 'recorded' ? candidate.id : null;
   const versions = (['A', 'B', 'C'] as const).map((id) => {
     const isActive = state.active.source === 'recorded' && state.active.id === id;
-    return `<button class="seg" type="button" data-act="load" data-id="${id}" aria-label="Version ${id}${isActive ? ', active' : ''}" aria-pressed="${loaded === id}"${attr(isActive || !!busy, 'disabled')}${isActive ? ' title="Active agent"' : ''}>${id}</button>`;
+    return `<button class="seg" type="button" data-act="load" data-id="${id}" aria-label="Skill ${id}${isActive ? ', active' : ''}" aria-pressed="${loaded === id}" aria-disabled="${isActive || !!busy}">${id}</button>`;
   }).join('');
   const canSuggest = localAvailable && state.corrections.length > 0 && !busy;
   const canReplay = localAvailable && !busy && ui.text.trim().length > 0 && !replayed;
@@ -630,7 +644,7 @@ function proposalSection(ui: Ui, g: Guide): string {
     : '';
   const unavailable = !localAvailable
     ? `<p class="sec-note">Choose a recorded version to compare it with your active agent. Custom replays require the local model.</p>`
-    : state.corrections.length === 0 ? '<p class="sec-note"><a href="#inbox">Review a ticket</a> to generate a proposal from your decisions.</p>' : '';
+    : state.corrections.length === 0 ? '<p class="sec-note"><a href="#tickets">Review a ticket</a> to generate a proposal from your decisions.</p>' : '';
   const editor = `<div class="editor" id="editor"${attr(!ui.editing, 'hidden')}><label class="visually-hidden" for="skill-text">Instructions</label><textarea id="skill-text" name="skill" rows="9" spellcheck="true"${attr(!!busy, 'readonly')}>${esc(ui.text)}</textarea></div>`;
   return `<section id="proposal" class="sheet stock" aria-labelledby="proposal-title">
   <div class="sheet-head">
@@ -730,10 +744,10 @@ function decisionSection(ui: Ui, g: Guide, gate: DecisionGate): string {
   <p class="decision-sum">${summary}</p>
   ${block ? `<p class="blocker${report?.conflicts.length && !ui.vm.busy && candidate && ui.text === candidate.skill ? ' is-hard' : ''}" id="decision-block">${esc(block)}</p>` : ''}
   <div class="field"><label class="field-k" for="decision-reason">Reason ${gate.needsReason ? '<span class="req">required</span>' : '<span class="opt">kept in the history</span>'}</label>
-  <textarea id="decision-reason" name="reason" rows="3" placeholder="${gate.needsReason ? 'Why this loss is acceptable' : 'What you checked'}" aria-describedby="${block ? 'decision-block ' : ''}reason-hint"${attr(!candidate, 'disabled')}>${esc(reason)}</textarea>
-  <p class="hint" id="reason-hint">${gate.needsReason && report ? `Activation breaks ${report.lost.join(', ')}, which the active agent gets right.` : 'Recorded with the decision and the tests it was judged on.'}</p></div>
+  <textarea id="decision-reason" name="reason" rows="3" placeholder="${gate.needsReason ? 'Why this loss is acceptable' : 'What you checked'}" aria-describedby="${block ? 'decision-block ' : ''}reason-hint" aria-invalid="${ui.missingReason && gate.reasonMissing}"${attr(!candidate, 'disabled')}>${esc(reason)}</textarea>
+  <p class="hint" id="reason-hint">${ui.missingReason && gate.reasonMissing ? 'Enter a reason to activate. ' : ''}${gate.needsReason && report ? `Activation breaks ${report.lost.join(', ')}, which the active agent gets right.` : 'Recorded with the decision and the tests it was judged on.'}</p></div>
   <div class="decision-actions">
-    <button class="btn ${primary ? 'btn-ink' : 'btn-card'}" type="button" data-act="approve"${attr(!!gate.approve, 'disabled')}>${candidate ? `Activate ${esc(name)}` : 'Activate'}</button>
+    <button class="btn ${primary ? 'btn-ink' : 'btn-card'}" type="button" data-act="approve"${gate.reasonMissing ? ' aria-disabled="true" aria-describedby="reason-hint"' : attr(!!gate.approve, 'disabled')}>${candidate ? `Activate ${esc(name)}` : 'Activate'}</button>
     <button class="btn btn-card" type="button" data-act="reject"${attr(!!gate.reject, 'disabled')}>Reject</button>
   </div>
 </section>`;
@@ -814,7 +828,7 @@ function bind(root: HTMLElement, ui: Ui): void {
         ui.deck.dismissed.push(idea.id);
         saveRound(ui.deck);
         ui.editing = false;
-        location.hash = 'review';
+        location.hash = 'proposal';
         if (vm.localAvailable) act({ type: 'replay', skill: idea.skill });
         return;
       }
@@ -884,6 +898,7 @@ function bind(root: HTMLElement, ui: Ui): void {
         ui.focus = '#correction-reason';
         return paint(root, ui);
       case 'load':
+        if (el.getAttribute('aria-disabled') === 'true') return;
         if (ui.text !== (vm.candidate?.skill ?? vm.state.active.skill) && !window.confirm('Replace your draft with this recording?')) return;
         ui.editing = false;
         act({ type: 'load', id: el.dataset.id as 'A' | 'B' | 'C' });
@@ -916,6 +931,13 @@ function bind(root: HTMLElement, ui: Ui): void {
         ui.focus = '#proposal-title';
         return act({ type: 'stop' });
       case 'approve':
+        // A missing reason keeps the button focusable: pressing it leads to the field that unlocks it.
+        if (decisionGate(vm, ui.text, ui.reason).reasonMissing) {
+          ui.missingReason = true;
+          ui.focus = '#decision-reason';
+          return paint(root, ui);
+        }
+      // falls through
       case 'reject':
         act({ type: el.dataset.act, reason: ui.reason.trim() });
         if (!ui.vm.error) location.hash = 'history';
@@ -945,7 +967,7 @@ function bind(root: HTMLElement, ui: Ui): void {
         ui.why = {};
         ui.focus = '#ws-title';
         act({ type: 'reset' });
-        if (!ui.vm.error) location.hash = 'cards';
+        if (!ui.vm.error) location.hash = 'review-cards';
         return;
     }
   });
@@ -988,7 +1010,7 @@ function bind(root: HTMLElement, ui: Ui): void {
       }
       ui.act({ type: 'correct', correction: { issueKey: key, team: choice, reason: reason.trim() } });
       if (ui.vm.error) return;
-      if (!location.hash) history.replaceState(null, '', '#cards');
+      if (!location.hash) history.replaceState(null, '', '#review-cards');
       ui.deck.last = key;
       ui.deck.priority = '';
       settle(root, ui, '#ws-title');

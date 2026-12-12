@@ -252,3 +252,13 @@ test('the words of a pattern are offered as buttons that fill the term and drop 
   assert.doesNotMatch(ui.read(), /Deterministic simulation/);
   assert.ok(ui.focused.includes('#lp-term'));
 });
+
+test('row actions name their ticket, and Cancel gives the focus back to the row that opened the form', async () => {
+  const ui = mount(backend().call);
+  await settle();
+  assert.match(ui.html(), /data-act="loop-keep" data-key="ABC-1" aria-label="Jira is right for ABC-1"/);
+  assert.match(ui.html(), /data-act="loop-correct" data-key="ABC-1" aria-label="Correct ABC-1"/);
+  ui.click('loop-correct', { key: 'ABC-1' });
+  ui.click('loop-cancel');
+  assert.equal(ui.focused.at(-1), '[data-act="loop-correct"][data-key="ABC-1"]');
+});

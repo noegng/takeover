@@ -87,7 +87,7 @@ test('outside Forge there is no project: it says so, links to the cards and call
     assert.match(s.host.innerHTML, /<h1 id="ws-title" tabindex="-1">/);
     assert.match(text(s.host.innerHTML), /only inside Jira/);
     assert.match(text(s.host.innerHTML), /Takeover/);
-    assert.match(s.host.innerHTML, /href="#cards"/);
+    assert.match(s.host.innerHTML, /href="#review-cards"/);
     assert.doesNotMatch(s.host.innerHTML, /<form|<input|KAFKA-/);
   }
 });

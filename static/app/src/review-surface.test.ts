@@ -40,7 +40,7 @@ test('notebook margin only reports actual saved tests and links to the compariso
   assert.match(marginNote(state), /first test/);
   const updated = correct(state, {issueKey:'KAFKA-21298',team:'streams',reason:'Task'});
   assert.match(marginNote(updated), /1 saved test\b/);
-  assert.match(marginNote(updated), /href="#review"/);
+  assert.match(marginNote(updated), /href="#proposal"/);
 });
 
 test('the plain title stays visible while technical details start closed', () => {
@@ -64,10 +64,10 @@ test('quick reasons identify the save action and escape user-entered text', () =
 
 test('home explains the human decision and adapts to progress and replay availability', () => {
   const fresh = homePage(12, false, false);
-  assert.match(fresh,/href="#cards">Start reviewing/);
+  assert.match(fresh,/href="#review-cards">Start reviewing/);
   assert.match(fresh,/KAFKA-21298/);
   assert.match(fresh,/recorded versions/);
   assert.match(fresh,/Jira stays unchanged/);
   assert.match(homePage(7,true,true), /Resume review/);
-  assert.match(homePage(0,true,false), /href="#review">Compare versions/);
+  assert.match(homePage(0,true,false), /href="#proposal">Compare versions/);
 });
