@@ -166,7 +166,8 @@ async function save(deps, project, key, payload) {
   return inspect(deps, project, key);
 }
 
-async function list(deps, project) {
+/** Shared tests of this project, split by whether the current user can open their ticket. */
+async function sharedTests(deps, project) {
   const prefix = `test:${project.id}:`;
   const candidates = [];
   let cursor;
@@ -180,14 +181,14 @@ async function list(deps, project) {
     if (!nextCursor) break;
     cursor = nextCursor;
   }
-  const visible = [];
-  for (let i = 0; i < candidates.length; i += ACCESS_CHECK_BATCH) {
-    const batch = candidates.slice(i, i + ACCESS_CHECK_BATCH);
-    const issues = await Promise.all(batch.map((test) => readIssue(deps.request, project, test.key)));
-    visible.push(...batch.filter((_, j) => issues[j] !== null));
-  }
+  const issues = await inBatches(candidates, (test) => readIssue(deps.request, project, test.key));
+  const visible = candidates.filter((_, i) => issues[i] !== null);
   visible.sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key));
-  return { ok: true, tests: visible };
+  return { visible, hidden: candidates.length - visible.length };
+}
+
+async function list(deps, project) {
+  return { ok: true, tests: (await sharedTests(deps, project)).visible };
 }
 
 async function check(deps, project, key, payload) {
@@ -249,7 +250,7 @@ async function collect(deps, project) {
   if (!Array.isArray(body?.issues)) throw refuse('Jira sent an unexpected answer.');
   const scanned = body.issues.map((b) => decisionIssue(b, project)).filter((i) => i !== null);
   const truncated = body.isLast === false || isString(body.nextPageToken);
-  const { tests } = await list(deps, project);
+  const { visible: tests, hidden } = await sharedTests(deps, project);
   const testKeys = new Set(tests.map((t) => t.key));
   const scannedKeys = new Set(scanned.map((i) => i.key));
   const outside = tests.filter((t) => !scannedKeys.has(t.key)).slice(0, MAX_TESTS_OUTSIDE_SCAN);
@@ -268,7 +269,7 @@ async function collect(deps, project) {
     decisions.push(decision);
     revisions[issue.key] = await revisionOf(issue, tests.find((t) => t.key === issue.key));
   }
-  return { decisions, tests, revisions, scanned: scanned.length, truncated, excluded };
+  return { decisions, tests, hidden, revisions, scanned: scanned.length, truncated, excluded };
 }
 
 const historyPrefix = (project) => `decision:${project.id}:`;
@@ -319,6 +320,8 @@ async function evaluateRule(deps, project, payload) {
   const rule = parseRule(payload, teams);
   const data = await collect(deps, project);
   const report = { ...simulate(rule, data.decisions, data.tests), scanned: data.scanned, truncated: data.truncated, excluded: data.excluded };
+  // A test on a ticket this user cannot open may contradict the rule. Never name it, never approve over it.
+  if (data.hidden > 0) report.blockers = [...report.blockers, 'Some shared tests are on tickets you cannot open (restricted, moved or deleted), so someone who can open them must decide.'];
   return { report, revision: await revision(report) };
 }
 
