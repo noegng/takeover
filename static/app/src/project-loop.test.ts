@@ -1,0 +1,220 @@
+// Supervision loop of a Jira project, run end to end against the real `project` resolver module with a fake Jira
+// and a fake store: no Forge, no network, no model.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mountLoop, quickReasons } from './project-loop.ts';
+
+type Payload = Record<string, unknown>;
+type Fake = { type: string; target?: unknown; preventDefault?: () => void };
+type Project = (req: { payload: unknown; context: unknown }) => Promise<Record<string, unknown>>;
+
+const { createProject } = (await import(new URL('../../../src/project.mjs', import.meta.url).href)) as {
+  createProject: (deps: { request: (path: string) => Promise<unknown>; store: unknown; now?: () => Date }) => Project;
+};
+
+const PROJECT = { id: '100', key: 'ABC' };
+const reply = (status: number, body: unknown = {}) => ({ status, json: async () => structuredClone(body) });
+const item = (field: string, fromString: string | null, toString: string | null) => ({ field: field === 'components' ? 'Component' : field, fieldId: field, fieldtype: 'jira', fromString, toString });
+const routed = (n: number, summary: string, team: string, updated: string) => ({
+  body: { id: `1${n}`, key: `ABC-${n}`, fields: { summary, created: '2026-03-01T09:00:00.000+0000', updated, project: { id: '100' }, components: [{ name: team }] } },
+  histories: [{ created: '2026-03-02T09:00:00.000+0000', items: [item('components', null, team)] }],
+});
+const ISSUES: Record<string, ReturnType<typeof routed>> = {
+  'ABC-1': routed(1, 'Refund loop stalls in ledger sync', 'Payments', '2026-03-09T00:00:00.000+0000'),
+  'ABC-2': routed(2, 'Ledger sync drops refunds', 'Payments', '2026-03-08T00:00:00.000+0000'),
+  'ABC-3': routed(3, 'Ledger sync timeout on retries', 'Payments', '2026-03-07T00:00:00.000+0000'),
+  'ABC-4': routed(4, 'Ledger sync dashboard', 'Ledger', '2026-03-06T00:00:00.000+0000'),
+  'ABC-5': routed(5, 'Card payment declined', 'Payments', '2026-03-05T00:00:00.000+0000'),
+};
+
+/** The real backend behind a Jira double. `seen` lists every path it was asked for. */
+function backend() {
+  const seen: string[] = [];
+  const request = async (path: string) => {
+    seen.push(path);
+    const url = new URL(path, 'https://jira.invalid');
+    if (url.pathname === '/rest/api/3/project/ABC') return reply(200, PROJECT);
+    if (url.pathname === '/rest/api/3/project/ABC/components') return reply(200, ['Payments', 'Platform', 'Ledger'].map((name) => ({ name })));
+    if (url.pathname === '/rest/api/3/search/jql') return reply(200, { issues: Object.values(ISSUES).map((i) => i.body), isLast: true });
+    const m = url.pathname.match(/^\/rest\/api\/3\/issue\/([^/]+)(\/changelog)?$/);
+    const found = m ? ISSUES[m[1]!] : undefined;
+    if (!found) return reply(404);
+    return m![2] ? reply(200, { startAt: 0, total: found.histories.length, isLast: true, values: found.histories }) : reply(200, found.body);
+  };
+  const map = new Map<string, unknown>();
+  const store = {
+    map,
+    get: async (k: string) => structuredClone(map.get(k)),
+    set: async (k: string, v: unknown) => { map.set(k, structuredClone(v)); },
+    query: async ({ prefix }: { prefix: string }) => ({ results: [...map.keys()].filter((k) => k.startsWith(prefix)).sort().map((key) => ({ key, value: structuredClone(map.get(key)) })) }),
+  };
+  let clock = Date.parse('2026-12-12T10:00:00Z');
+  const project = createProject({ request, store, now: () => new Date((clock += 1000)) });
+  return { seen, store, call: (payload: Payload) => project({ payload, context: { extension: { project: PROJECT } } }) };
+}
+
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/\s+/g, ' ');
+const settle = async () => { for (let i = 0; i < 40; i += 1) await new Promise<void>((r) => setImmediate(r)); };
+
+function mount(invoke: (p: Payload) => Promise<unknown>) {
+  const calls: Payload[] = [];
+  const listeners: { type: string; fn: (e: Fake) => void }[] = [];
+  const focused: string[] = [];
+  const parts = new Map<string, string>();
+  let frame = '';
+  const region = {
+    get innerHTML() { return frame.replace(/<div data-loop="([^"]+)"><\/div>/g, (_, n: string) => parts.get(n) ?? ''); },
+    set innerHTML(html: string) { frame = html; parts.clear(); },
+    addEventListener(type: string, fn: (e: Fake) => void) { listeners.push({ type, fn }); },
+    querySelector(selector: string) {
+      const name = /^\[data-loop="([^"]+)"\]$/.exec(selector)?.[1];
+      if (name) return { set innerHTML(html: string) { parts.set(name, html); }, get innerHTML() { return parts.get(name) ?? ''; } };
+      if (selector === '.loop-rule-text') return { set textContent(_: string) { /* the next draw repaints it */ } };
+      return { focus: () => { focused.push(selector); } };
+    },
+  };
+  const fire = (e: Fake) => { for (const l of listeners.filter((l) => l.type === e.type)) l.fn(e); };
+  const el = (selectors: string[], props: Record<string, unknown>) => {
+    const node: Record<string, unknown> = { dataset: {}, ...props };
+    node.closest = (s: string) => (selectors.includes(s) ? node : null);
+    return node;
+  };
+  let changed = 0;
+  mountLoop(region as unknown as HTMLElement, (p) => { calls.push(p); return invoke(p); }, 'ABC', () => { changed += 1; });
+  return {
+    calls, focused, changed: () => changed,
+    html: () => region.innerHTML,
+    read: () => text(region.innerHTML),
+    click: (act: string, data: Record<string, string> = {}) => fire({ type: 'click', target: el(['[data-act]'], { dataset: { act, ...data } }) }),
+    type: (name: string, value: string) => fire({ type: 'input', target: el([], { name, value }) }),
+    submit: (form: string) => fire({ type: 'submit', target: el(['form[data-form]'], { dataset: { form } }), preventDefault: () => {} }),
+  };
+}
+
+async function correct(ui: ReturnType<typeof mount>, key: string, team: string, reason: string) {
+  ui.click('loop-correct', { key });
+  ui.type('loop-team', team);
+  ui.type('loop-reason', reason);
+  ui.submit('loop-save');
+  await settle();
+}
+
+test('end to end with doubles: decisions, quick corrections, pattern, measured rule, then a human decision', async () => {
+  const api = backend();
+  const ui = mount(api.call);
+  await settle();
+  assert.deepEqual(ui.calls, [{ op: 'routing' }]);
+  assert.match(ui.read(), /5 decisions read from Jira with your permissions/);
+  assert.match(ui.read(), /To review 5/);
+  assert.match(ui.read(), /No recurring pattern yet/);
+  assert.match(ui.read(), /No model runs on this page and nothing is written to Jira/);
+
+  // Quick correction: the existing check now blocks Jira's team and passes the saved one.
+  await correct(ui, 'ABC-1', 'Ledger', 'Ledger owns the sync job');
+  assert.deepEqual(ui.calls.filter((c) => c.op === 'check'), [{ op: 'check', key: 'ABC-1', team: 'Payments' }, { op: 'check', key: 'ABC-1', team: 'Ledger' }]);
+  assert.match(ui.read(), /existing check, used by “Test this proposal” and the Rovo action, now answers: Blocked · Payments for ABC-1 Pass · Ledger for ABC-1/);
+  assert.equal(ui.changed(), 1);
+  assert.ok(ui.focused.includes('#lp-check'));
+
+  // A quick reason chip reuses the team's earlier reason.
+  ui.click('loop-correct', { key: 'ABC-2' });
+  ui.type('loop-team', 'Ledger');
+  assert.match(ui.html(), /data-reason="Ledger owns the sync job"/);
+  ui.click('loop-reason', { reason: 'Ledger owns the sync job' });
+  ui.submit('loop-save');
+  await settle();
+
+  // Two corrections Payments → Ledger whose titles share "ledger sync": a readable rule is proposed.
+  assert.match(ui.read(), /You moved ABC-1, ABC-2 from Payments to Ledger\. Their titles share “ledger sync”/);
+  assert.match(ui.read(), /Route tickets whose title mentions “ledger sync” to Ledger\./);
+  assert.match(ui.read(), /fixed template\. No model wrote it/);
+
+  ui.submit('loop-rule');
+  await settle();
+  assert.deepEqual(ui.calls.at(-1), { op: 'simulate', rule: { term: 'ledger sync', team: 'Ledger' } });
+  const report = ui.read();
+  assert.match(report, /Deterministic simulation · the rule’s words applied to 5 titles as Jira knew them\. Not an agent’s answer: no model ran\./);
+  assert.match(report, /mentions 4 of 5 decisions\. It fixes 2 , already agrees with 1 , changes 1 decision recorded in Jira and contradicts 0 shared tests/);
+  assert.match(report, /ABC-3 Ledger sync timeout on retries Payments Payments Jira Changes Jira’s decision/);
+
+  // Approval that changes a Jira decision needs a reason; nothing is sent without it.
+  ui.click('loop-decide', { choice: 'approve' });
+  await settle();
+  assert.equal(ui.calls.filter((c) => c.op === 'decide').length, 0);
+  assert.match(ui.read(), /Explain why changing 1 decision recorded in Jira is acceptable/);
+  ui.type('loop-decision-reason', 'ABC-3 is a sync timeout, Ledger owns it');
+  ui.click('loop-decide', { choice: 'approve' });
+  await settle();
+  assert.equal(ui.calls.filter((c) => c.op === 'decide').length, 1);
+  assert.match(ui.read(), /Approved: Route tickets whose title mentions “ledger sync” to Ledger\. Recorded for ABC\./);
+  assert.match(ui.read(), /Rule decisions in ABC Approved · 12 Dec 2026/);
+  assert.equal([...api.store.map.keys()].filter((k) => k.startsWith('decision:100:')).length, 1);
+  // Only reads reached Jira: the double has no write route and the backend only builds GET paths.
+  assert.ok(api.seen.every((p) => p.startsWith('/rest/api/3/')));
+});
+
+test('a rule that contradicts a shared test cannot be approved from the page', async () => {
+  const api = backend();
+  const ui = mount(api.call);
+  await settle();
+  await correct(ui, 'ABC-1', 'Ledger', 'Ledger owns the sync job');
+  await correct(ui, 'ABC-2', 'Ledger', 'Ledger owns the sync job');
+  await correct(ui, 'ABC-4', 'Platform', 'Dashboards are Platform');
+  ui.submit('loop-rule');
+  await settle();
+  assert.match(ui.read(), /Approval is blocked\. The rule contradicts 1 shared test\./);
+  assert.match(ui.html(), /id="lp-approve" data-act="loop-decide" data-choice="approve" aria-disabled="true"/);
+  ui.type('loop-decision-reason', 'Try anyway');
+  ui.click('loop-decide', { choice: 'approve' });
+  await settle();
+  assert.equal(ui.calls.filter((c) => c.op === 'decide').length, 0);
+  ui.click('loop-decide', { choice: 'reject' });
+  await settle();
+  assert.match(ui.read(), /Rejected: Route tickets/);
+});
+
+test('editing the rule after a measure drops the measure, so a decision never uses a stale one', async () => {
+  const api = backend();
+  const ui = mount(api.call);
+  await settle();
+  ui.type('loop-term', 'refund');
+  ui.type('loop-rule-team', 'Ledger');
+  ui.submit('loop-rule');
+  await settle();
+  assert.match(ui.read(), /Deterministic simulation/);
+  ui.type('loop-term', 'ledger');
+  assert.doesNotMatch(ui.read(), /Deterministic simulation/);
+  assert.doesNotMatch(ui.html(), /data-act="loop-decide"/);
+});
+
+test('a malformed or refused reply renders no decision and no fabricated rule', async () => {
+  for (const answer of [{ ok: true, decisions: 'x' }, { ok: false, error: 'Project tickets are not accessible.' }, null]) {
+    const ui = mount(async () => answer);
+    await settle();
+    assert.match(ui.read(), /Decisions could not be read/);
+    assert.doesNotMatch(ui.html(), /loop-row|Proposed rule/);
+  }
+});
+
+test('quick reasons: pattern sentence first, then the team’s earlier reasons, then a plain sentence', () => {
+  const d = { key: 'ABC-3', title: 'Ledger sync timeout', at: null, jira: 'Payments', source: 'change' as const, revision: 'r', test: null };
+  const data = {
+    teams: ['Payments', 'Ledger'], scanned: 2, limit: 50, truncated: false, excluded: 0, history: [],
+    patterns: [{ from: 'Payments', to: 'Ledger', tickets: ['ABC-1', 'ABC-2'], terms: ['ledger sync'] }],
+    decisions: [d, { ...d, key: 'ABC-1', test: { key: 'ABC-1', team: 'Ledger', reason: 'Sync jobs are Ledger', at: '2026-12-01T00:00:00Z' } }],
+  };
+  assert.deepEqual(quickReasons(data, d, 'Ledger'), ['Titles about “ledger sync” belong to Ledger.', 'Sync jobs are Ledger', 'Ledger owns this work, not Payments.']);
+  assert.deepEqual(quickReasons(data, d, 'Payments'), ['Jira’s choice is right: Payments owns this work.']);
+});
+
+test('editing while the server measures discards the old report and keeps the new term', async () => {
+  const ui = mount(backend().call);
+  await settle();
+  ui.type('loop-term', 'refund');
+  ui.type('loop-rule-team', 'Ledger');
+  ui.submit('loop-rule');
+  ui.type('loop-term', 'ledger');
+  await settle();
+  assert.doesNotMatch(ui.html(), /data-act="loop-decide"/);
+  assert.match(ui.html(), /name="loop-term" value="ledger"/);
+});

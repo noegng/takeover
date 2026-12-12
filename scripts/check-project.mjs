@@ -23,6 +23,11 @@ const values = [
 ];
 async function read(path) {
   if (path === '/rest/api/3/project/PAY') return reply(project);
+  if (path.startsWith('/rest/api/3/search/jql?')) {
+    const fields = { project, summary:'Resolved duplicate charge', created:'2026-11-17T10:00:00Z',
+      updated:'2026-11-19T10:00:00Z', components:[{name:'Payments'}] };
+    return reply({issues:[{key:'PAY-12', fields}], isLast:true});
+  }
   if (path.endsWith('/components')) return reply([{name:'Checkout'},{name:'Payments'}]);
   if (path.includes('/PAY-12/changelog?')) return reply({values,startAt:0,total:2,isLast:true});
   if (path.includes('/PAY-12?fields=')) return reply({key:'PAY-12',fields:{project,summary:'Resolved duplicate charge',updated:'2026-11-19T10:00:00Z'}});
@@ -80,6 +85,7 @@ try {
   await mkdir(frames,{recursive:true});
   const p = await open(true);
   await p.type('#pj-key','PAY-12');
+  await p.waitForSelector('.loop-row[data-key="PAY-12"]');
   await shot(p,'01-open');
   await p.click('#pj-inspect');
   await p.waitForSelector('#pj-reason');

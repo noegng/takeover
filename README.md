@@ -59,6 +59,12 @@ Inside Jira (Forge, not deployed), the project page and the Rovo action share on
 
 Scopes requested: `read:jira-work`, `storage:app` (plus Graph scopes only with `TAKEOVER_GRAPH=true`).
 
+### Reviewing a project rule
+
+The project page reads up to 50 recently updated Jira tickets with components and checks additional accessible tickets with saved tests. Two similar corrections can suggest a routing rule. A reviewer can edit its keyword or phrase and destination, then simulate it on historical titles. Only matching tickets count towards the results.
+
+The server repeats the simulation before recording a decision. A conflicting or unmeasured shared test blocks approval. Changing a Jira reference requires a reason. The rule, counts and reason are shared with project users. Approval records a decision only. Rovo checks saved ticket expectations and does not apply the proposed rule. No model runs during this simulation.
+
 ## Where the recorded data comes from
 
 The 49 Kafka cases, the recorded answers of versions A, B and C (Qwen2.5-7B-Instruct run locally on 9–10 December 2026; a second pass of A and B gave identical answers) and the ReactOS and MariaDB figures were produced from public Apache, ReactOS and MariaDB Jira histories in a research folder (`spikes/`) that is **not** part of this repository. It holds full downloads with author names, so it stays private.

@@ -116,7 +116,7 @@ export function verdictView(vm: ViewModel): string {
   <p class="verdict-compare" aria-label="Agreement with the reference: ${esc(from)} ${r.before} of ${r.total}, ${esc(to)} ${r.after} of ${r.total}">
     <span class="verdict-side"><span class="verdict-name">${esc(from)}</span><span class="fig verdict-fig">${r.before}<small>/${r.total}</small></span></span>
     <span class="verdict-arrow" aria-hidden="true"></span>
-    <span class="verdict-side is-after"><span class="verdict-name">${esc(to)}</span><span class="fig verdict-fig">${r.after}<small>/${r.total}</small></span></span>
+    <span class="verdict-side is-after ${delta > 0 ? 'score-up' : delta < 0 ? 'score-down' : 'score-even'}"><span class="verdict-name">${esc(to)}</span><span class="fig verdict-fig">${r.after}<small>/${r.total}</small></span></span>
   </p>
   <dl class="verdict-facts">${facts}</dl>
   ${exampleRow}

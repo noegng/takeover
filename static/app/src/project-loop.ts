@@ -1,0 +1,526 @@
+// Supervision loop of one Jira project: the routing decisions people recorded in Jira, quick corrections saved as
+// shared tests, the recurring pattern behind them, a rule written from a fixed template, its measure on the same
+// historical titles, and the team's decision. Everything comes from the `project` resolver: no model, no Jira write.
+// Three regions are redrawn from state, so a late reply never wipes what the person is typing in another one.
+
+type Payload = Record<string, unknown>;
+type Invoke = (payload: Payload) => Promise<unknown>;
+type Verdict = 'pass' | 'blocked' | 'untested';
+type Outcome = 'fixes' | 'agrees' | 'breaks' | 'breaks-test';
+type SharedTest = { key: string; team: string; reason: string; at: string };
+type Decision = { key: string; title: string; at: string | null; jira: string | null; source: 'change' | 'creation' | 'none'; revision: string; test: SharedTest | null };
+type Pattern = { from: string | null; to: string; tickets: string[]; terms: string[] };
+type Rule = { term: string; team: string };
+type Example = { key: string; title: string; jira: string | null; reference: string; source: 'test' | 'jira'; outcome: Outcome };
+type Counts = Record<Outcome, number>;
+type Report = { rule: Rule; text: string; measured: number; scanned: number; truncated: boolean; examples: Example[]; counts: Counts; unmeasuredTests: string[]; blockers: string[] };
+type RuleDecision = { choice: 'approve' | 'reject'; text: string; reason: string; at: string; counts: Counts; measured: number };
+type Routing = { teams: string[]; scanned: number; limit: number; truncated: boolean; excluded: number; decisions: Decision[]; patterns: Pattern[]; history: RuleDecision[] };
+type Filter = 'todo' | 'corrected' | 'confirmed' | 'all';
+type Target = { closest?: (selector: string) => Target | null; dataset?: Record<string, string | undefined>; name?: string; value?: string };
+
+const REASON_MAX = 1000;
+const OUTCOMES: Outcome[] = ['breaks-test', 'breaks', 'fixes', 'agrees'];
+const OUTCOME_WORDS: Record<Outcome, string> = {
+  'breaks-test': 'Contradicts a shared test',
+  breaks: 'Changes Jira’s decision',
+  fixes: 'Fixes',
+  agrees: 'Already agrees',
+};
+const UNEXPECTED = 'The app sent a reply this page does not understand.';
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+const rec = (v: unknown): Record<string, unknown> | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const str = (v: unknown): v is string => typeof v === 'string';
+const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every(str);
+const team = (t: string | null) => (t === null ? 'no component' : esc(t));
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function day(iso: string | null): string {
+  if (iso === null) return 'date unknown';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+// ── replies: parsed strictly, so a malformed answer never renders as data ──────────────────────────────────────
+function parseTest(v: unknown): SharedTest | null {
+  const r = rec(v);
+  return r && str(r.key) && str(r.team) && str(r.reason) && str(r.at) ? { key: r.key, team: r.team, reason: r.reason, at: r.at } : null;
+}
+function parseCounts(v: unknown): Counts | null {
+  const r = rec(v);
+  return r && OUTCOMES.every((o) => Number.isInteger(r[o])) ? (r as Counts) : null;
+}
+function parseRouting(body: Record<string, unknown>): Routing | null {
+  const { teams, scanned, limit, truncated, excluded, decisions, patterns, history } = body;
+  if (!strs(teams) || !Number.isInteger(scanned) || !Number.isInteger(limit) || typeof truncated !== 'boolean' || !Number.isInteger(excluded)) return null;
+  if (!Array.isArray(decisions) || !Array.isArray(patterns) || !Array.isArray(history)) return null;
+  const ds: Decision[] = [];
+  for (const v of decisions) {
+    const r = rec(v);
+    const test = r?.test === null ? null : parseTest(r?.test);
+    if (!r || !str(r.key) || !str(r.title) || !str(r.revision) || !(r.at === null || str(r.at)) || !(r.jira === null || str(r.jira))) return null;
+    if (!['change', 'creation', 'none'].includes(r.source as string) || (r.test !== null && test === null)) return null;
+    ds.push({ key: r.key, title: r.title, at: r.at as string | null, jira: r.jira as string | null, source: r.source as Decision['source'], revision: r.revision, test });
+  }
+  const ps: Pattern[] = [];
+  for (const v of patterns) {
+    const r = rec(v);
+    if (!r || !(r.from === null || str(r.from)) || !str(r.to) || !strs(r.tickets) || !strs(r.terms) || !r.terms.length) return null;
+    ps.push({ from: r.from as string | null, to: r.to, tickets: r.tickets, terms: r.terms });
+  }
+  const hs: RuleDecision[] = [];
+  for (const v of history) {
+    const r = rec(v);
+    const counts = parseCounts(r?.counts);
+    if (!r || (r.choice !== 'approve' && r.choice !== 'reject') || !str(r.text) || !str(r.reason) || !str(r.at) || !counts || !Number.isInteger(r.measured)) return null;
+    hs.push({ choice: r.choice, text: r.text, reason: r.reason, at: r.at, counts, measured: r.measured as number });
+  }
+  return { teams, scanned: scanned as number, limit: limit as number, truncated, excluded: excluded as number, decisions: ds, patterns: ps, history: hs };
+}
+function parseReport(v: unknown): Report | null {
+  const r = rec(v);
+  const rule = rec(r?.rule);
+  const counts = parseCounts(r?.counts);
+  if (!r || !rule || !str(rule.term) || !str(rule.team) || !str(r.text) || !counts || !Array.isArray(r.examples)) return null;
+  if (![r.measured, r.scanned].every(Number.isInteger) || typeof r.truncated !== 'boolean' || !strs(r.unmeasuredTests) || !strs(r.blockers)) return null;
+  const examples: Example[] = [];
+  for (const v of r.examples) {
+    const e = rec(v);
+    if (!e || !str(e.key) || !str(e.title) || !(e.jira === null || str(e.jira)) || !str(e.reference) || (e.source !== 'test' && e.source !== 'jira') || !OUTCOMES.includes(e.outcome as Outcome)) return null;
+    examples.push({ key: e.key, title: e.title, jira: e.jira as string | null, reference: e.reference, source: e.source, outcome: e.outcome as Outcome });
+  }
+  return { rule: { term: rule.term, team: rule.team }, text: r.text, measured: r.measured as number, scanned: r.scanned as number, truncated: r.truncated, examples, counts, unmeasuredTests: r.unmeasuredTests, blockers: r.blockers };
+}
+
+type Reply = { ok: true; body: Record<string, unknown> } | { ok: false; error: string };
+async function call(invoke: Invoke, payload: Payload): Promise<Reply> {
+  try {
+    const r = rec(await invoke(payload));
+    if (r?.ok === true) return { ok: true, body: r };
+    if (r?.ok === false) return { ok: false, error: str(r.error) && r.error.trim() ? r.error : 'The request failed.' };
+    return { ok: false, error: UNEXPECTED };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error && error.message ? error.message : 'The request failed. Try again.' };
+  }
+}
+
+/** Status of one decision against the shared tests: the filter it belongs to. */
+function statusOf(d: Decision): Exclude<Filter, 'all'> {
+  if (!d.test) return 'todo';
+  return d.test.team === d.jira ? 'confirmed' : 'corrected';
+}
+
+/**
+ * Reasons offered for a save, best first: a rule sentence when a pattern to that team names a word of the title,
+ * the team's earlier reasons (most recent first), then a plain sentence. Editable; nothing is saved without a click.
+ */
+export function quickReasons(data: Routing, d: Decision, choice: string, limit = 3): string[] {
+  const title = d.title.toLowerCase();
+  const fromPattern = data.patterns
+    .filter((p) => p.to === choice)
+    .flatMap((p) => { const term = p.terms.find((t) => title.includes(t)); return term ? [`Titles about “${term}” belong to ${choice}.`] : []; });
+  const earlier = data.decisions
+    .flatMap((x) => (x.test && x.key !== d.key && x.test.team === choice ? [x.test] : []))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((t) => t.reason.trim());
+  const plain = choice === d.jira ? `Jira’s choice is right: ${choice} owns this work.` : `${choice} owns this work${d.jira ? `, not ${d.jira}` : ''}.`;
+  const seen = new Set<string>();
+  return [...fromPattern, ...earlier, plain].filter((r) => {
+    const id = r.toLowerCase();
+    if (!r || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  }).slice(0, limit);
+}
+
+type CheckLine = { team: string; verdict: Verdict };
+type State = {
+  data: Routing | null; loading: boolean; loadError: string; filter: Filter;
+  open: string | null; choice: string; reason: string; saving: boolean; rowError: string;
+  saved: { key: string; checks: CheckLine[]; checkError: string } | null;
+  term: string; ruleTeam: string; ruleSource: Pattern | null; measuring: boolean; measureError: string;
+  report: Report | null; revision: string;
+  decisionReason: string; deciding: boolean; decisionError: string; decisionNotice: string;
+};
+
+export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: string, onTestsChanged: () => void = () => {}): { refresh: () => void } {
+  const project = esc(projectKey);
+  const state: State = {
+    data: null, loading: true, loadError: '', filter: 'todo',
+    open: null, choice: '', reason: '', saving: false, rowError: '', saved: null,
+    term: '', ruleTeam: '', ruleSource: null, measuring: false, measureError: '', report: null, revision: '',
+    decisionReason: '', deciding: false, decisionError: '', decisionNotice: '',
+  };
+  let loadSeq = 0;
+  let measureSeq = 0;
+
+  region.innerHTML = `<section class="loop" aria-labelledby="lp-h">
+  <div data-loop="head"></div>
+  <div class="loop-grid"><div data-loop="list"></div><div data-loop="rule"></div></div>
+</section>`;
+  const draw = (name: string, html: string) => {
+    const el = region.querySelector<HTMLElement>(`[data-loop="${name}"]`);
+    if (el) el.innerHTML = html;
+  };
+  const focus = (selector: string) => region.querySelector<HTMLElement>(selector)?.focus();
+
+  // ── views ────────────────────────────────────────────────────────────────────────────────────────────────────
+  const headView = () => {
+    const d = state.data;
+    const counts = { todo: 0, corrected: 0, confirmed: 0, all: d?.decisions.length ?? 0 };
+    for (const x of d?.decisions ?? []) counts[statusOf(x)] += 1;
+    const filters: [Filter, string][] = [['todo', 'To review'], ['corrected', 'Corrected'], ['confirmed', 'Confirmed'], ['all', 'All']];
+    const scope = d
+      ? `<p class="loop-scope">${plural(d.decisions.length, 'decision')} read from Jira with your permissions: up to ${d.limit} recently updated ${project} tickets with a component${d.truncated ? ', limited to the newest matches' : ''}, plus tickets that already have a shared test. ${d.excluded ? `${plural(d.excluded, 'ticket')} with several components at creation ${d.excluded === 1 ? 'is' : 'are'} left out. ` : ''}Titles are shown as Jira knew them when the component was chosen.</p>`
+      : '';
+    return `<header class="loop-head">
+  <h2 id="lp-h" tabindex="-1">Routing decisions recorded in Jira</h2>
+  <p>Each component below is the last one recorded in Jira for the ticket, by a person or an automation rule (the author is not read). Confirm or correct it: your answer becomes a shared test that the existing check and the Rovo action consult. No model runs on this page and nothing is written to Jira.</p>
+  ${scope}
+  ${state.loading ? '<p class="project-hint" role="status">Reading decisions from Jira…</p>' : ''}
+  ${state.loadError ? `<p class="project-error" role="alert">${esc(state.loadError)}</p>` : ''}
+  <div class="loop-bar">
+    <div class="loop-filters" role="group" aria-label="Show decisions">${filters.map(([id, label]) => `<button type="button" class="loop-filter" data-act="loop-filter" data-filter="${id}" aria-pressed="${state.filter === id}">${label} <span>${counts[id]}</span></button>`).join('')}</div>
+    <button type="button" class="btn btn-card" id="lp-refresh" data-act="loop-refresh"${state.loading ? ' aria-disabled="true"' : ''}>Refresh</button>
+  </div>
+</header>`;
+  };
+
+  const formView = (d: Decision, teams: string[]) => {
+    const data = state.data!;
+    const reasons = state.choice ? quickReasons(data, d, state.choice) : [];
+    return `<form class="loop-form" data-form="loop-save" novalidate aria-label="Shared test for ${esc(d.key)}">
+  <fieldset><legend>Which component should own ${esc(d.key)}?</legend>
+    <div class="project-radios">${teams.map((t, i) => `<label class="project-radio"><input type="radio" name="loop-team" id="lp-team-${i}" value="${esc(t)}"${state.choice === t ? ' checked' : ''}><span>${esc(t)}${t === d.jira ? ' <small>(Jira)</small>' : ''}</span></label>`).join('')}</div>
+  </fieldset>
+  ${reasons.length ? `<div class="loop-chips" role="group" aria-label="Quick reasons">${reasons.map((r) => `<button type="button" class="loop-chip" data-act="loop-reason" data-reason="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
+  <label for="lp-reason">Reason <span class="project-hint">(your team reads it)</span></label>
+  <textarea id="lp-reason" name="loop-reason" rows="2" maxlength="${REASON_MAX}">${esc(state.reason)}</textarea>
+  <div class="project-actions">
+    <button type="submit" class="btn btn-ink" id="lp-save"${state.saving ? ' aria-disabled="true"' : ''}>${state.saving ? 'Saving…' : 'Save as shared test'}</button>
+    <button type="button" class="btn btn-card" data-act="loop-cancel">Cancel</button>
+  </div>
+  ${state.rowError ? `<p class="project-error" id="lp-row-msg" tabindex="-1" role="alert">${esc(state.rowError)}</p>` : ''}
+</form>`;
+  };
+
+  /** Shown above the list: the saved ticket may have just left the current filter. */
+  const checkView = () => {
+    const s = state.saved;
+    if (!s) return '';
+    const words: Record<Verdict, string> = { pass: 'Pass', blocked: 'Blocked', untested: 'Untested' };
+    const lines = s.checks.map((c) => `<li class="is-${c.verdict}"><strong>${words[c.verdict]}</strong> · ${esc(c.team)} for ${esc(s.key)}</li>`).join('');
+    return `<div class="loop-check" id="lp-check" tabindex="-1" role="status">
+  <p>${esc(s.key)} saved as a shared test. The existing check, used by “Test this proposal” and the Rovo action, now answers:</p>
+  ${lines ? `<ul>${lines}</ul>` : ''}${s.checkError ? `<p class="project-error">${esc(s.checkError)}</p>` : ''}
+</div>`;
+  };
+
+  const listView = () => {
+    const d = state.data;
+    if (!d) return '';
+    const rows = d.decisions.filter((x) => state.filter === 'all' || statusOf(x) === state.filter);
+    const empty = d.decisions.length === 0
+      ? `<p>No ticket of ${project} has a component yet, so there is no routing decision to review. Set a component on a ticket in Jira, then refresh.</p>`
+      : `<p>No decision in this view.</p>`;
+    const items = rows.map((x) => {
+      const status = statusOf(x);
+      const when = x.source === 'creation' ? `set at creation, ${day(x.at)}` : x.source === 'none' ? 'no component in Jira' : `set ${day(x.at)}`;
+      const verdict = x.test
+        ? `<p class="loop-test is-${status}"><strong>${status === 'confirmed' ? 'Confirmed' : `Corrected to ${esc(x.test.team)}`}</strong> · ${esc(x.test.reason)}</p>`
+        : '';
+      const open = state.open === x.key;
+      return `<li class="loop-row${open ? ' is-open' : ''}" data-key="${esc(x.key)}">
+  <p class="project-key">${esc(x.key)}</p>
+  <p class="loop-title">${esc(x.title)}</p>
+  <p class="loop-meta">Jira: <strong>${team(x.jira)}</strong> · ${when}</p>
+  ${verdict}
+  ${open ? formView(x, d.teams) : `<div class="loop-actions">
+    ${x.jira && x.test?.team !== x.jira ? `<button type="button" class="btn btn-card" data-act="loop-keep" data-key="${esc(x.key)}">Jira is right</button>` : ''}
+    <button type="button" class="btn btn-card" data-act="loop-correct" data-key="${esc(x.key)}">${x.test ? 'Change' : 'Correct'}</button>
+  </div>`}
+</li>`;
+    }).join('');
+    return `<section class="project-card loop-list" aria-label="Decisions">${checkView()}${rows.length ? `<ol>${items}</ol>` : empty}</section>`;
+  };
+
+  const reportView = (r: Report) => {
+    const c = r.counts;
+    const mentioned = r.examples.length;
+    const rows = r.examples.map((e) => `<tr class="is-${e.outcome}">
+  <th scope="row"><span class="project-key">${esc(e.key)}</span><span class="loop-title">${esc(e.title)}</span></th>
+  <td>${team(e.jira)}</td>
+  <td>${esc(e.reference)} <small>${e.source === 'test' ? 'shared test' : 'Jira'}</small></td>
+  <td><strong>${OUTCOME_WORDS[e.outcome]}</strong></td>
+</tr>`).join('');
+    const blocked = r.blockers.length > 0;
+    const needsReason = c.breaks > 0;
+    return `<div class="loop-report" id="lp-report" tabindex="-1">
+  <p class="loop-provenance">Deterministic simulation · the rule’s words applied to ${plural(r.measured, 'title')} as Jira knew them. Not an agent’s answer: no model ran.</p>
+  <p class="loop-sum">The rule mentions <strong>${mentioned} of ${r.measured}</strong> decisions. It fixes <strong>${c.fixes}</strong>, already agrees with <strong>${c.agrees}</strong>, changes <strong>${c.breaks}</strong> decision${c.breaks === 1 ? '' : 's'} recorded in Jira and contradicts <strong>${c['breaks-test']}</strong> shared test${c['breaks-test'] === 1 ? '' : 's'}. The ${r.measured - mentioned} other decisions do not mention “${esc(r.rule.term)}” and are not measured.</p>
+  ${mentioned ? `<div class="loop-table"><table><caption class="visually-hidden">Decisions the rule mentions</caption><thead><tr><th scope="col">Ticket</th><th scope="col">Jira</th><th scope="col">Reference</th><th scope="col">With the rule (${esc(r.rule.team)})</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+  ${r.truncated ? `<p class="project-hint">The search covered the ${r.scanned} most recently updated tickets. Older tickets may also appear if they have shared tests.</p>` : ''}
+  ${blocked ? `<div class="loop-blockers" role="note"><strong>Approval is blocked.</strong><ul>${r.blockers.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
+  <form data-form="loop-decide" novalidate class="loop-decide">
+    <label for="lp-decision-reason">Reason${needsReason && !blocked ? ' <span class="project-hint">(needed to approve: it changes Jira decisions)</span>' : ' <span class="project-hint">(optional)</span>'}</label>
+    <textarea id="lp-decision-reason" name="loop-decision-reason" rows="2" maxlength="${REASON_MAX}">${esc(state.decisionReason)}</textarea>
+    <p class="project-hint">Everyone with project access can read this rule, its results and your reason. Leave out restricted details. Approval records a decision without changing Jira or the agent.</p>
+    <div class="project-actions">
+      <button type="button" class="btn btn-ink" id="lp-approve" data-act="loop-decide" data-choice="approve"${blocked || state.deciding ? ' aria-disabled="true"' : ''}${blocked ? ' aria-describedby="lp-report"' : ''}>Approve rule</button>
+      <button type="button" class="btn btn-card" id="lp-reject" data-act="loop-decide" data-choice="reject"${state.deciding ? ' aria-disabled="true"' : ''}>Reject rule</button>
+    </div>
+    ${state.decisionError ? `<p class="project-error" id="lp-decision-msg" tabindex="-1" role="alert">${esc(state.decisionError)}</p>` : ''}
+  </form>
+</div>`;
+  };
+
+  const historyView = (history: RuleDecision[]) => history.length ? `<section class="loop-history" aria-labelledby="lp-h-history">
+  <h3 id="lp-h-history">Rule decisions in ${project}</h3>
+  <ol>${history.map((h) => `<li><strong>${h.choice === 'approve' ? 'Approved' : 'Rejected'}</strong> · <time datetime="${esc(h.at)}">${day(h.at)}</time><br>${esc(h.text)}<br><span class="project-hint">Measured on ${h.measured}: fixes ${h.counts.fixes}, agrees ${h.counts.agrees}, changes ${h.counts.breaks} Jira decision${h.counts.breaks === 1 ? '' : 's'}, contradicts ${h.counts['breaks-test']} shared test${h.counts['breaks-test'] === 1 ? '' : 's'}.${h.reason ? ` Reason: ${esc(h.reason)}` : ''}</span></li>`).join('')}</ol>
+</section>` : '';
+
+  const ruleView = () => {
+    const d = state.data;
+    if (!d) return '';
+    const p = state.ruleSource;
+    const lead = p
+      ? `<p>You moved ${p.tickets.map(esc).join(', ')} from ${team(p.from)} to ${esc(p.to)}. Their titles share “${esc(p.terms[0]!)}”.</p>`
+      : d.patterns.length === 0
+        ? `<p>No recurring pattern yet. When two corrections move tickets from the same component to the same new one and their titles share a word, a rule is proposed here. You can also write one and measure it now.</p>`
+        : '';
+    const alternatives = d.patterns.filter(x => x !== p);
+    const others = alternatives.length > 0
+      ? `<p class="project-hint">${plural(alternatives.length, 'other pattern')}: ${alternatives.map((x, i) => `<button type="button" class="loop-link" data-act="loop-pattern" data-index="${d.patterns.indexOf(x)}">${team(x.from)} → ${esc(x.to)}</button>${i < alternatives.length - 1 ? ', ' : ''}`).join('')}</p>`
+      : '';
+    return `<section class="project-card loop-rule" aria-labelledby="lp-h-rule"${state.measuring ? ' aria-busy="true"' : ''}>
+  <h2 id="lp-h-rule" tabindex="-1">Proposed rule</h2>
+  ${lead}${others}
+  <blockquote class="loop-rule-text" aria-live="polite">${esc(rulePreview())}</blockquote>
+  <p class="project-hint">${p ? 'Written from your corrections with a fixed template. No model wrote it.' : 'Written by you. No model wrote it.'}</p>
+  <form data-form="loop-rule" novalidate>
+    <div class="loop-rule-fields">
+      <div><label for="lp-term">Title word or pair</label>
+      <input type="text" id="lp-term" name="loop-term" value="${esc(state.term)}" autocomplete="off" spellcheck="false"${p ? ` list="lp-terms"` : ''}>
+      ${p ? `<datalist id="lp-terms">${p.terms.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>` : ''}</div>
+      <div><label for="lp-rule-team">Component</label>
+      <select id="lp-rule-team" name="loop-rule-team"><option value="">Choose…</option>${d.teams.map((t) => `<option value="${esc(t)}"${state.ruleTeam === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+    </div>
+    <div class="project-actions"><button type="submit" class="btn btn-ink" id="lp-measure"${state.measuring ? ' aria-disabled="true"' : ''}>${state.measuring ? 'Measuring…' : 'Measure on past decisions'}</button></div>
+    ${state.measureError ? `<p class="project-error" id="lp-measure-msg" tabindex="-1" role="alert">${esc(state.measureError)}</p>` : ''}
+  </form>
+  ${state.report ? reportView(state.report) : ''}
+  ${state.decisionNotice ? `<p class="project-notice" id="lp-decision-done" tabindex="-1" role="status">${esc(state.decisionNotice)}</p>` : ''}
+  ${historyView(d.history)}
+</section>`;
+  };
+
+  const drawHead = () => draw('head', headView());
+  const drawList = () => draw('list', listView());
+  const drawRule = () => draw('rule', ruleView());
+  const drawAll = () => { drawHead(); drawList(); drawRule(); };
+
+  // ── actions ──────────────────────────────────────────────────────────────────────────────────────────────────
+  /** A rule draft from the first pattern, only when the person has not started writing one. */
+  function proposeFromPattern() {
+    const previous = state.ruleSource;
+    const patterns = state.data?.patterns ?? [];
+    state.ruleSource = patterns.find(p =>
+      previous && p.from === previous.from && p.to === previous.to && p.terms[0] === previous.terms[0]
+    ) ?? null;
+    const p = patterns[0];
+    if (!p || state.term.trim() || state.ruleTeam) return;
+    state.ruleSource = p;
+    state.term = p.terms[0]!;
+    state.ruleTeam = p.to;
+  }
+
+  function clearReport() {
+    measureSeq += 1;
+    state.measuring = false;
+    state.report = null;
+    state.revision = '';
+    state.decisionError = '';
+  }
+
+  async function load(fromPerson = false): Promise<void> {
+    const seq = ++loadSeq;
+    state.loading = true;
+    state.loadError = '';
+    drawHead();
+    const reply = await call(invoke, { op: 'routing' });
+    if (seq !== loadSeq) return;
+    state.loading = false;
+    const data = reply.ok ? parseRouting(reply.body) : null;
+    if (data) {
+      const changed = state.data !== null;
+      state.data = data;
+      proposeFromPattern();
+      if (changed && (state.report || state.measuring)) {
+        clearReport();
+        state.decisionNotice = 'Decisions or shared tests changed. Measure the rule again before deciding.';
+      }
+    } else state.loadError = `Decisions could not be ${state.data ? 'refreshed' : 'read'}: ${reply.ok ? UNEXPECTED : reply.error}`;
+    drawAll();
+    if (fromPerson) focus('#lp-refresh');
+  }
+
+  function openRow(key: string, keep: boolean) {
+    const d = state.data?.decisions.find((x) => x.key === key);
+    if (!d || state.saving) return;
+    state.open = key;
+    state.choice = keep ? d.jira ?? '' : d.test?.team ?? '';
+    state.reason = keep ? `Jira’s choice is right: ${d.jira} owns this work.` : d.test?.reason ?? '';
+    state.rowError = '';
+    state.saved = null;
+    drawList();
+    focus(keep ? '#lp-save' : '#lp-team-0');
+  }
+
+  async function save(): Promise<void> {
+    const d = state.data?.decisions.find((x) => x.key === state.open);
+    if (!d || state.saving) return;
+    if (!state.choice || !state.reason.trim()) {
+      state.rowError = !state.choice ? 'Choose a component first.' : 'Write the reason. Your team will read it.';
+      drawList();
+      return focus('#lp-row-msg');
+    }
+    const choice = state.choice;
+    state.saving = true;
+    state.rowError = '';
+    drawList();
+    const reply = await call(invoke, { op: 'save', key: d.key, team: choice, reason: state.reason.trim(), revision: d.revision });
+    state.saving = false;
+    if (!reply.ok) {
+      state.rowError = reply.error;
+      drawList();
+      return focus('#lp-row-msg');
+    }
+    state.open = null;
+    // Ask the existing check what it now answers for Jira's choice and for the saved one.
+    const teams = [...new Set([d.jira, choice].filter((t): t is string => t !== null))];
+    const checks: CheckLine[] = [];
+    let checkError = '';
+    for (const t of teams) {
+      const r = await call(invoke, { op: 'check', key: d.key, team: t });
+      const verdict = r.ok ? r.body.verdict : null;
+      if (verdict === 'pass' || verdict === 'blocked' || verdict === 'untested') checks.push({ team: t, verdict });
+      else checkError = r.ok ? 'The check sent no verdict.' : `The check could not run: ${r.error}`;
+    }
+    state.saved = { key: d.key, checks, checkError };
+    onTestsChanged();
+    await load();
+    focus('#lp-check');
+  }
+
+  async function measure(): Promise<void> {
+    if (state.measuring) return;
+    const rule = { term: state.term.trim(), team: state.ruleTeam };
+    if (!rule.term || !rule.team) {
+      state.measureError = !rule.term ? 'Write a title word or pair.' : 'Choose a component.';
+      drawRule();
+      return focus('#lp-measure-msg');
+    }
+    clearReport();
+    const seq = measureSeq;
+    state.measuring = true;
+    state.measureError = '';
+    state.decisionNotice = '';
+    drawRule();
+    const reply = await call(invoke, { op: 'simulate', rule });
+    if (seq !== measureSeq) return;
+    state.measuring = false;
+    const report = reply.ok ? parseReport(reply.body.report) : null;
+    if (report && reply.ok && str(reply.body.revision)) {
+      state.report = report;
+      state.revision = reply.body.revision;
+      state.term = report.rule.term;
+    } else state.measureError = reply.ok ? UNEXPECTED : reply.error;
+    drawRule();
+    focus(state.report ? '#lp-report' : '#lp-measure-msg');
+  }
+
+  async function decide(choice: 'approve' | 'reject'): Promise<void> {
+    const r = state.report;
+    if (!r || state.deciding) return;
+    if (choice === 'approve' && r.blockers.length) {
+      state.decisionError = 'Approval is blocked by the measure above. Reject the rule or change it and measure again.';
+      drawRule();
+      return focus('#lp-decision-msg');
+    }
+    if (choice === 'approve' && r.counts.breaks > 0 && !state.decisionReason.trim()) {
+      state.decisionError = `Explain why changing ${plural(r.counts.breaks, 'decision')} recorded in Jira is acceptable.`;
+      drawRule();
+      return focus('#lp-decision-reason');
+    }
+    state.deciding = true;
+    state.decisionError = '';
+    drawRule();
+    const reply = await call(invoke, { op: 'decide', rule: r.rule, choice, reason: state.decisionReason.trim(), revision: state.revision });
+    state.deciding = false;
+    if (!reply.ok) {
+      state.decisionError = reply.error;
+      drawRule();
+      return focus('#lp-decision-msg');
+    }
+    state.decisionNotice = `${choice === 'approve' ? 'Approved' : 'Rejected'}: ${r.text} Recorded for ${projectKey}.`;
+    state.decisionReason = '';
+    clearReport();
+    await load();
+    focus('#lp-decision-done');
+  }
+
+  // ── wiring ───────────────────────────────────────────────────────────────────────────────────────────────────
+  const target = (event: Event) => (event.target ?? null) as Target | null;
+  region.addEventListener('click', (event) => {
+    const el = target(event)?.closest?.('[data-act]');
+    const data = el?.dataset ?? {};
+    switch (data.act) {
+      case 'loop-refresh': if (!state.loading) void load(true); break;
+      case 'loop-filter': state.filter = (data.filter as Filter) ?? 'todo'; state.open = null; drawHead(); drawList(); focus(`[data-filter="${state.filter}"]`); break;
+      case 'loop-keep': openRow(data.key ?? '', true); break;
+      case 'loop-correct': openRow(data.key ?? '', false); break;
+      case 'loop-cancel': state.open = null; drawList(); break;
+      case 'loop-reason': state.reason = data.reason ?? ''; drawList(); focus('#lp-reason'); break;
+      case 'loop-pattern': {
+        const p = state.data?.patterns[Number(data.index)];
+        if (p) { state.ruleSource = p; state.term = p.terms[0]!; state.ruleTeam = p.to; clearReport(); drawRule(); focus('#lp-term'); }
+        break;
+      }
+      case 'loop-decide': if (data.choice === 'approve' || data.choice === 'reject') void decide(data.choice); break;
+    }
+  });
+  region.addEventListener('submit', (event) => {
+    const form = target(event)?.closest?.('form[data-form]')?.dataset?.form;
+    if (form === 'loop-save') { event.preventDefault(); void save(); }
+    else if (form === 'loop-rule') { event.preventDefault(); void measure(); }
+    else if (form === 'loop-decide') event.preventDefault();
+  });
+  const rulePreview = () => (state.term.trim() && state.ruleTeam
+    ? `Route tickets whose title mentions “${state.term.trim().toLowerCase()}” to ${state.ruleTeam}.`
+    : 'Choose a word and a component to read the rule.');
+  const sync = (event: Event) => {
+    const t = target(event);
+    const value = t?.value ?? '';
+    if (t?.name === 'loop-team') {
+      if (state.choice === value) return;
+      state.choice = value;
+      drawList();
+      focus(`#lp-team-${state.data?.teams.indexOf(value) ?? 0}`);
+    } else if (t?.name === 'loop-reason') state.reason = value;
+    else if (t?.name === 'loop-decision-reason') state.decisionReason = value;
+    else if (t?.name === 'loop-term' || t?.name === 'loop-rule-team') {
+      const before = [state.term, state.ruleTeam].join('\n');
+      if (t.name === 'loop-term') state.term = value; else state.ruleTeam = value;
+      if (before === [state.term, state.ruleTeam].join('\n')) return;
+      if (state.report || state.measuring) { clearReport(); drawRule(); focus(t.name === 'loop-term' ? '#lp-term' : '#lp-rule-team'); }
+      else { const el = region.querySelector<HTMLElement>('.loop-rule-text'); if (el) el.textContent = rulePreview(); }
+    }
+  };
+  region.addEventListener('input', sync);
+  region.addEventListener('change', sync);
+
+  drawAll();
+  void load();
+  return { refresh: () => { void load(); } };
+}

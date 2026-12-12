@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mountProject } from './project-view.ts';
+import { mountProject, type LoopMount } from './project-view.ts';
 
 type Payload = Record<string, unknown>;
 type Reply = unknown;
@@ -22,7 +22,7 @@ const deferred = <T,>() => {
   return { promise, resolve, reject };
 };
 
-function setup(handler: Handler, projectKey = 'KAFKA') {
+function setup(handler: Handler, projectKey = 'KAFKA', loop?: LoopMount) {
   const calls: Payload[] = [];
   const invoke = (payload: Payload) => { calls.push(payload); return Promise.resolve(handler(payload)); };
   const listeners: { type: string; fn: (event: Fake) => void }[] = [];
@@ -63,7 +63,7 @@ function setup(handler: Handler, projectKey = 'KAFKA') {
     fire({ type: 'submit', target: control(['form[data-form]'], { dataset: { form } }), preventDefault: () => { prevented = true; } });
     return () => prevented;
   };
-  const mount = () => mountProject(host as unknown as HTMLElement, invoke, projectKey);
+  const mount = () => mountProject(host as unknown as HTMLElement, invoke, projectKey, loop);
   mount();
   return { host, calls, focused, click, type, choose, submit, mount, listeners };
 }
@@ -86,6 +86,7 @@ test('outside Forge there is no project: it says so, links to the cards and call
     assert.equal(s.calls.length, 0);
     assert.match(s.host.innerHTML, /<h1 id="ws-title" tabindex="-1">/);
     assert.match(text(s.host.innerHTML), /only inside Jira/);
+    assert.match(text(s.host.innerHTML), /Takeover/);
     assert.match(s.host.innerHTML, /href="#cards"/);
     assert.doesNotMatch(s.host.innerHTML, /<form|<input|KAFKA-/);
   }
@@ -418,4 +419,31 @@ test('current graph links are optional, escaped and kept separate from historica
   assert.match(text(s.host.innerHTML),/PAY-2/);
   assert.match(text(s.host.innerHTML),/Reliable charges/);
   assert.doesNotMatch(s.host.innerHTML,/<retry>/);
+});
+
+test('the supervision loop gets its own region and the same project call, and both sides refresh each other', async () => {
+  const seen: { key: string; refreshed: number; notify?: () => void; region?: unknown } = { key: '', refreshed: 0 };
+  const loop: LoopMount = (region, invoke, key, onTestsChanged) => {
+    Object.assign(seen, { key, region, notify: onTestsChanged });
+    void invoke({ op: 'routing' });
+    return { refresh: () => { seen.refreshed += 1; } };
+  };
+  const base: Handler = (p) => (p.op === 'inspect' ? { ok: true, ticket: ticket() } : p.op === 'save' ? { ok: true, ticket: ticket({ revision: 'r2' }), tests: [] } : { ok: true, tests: [] });
+  const s = setup(base, 'KAFKA', loop);
+  await tick();
+  assert.equal(seen.key, 'KAFKA');
+  assert.ok(seen.region, 'the loop region exists in the page skeleton');
+  assert.deepEqual(s.calls.map((c) => c.op).sort(), ['list', 'routing']);
+  seen.notify!();
+  await tick();
+  assert.equal(s.calls.filter((c) => c.op === 'list').length, 2, 'a test saved in the loop reloads the team tests');
+  s.type('ticket', 'KAFKA-12');
+  s.submit('ticket');
+  await tick();
+  s.choose('streams');
+  s.type('reason', 'Owned by streams');
+  s.submit('proposal');
+  await tick();
+  assert.equal(seen.refreshed, 1, 'a test saved in the ticket form refreshes the loop');
+  assert.match(text(s.host.innerHTML), /Routing review for KAFKA/);
 });

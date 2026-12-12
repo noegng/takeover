@@ -1,4 +1,5 @@
 import { mountProject } from './project-view.ts';
+import { mountLoop } from './project-loop.ts';
 import type { ProjectConnection } from './project-bridge.ts';
 import { teamName } from './teams.ts';
 import { localTime, versionName } from './version-name.ts';
@@ -59,7 +60,7 @@ function progressSummary(state: AgentState, link = false) {
   const tests = state.corrections.length;
   return `<section class="sheet stock"><h2>How your agent is doing</h2>
     <p class="instructions"><strong>${active}/${TOTAL}</strong> match the original Jira decisions.${state.active.id === 'A' ? '' : ` Skill A matched ${baseline}/${TOTAL}.`}${tests ? ` With your saved decisions, the active agent matches <strong>${agreement(state,state.active)}/${TOTAL}</strong>.` : ''}</p>
-    <p class="sec-note">${tests ? `${held} of ${tests} saved decisions already match the active agent. Every new version must match all ${tests}.` : 'Review a disagreement to create your first test.'}</p>
+    <p class="sec-note">${tests === 1 ? `The active agent ${held ? 'matches' : 'misses'} your saved decision. Every new version must match it.` : tests ? `${held} of ${tests} saved decisions already match the active agent. Every new version must match all ${tests}.` : 'Review a disagreement to create your first test.'}</p>
     ${link ? '<a class="text-btn" href="#agent">See instructions and saved decisions →</a>' : ''}</section>`;
 }
 
@@ -291,7 +292,7 @@ function paint(root: HTMLElement, ui: Ui): void {
   tpl.innerHTML = view(ui);
   patchChildren(host, tpl.content);
   const live = host.querySelector<HTMLElement>('#project-host');
-  if (live && !live.firstChild) mountProject(live, ui.project.call, ui.project.key);
+  if (live && !live.firstChild) mountProject(live, ui.project.call, ui.project.key, mountLoop);
   const slot = host.querySelector('#agent-tools');
   if (import.meta.env.DEV && slot) {
     const active = ui.vm.state.active;
@@ -355,7 +356,7 @@ function cards(ui: Ui): string {
   }
   saveRound(deck);
   const undo = deck.last && state.corrections.some(c => c.issueKey === deck.last)
-    ? `<button class="text-btn" data-act="undo-card"${attr(!!busy,'disabled')}>↶ Undo ${deck.last}</button>` : '';
+    ? `<button class="text-btn" data-act="undo-card"${attr(!!busy,'disabled')}><span aria-hidden="true">↶</span> Undo ${deck.last}</button>` : '';
   const header = coachHeader(round.done.length, round.total, left - round.left.length);
   const idea = lesson(state, deck.dismissed);
   if (idea && !busy) {
@@ -380,12 +381,12 @@ function cards(ui: Ui): string {
     <label for="quick-reason">Or write your own reason</label>
     <div class="custom-reason">
       <input id="quick-reason" type="text" required maxlength="500" autocomplete="off" value="${esc(deck.reason)}">
-      <button class="btn btn-ink" type="submit"${attr(!!busy || !deck.reason.trim(),'disabled')}>Save</button>
+      <button class="btn btn-ink" type="submit"${attr(!!busy,'disabled')} aria-disabled="${!!busy || !deck.reason.trim()}">Save</button>
     </div>
     </form>` : '';
   return `<div class="studio"><section class="deck">
     ${header}
-    <p class="review-hint" role="status">${undo ? `Saved test · ${esc(deck.last)} → ${esc(teamName(state.corrections.find(c => c.issueKey === deck.last)!.team))}. Future versions must match.` : 'Your AI and Jira disagree. Pick the right team to test future AI updates. Jira stays unchanged.'}</p>
+    <p class="review-hint"${undo ? ' role="status"' : ''}>${undo ? `Saved test · ${esc(deck.last)} → ${esc(teamName(state.corrections.find(c => c.issueKey === deck.last)!.team))}. Future versions must match.` : 'Your AI and Jira disagree. Pick the right team to test future AI updates. Jira stays unchanged.'}</p>
     <article class="swipe-card" data-key="${key}"${!deck.choice && !busy ? ' data-swipe' : ''}>
       <div class="card-id"><a href="#${key}">${icon(ticket.input.issueType === 'Bug' ? 'bug' : 'ticket')}${key}</a>
         <span>${esc(ticket.input.issueType)} / ${day(ticket.cutoff)}</span></div>
@@ -469,13 +470,14 @@ function view(ui: Ui): string {
       <button class="btn btn-card" data-act="reset">${ui.confirmReset ? 'Confirm reset' : 'Reset workspace'}</button></details></div>`;
   }
   return `<div class="binding" aria-hidden="true">${'<i></i>'.repeat(16)}</div>
+  <a class="skip-main" href="#main-content" data-act="skip-main">Skip to content</a>
   <header class="bar"><div class="container bar-row">
     <div class="brand-group"><a class="brand" href="#home" aria-label="Takeover home"${page === 'home' ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
-      ${page === 'project' ? '<a class="project-switch" href="#home">Kafka demo →</a>' : `<a class="project-switch" href="#project">${ui.project.key ? 'Jira · ' + esc(ui.project.key) : 'Open in Jira'} ↗</a>`}
+      ${page === 'project' ? '<a class="project-switch" href="#home">Kafka demo →</a>' : `<a class="project-switch" href="#project">${ui.project.key ? 'Jira · ' + esc(ui.project.key) : 'About Jira integration'}</a>`}
     </div>
     ${page === 'project' ? '' : `<nav aria-label="Kafka demo">${nav('cards','Review')}${nav('inbox','Tickets')}${nav('review','Proposal')}${nav('history','History')}${nav('agent','Agent')}</nav>`}
   </div></header>
-  <main class="container daily ${page === 'cards' ? 'cards-page' : ''}" data-key="${page}">
+  <main id="main-content" tabindex="-1" class="container daily ${page === 'cards' ? 'cards-page' : ''}" data-key="${page}">
     <div aria-live="polite">${page === 'project' ? '' : ui.confirmReset ? '<p class="notice">Press Confirm reset within 12 seconds to clear local decisions and drafts.</p>' : ''}${page !== 'project' && vm.notice && !vm.notice.startsWith('Saved. Future proposals') && (page !== 'cards' || vm.notice.startsWith('Storage')) ? `<p class="notice">${esc(vm.notice)}</p>` : ''}</div>
     <div role="alert" tabindex="-1">${page !== 'project' && vm.error ? `<p class="error">${esc(vm.error)}</p>` : ''}</div>
     ${vm.busy && page !== 'review' ? '<a href="#review" class="jump">Work in progress · View or stop</a>' : ''}
@@ -613,7 +615,7 @@ function proposalSection(ui: Ui, g: Guide): string {
   const loaded = candidate?.source === 'recorded' ? candidate.id : null;
   const versions = (['A', 'B', 'C'] as const).map((id) => {
     const isActive = state.active.source === 'recorded' && state.active.id === id;
-    return `<button class="seg" type="button" data-act="load" data-id="${id}" aria-pressed="${loaded === id}"${attr(isActive || !!busy, 'disabled')}${isActive ? ' title="Active agent"' : ''}>${id}</button>`;
+    return `<button class="seg" type="button" data-act="load" data-id="${id}" aria-label="Version ${id}${isActive ? ', active' : ''}" aria-pressed="${loaded === id}"${attr(isActive || !!busy, 'disabled')}${isActive ? ' title="Active agent"' : ''}>${id}</button>`;
   }).join('');
   const canSuggest = localAvailable && state.corrections.length > 0 && !busy;
   const canReplay = localAvailable && !busy && ui.text.trim().length > 0 && !replayed;
@@ -765,6 +767,10 @@ function bind(root: HTMLElement, ui: Ui): void {
     const { vm, act } = ui;
     const key = el.dataset.key ?? '';
     switch (el.dataset.act) {
+      case 'skip-main':
+        event.preventDefault();
+        root.querySelector<HTMLElement>('#main-content')?.focus();
+        return;
       case 'quick-reason': {
         const form = el.closest('form');
         if (!form || vm.busy || ui.deck.reason.trim()) return;
@@ -928,7 +934,7 @@ function bind(root: HTMLElement, ui: Ui): void {
       saveRound(ui.deck);
       const written = !!el.value.trim();
       root.querySelectorAll<HTMLButtonElement>('.coach-chip').forEach(button => button.disabled = written);
-      root.querySelector<HTMLButtonElement>('[data-form="quick"] button[type=submit]')!.disabled = !written || !!ui.vm.busy;
+      root.querySelector<HTMLButtonElement>('[data-form="quick"] button[type=submit]')!.setAttribute('aria-disabled', String(!written || !!ui.vm.busy));
       el.setCustomValidity('');
       return;
     }

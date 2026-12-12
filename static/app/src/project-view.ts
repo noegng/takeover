@@ -103,7 +103,7 @@ type State = {
 function offlineView(): string {
   return `<section class="project project-offline" aria-labelledby="ws-title">
   <h1 id="ws-title" tabindex="-1">Project tests work only inside Jira</h1>
-  <p>Shared tests are stored in a Jira project, and this page was opened without one. Open Skill Replay from a Jira project to read and save them. Nothing here is sample data.</p>
+  <p>Open Takeover in an installed Jira project to review routing decisions with your team. You can try the same review process here with recorded Kafka tickets. Your choices stay in this browser.</p>
   <p><a class="btn btn-ink" href="#cards">Back to the ticket cards</a></p>
 </section>`;
 }
@@ -112,9 +112,10 @@ function skeleton(projectKey: string): string {
   const key = esc(projectKey);
   return `<section class="project" aria-labelledby="ws-title">
   <header class="project-head">
-    <h1 id="ws-title" tabindex="-1">Shared tests for ${key}</h1>
-    <p>Save the component your team chose for a ticket. Check future suggestions against that decision before rerouting work.</p>
+    <h1 id="ws-title" tabindex="-1">Routing review for ${key}</h1>
+    <p>Confirm or correct a ticket’s component. Each choice becomes a shared test. When a pattern repeats, try a rule on past tickets before your team decides.</p>
   </header>
+  <div data-region="loop"></div>
   <div class="project-grid">
     <div class="project-col">
       <div data-region="ticket-form"></div>
@@ -125,7 +126,10 @@ function skeleton(projectKey: string): string {
 </section>`;
 }
 
-export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: string): void {
+/** Optional supervision loop drawn in its own region; it tells the page when shared tests change, and back. */
+export type LoopMount = (region: HTMLElement, invoke: Invoke, projectKey: string, onTestsChanged: () => void) => { refresh: () => void };
+
+export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: string, loop?: LoopMount): void {
   mounts.get(host)?.abort();
   const controller = new AbortController();
   mounts.set(host, controller);
@@ -353,6 +357,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     state.notice = `Saved. ${ticket.key} is now a shared test for ${teamName(team)}.`;
     drawTicket();
     focus('#pj-msg');
+    linked?.refresh();
     await loadList();
   }
 
@@ -379,6 +384,8 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
   host.innerHTML = skeleton(project);
   drawKeyForm();
   drawTests();
+  const loopRegion = loop ? host.querySelector<HTMLElement>('[data-region="loop"]') : null;
+  const linked = loop && loopRegion ? loop(loopRegion, invoke, project, () => { if (!signal.aborted) void loadList(); }) : null;
 
   const target = (event: Event) => (event.target ?? null) as Target | null;
   host.addEventListener('click', (event) => {

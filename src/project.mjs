@@ -11,6 +11,7 @@
  * and no model is called.
  */
 import { createHash } from 'node:crypto';
+import { recurringPatterns, ruleTerm, simulate, corrections } from './routing-loop.mjs';
 
 const PROJECT_KEY = /^[A-Z][A-Z0-9_]{0,9}$/;
 const ISSUE_NUMBER = /^[1-9]\d{0,9}$/;
@@ -21,6 +22,10 @@ const MAX_CHANGELOG_PAGES = 50;
 const MAX_STORE_PAGES = 50;
 const ACCESS_CHECK_BATCH = 10;
 const ISSUE_FIELDS = 'summary,updated,project';
+const DECISION_FIELDS = 'summary,updated,created,project,components';
+const SCAN_LIMIT = 50;
+const MAX_TESTS_OUTSIDE_SCAN = 20;
+const MAX_HISTORY = 20;
 
 class Refusal extends Error {}
 const refuse = (message) => new Refusal(message);
@@ -188,10 +193,159 @@ async function check(deps, project, key, payload) {
   return { ok: true, verdict: test.team === payload.team.trim() ? 'pass' : 'blocked', tests: [test] };
 }
 
+// ---- supervision loop: decisions recorded in Jira, corrections, pattern, measured rule, human decision ----
+
+/** A searched or read issue of this project, or null when it belongs elsewhere. Components are names. */
+function decisionIssue(body, project) {
+  const f = body?.fields;
+  if (!isObject(f) || !isString(body.key) || !isString(f.summary) || !isString(f.updated) || !isString(f.created) || !isObject(f.project)) {
+    throw refuse('Jira sent an unexpected answer.');
+  }
+  if (String(f.project.id) !== project.id || !body.key.startsWith(`${project.key}-`)) return null;
+  const components = Array.isArray(f.components) ? f.components.filter((c) => isString(c?.name)).map((c) => c.name) : [];
+  return { key: body.key, summary: f.summary, updated: f.updated, created: f.created, components };
+}
+
+/** The title Jira showed at creation: every recorded summary change undone, newest first. */
+function titleAtCreation(summary, histories) {
+  let title = summary;
+  for (const h of histories.toReversed()) for (const item of h.items.toReversed()) if (isSummary(item) && isString(item.fromString)) title = item.fromString;
+  return title;
+}
+
+/**
+ * The routing decision a person recorded in Jira: the last component attribution in the changelog, or the single
+ * component set at creation when the changelog never adds one. Several creation components: no single decision.
+ */
+function decisionOf(issue, histories, tested) {
+  const last = lastAttribution(issue.summary, histories);
+  if (last.at !== null) return { key: issue.key, title: last.title, at: last.at, jira: last.to, source: 'change' };
+  const title = titleAtCreation(issue.summary, histories);
+  if (issue.components.length === 1) return { key: issue.key, title, at: issue.created, jira: issue.components[0], source: 'creation' };
+  // A shared test still needs its title to be measured; Jira holds no single decision for it.
+  if (tested) return { key: issue.key, title, at: null, jira: null, source: 'none' };
+  return null;
+}
+
+async function inBatches(items, fn) {
+  const out = [];
+  for (let i = 0; i < items.length; i += ACCESS_CHECK_BATCH) out.push(...await Promise.all(items.slice(i, i + ACCESS_CHECK_BATCH).map(fn)));
+  return out;
+}
+
+/**
+ * Everything the loop measures, read as the current user: the most recently updated tickets with a component,
+ * plus the tickets of visible shared tests outside that window (bounded). No field after the decision is used.
+ */
+async function collect(deps, project) {
+  const jql = `project = "${project.key}" AND component is not EMPTY ORDER BY updated DESC`;
+  const body = await getJson(deps.request, `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&fields=${DECISION_FIELDS}&maxResults=${SCAN_LIMIT}`);
+  if (body === null) throw refuse('Project tickets are not accessible.');
+  if (!Array.isArray(body?.issues)) throw refuse('Jira sent an unexpected answer.');
+  const scanned = body.issues.map((b) => decisionIssue(b, project)).filter((i) => i !== null);
+  const truncated = body.isLast === false || isString(body.nextPageToken);
+  const { tests } = await list(deps, project);
+  const testKeys = new Set(tests.map((t) => t.key));
+  const scannedKeys = new Set(scanned.map((i) => i.key));
+  const outside = tests.filter((t) => !scannedKeys.has(t.key)).slice(0, MAX_TESTS_OUTSIDE_SCAN);
+  const extra = (await inBatches(outside, async (t) => {
+    const raw = await getJson(deps.request, `/rest/api/3/issue/${t.key}?fields=${DECISION_FIELDS}`);
+    return raw === null ? null : decisionIssue(raw, project);
+  })).filter((i) => i !== null);
+  const issues = [...scanned, ...extra];
+  const histories = await inBatches(issues, (i) => readChangelog(deps.request, i.key));
+  const decisions = [];
+  const revisions = {};
+  let excluded = 0;
+  issues.forEach((issue, i) => {
+    const decision = decisionOf(issue, histories[i], testKeys.has(issue.key));
+    if (decision === null) { excluded += 1; return; }
+    decisions.push(decision);
+    revisions[issue.key] = revisionOf(issue, tests.find((t) => t.key === issue.key));
+  });
+  return { decisions, tests, revisions, scanned: scanned.length, truncated, excluded };
+}
+
+const historyPrefix = (project) => `decision:${project.id}:`;
+const isRuleDecision = (v) => isObject(v) && (v.choice === 'approve' || v.choice === 'reject') && isObject(v.rule)
+  && isString(v.rule.term) && isString(v.rule.team) && isString(v.text) && isString(v.reason) && isString(v.at) && isObject(v.counts);
+
+async function ruleHistory(deps, project) {
+  const decisions = [];
+  let cursor;
+  for (let page = 0; page < MAX_STORE_PAGES; page += 1) {
+    const { results = [], nextCursor } = (await deps.store.query({ prefix: historyPrefix(project), cursor })) ?? {};
+    for (const { value } of results) if (isRuleDecision(value)) decisions.push(value);
+    if (!nextCursor) break;
+    cursor = nextCursor;
+  }
+  return decisions.sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_HISTORY)
+    .map(({ choice, rule, text, reason, at, counts, measured }) => ({ choice, rule: { term: rule.term, team: rule.team }, text, reason, at, counts, measured }));
+}
+
+async function routing(deps, project) {
+  const [data, teams, history] = await Promise.all([collect(deps, project), projectTeams(deps.request, project), ruleHistory(deps, project)]);
+  const testOf = new Map(data.tests.map((t) => [t.key, t]));
+  return {
+    ok: true,
+    teams,
+    scanned: data.scanned,
+    limit: SCAN_LIMIT,
+    truncated: data.truncated,
+    excluded: data.excluded,
+    decisions: data.decisions.map((d) => ({ ...d, revision: data.revisions[d.key], test: testOf.get(d.key) ?? null })),
+    tests: data.tests,
+    corrections: corrections(data.decisions, data.tests),
+    patterns: recurringPatterns(data.decisions, data.tests),
+    history,
+  };
+}
+
+function parseRule(payload, teams) {
+  const rule = isObject(payload.rule) ? payload.rule : {};
+  const term = ruleTerm(rule.term);
+  if (term === null) throw refuse('Write the rule with one title word or two adjacent words, such as "state store".');
+  if (!isString(rule.team) || !teams.includes(rule.team)) throw refuse('Choose a component of this project for the rule.');
+  return { term, team: rule.team };
+}
+
+const reportRevision = (report) => createHash('sha256').update(JSON.stringify(report)).digest('hex').slice(0, 32);
+
+async function evaluateRule(deps, project, payload) {
+  const teams = await projectTeams(deps.request, project);
+  const rule = parseRule(payload, teams);
+  const data = await collect(deps, project);
+  const report = { ...simulate(rule, data.decisions, data.tests), scanned: data.scanned, truncated: data.truncated, excluded: data.excluded };
+  return { report, revision: reportRevision(report) };
+}
+
+async function measure(deps, project, payload) {
+  return { ok: true, ...await evaluateRule(deps, project, payload) };
+}
+
+async function decide(deps, project, payload) {
+  if (payload.choice !== 'approve' && payload.choice !== 'reject') throw refuse('Choose approve or reject.');
+  const reason = isString(payload.reason) ? payload.reason.trim() : '';
+  if (reason.length > MAX_REASON) throw refuse(`Reason is at most ${MAX_REASON} characters.`);
+  const { report, revision } = await evaluateRule(deps, project, payload);
+  if (payload.revision !== revision) throw refuse('Tickets or shared tests changed since this measure. Measure the rule again before deciding.');
+  if (payload.choice === 'approve') {
+    if (report.blockers.length) throw refuse(`Approval is blocked. ${report.blockers.join(' ')}`);
+    if (report.counts.breaks > 0 && reason === '') throw refuse(`Explain why changing ${report.counts.breaks} decision${report.counts.breaks === 1 ? '' : 's'} recorded in Jira is acceptable.`);
+  }
+  const at = deps.now().toISOString();
+  const entry = { choice: payload.choice, rule: report.rule, text: report.text, reason, at, counts: report.counts, measured: report.measured, revision };
+  await deps.store.set(`${historyPrefix(project)}${at}:${revision.slice(0, 8)}`, entry);
+  return { ok: true, decision: entry, history: await ruleHistory(deps, project) };
+}
+
 async function run(deps, payload, context) {
-  if (!isObject(payload) || !['inspect', 'save', 'list', 'check'].includes(payload.op)) throw refuse('Unknown request.');
+  if (!isObject(payload) || !['inspect', 'save', 'list', 'check', 'routing', 'simulate', 'decide'].includes(payload.op)) throw refuse('Unknown request.');
   const project = await verifyProject(deps.request, context);
   if (payload.op === 'list') return list(deps, project);
+  if (payload.op === 'routing') return routing(deps, project);
+  if (payload.op === 'simulate') return measure(deps, project, payload);
+  if (payload.op === 'decide') return decide(deps, project, payload);
   const key = issueKey(project, payload.key);
   if (payload.op === 'inspect') return inspect(deps, project, key, context.cloudId);
   if (payload.op === 'save') return save(deps, project, key, payload);

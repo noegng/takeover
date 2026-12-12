@@ -64,7 +64,9 @@ body {background:var(--taste-desk);padding:24px 28px 40px}
 .swipe-card .pair strong {font:600 18px/1.2 var(--font-body);letter-spacing:-.02em;margin:3px 0}
 .pair .glyph:last-child {color:var(--taste-ink)}
 .pair small {font-size:14px}
-.swipe-card [data-side=other] {margin:8px 0;font-size:14px}
+.swipe-card [data-side=other] {margin:8px 0;font-size:14px;border:1px solid var(--color-rule-2);min-height:44px}
+.skip-main {position:absolute;left:8px;top:8px;z-index:100;padding:12px;background:var(--color-cotton);color:var(--color-ink)}
+.skip-main:not(:focus) {clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden}
 .deck-controls {border-top:1px solid var(--color-rule);font-size:12px;gap:8px}
 .deck-controls button {min-height:44px}
 .review-hint {margin:0 2px 12px;line-height:1.4;font-size:14px;color:var(--color-muted)}

@@ -66,6 +66,7 @@ test('a loss with a better score says both', () => {
   const html = verdictView(v);
   assert.match(html, /is better overall but breaks 1 ticket/);
   assert.match(html, /Example risk/);
+  assert.match(html, /is-after score-up/);
   assert.ok(html.includes('href="#KAFKA-21738"'));
 });
 
