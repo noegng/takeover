@@ -522,7 +522,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     const rejected = draft.term && draft.team ? rejection(draft) : null;
     const p = state.ruleSource;
     const lead = p
-      ? `<p>You moved ${p.tickets.map(esc).join(', ')} from ${team(p.from)} to ${esc(p.to)}. Their titles share “${esc(p.terms.find((t) => t === state.term.trim().toLowerCase()) ?? p.terms[0]!)}”.</p>`
+      ? `<p>Shared tests for ${p.tickets.map(esc).join(', ')} specify ${esc(p.to)} instead of ${team(p.from)}. Their titles share “${esc(p.terms.find((t) => t === state.term.trim().toLowerCase()) ?? p.terms[0]!)}”.</p>`
       : d.patterns.length === 0
         ? `<p>No recurring pattern yet. When two corrections move tickets from the same component to the same new one and their titles share a word, a rule is proposed here. You can also write one and measure it now.</p>`
         : '';
@@ -532,7 +532,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       : '';
     return `${lead}${others}
   <blockquote class="loop-rule-text" aria-live="polite">${esc(rulePreview())}</blockquote>
-  <p class="project-hint">${p ? 'Written from your corrections with a fixed template. No model wrote it.' : 'Written by you. No model wrote it.'}</p>
+  <p class="project-hint">${p ? 'Written from these corrections with a fixed template. No model wrote it.' : 'Written by you. No model wrote it.'}</p>
   ${rejected ? `<p class="project-hint loop-rejected">“${esc(draft.term)}” → ${esc(draft.team)} was rejected on <time datetime="${esc(rejected.at)}">${day(rejected.at)}</time>. You can still measure it again. The reason is in the rule decisions below.</p>` : ''}`;
   };
   const ruleView = () => {
@@ -583,7 +583,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
 </li>`;
     }).join('');
     return `<div class="route-active" aria-labelledby="lp-h-active">${heading}
-  ${rules.length ? `<p class="project-hint">Used for recommendations after shared tests. Each rule stays active until someone pauses it or approves another rule for the same words.</p> <ul class="route-rules">${items}</ul>${manage ? '' : '<p class="project-hint">Only a project administrator can pause a rule.</p>'}` : `<p class="project-hint">${approved ? 'No rule is active. Past approvals stay in the history even when a rule was paused or approved before recommendations were available. ' : state.paused || state.audit?.some((a) => a.action === 'pause') ? 'No rule is active. ' : 'No rule is active yet. '}A project administrator can measure and approve a rule to enable recommendations.</p>`}
+  ${rules.length ? `<p class="project-hint">Used for recommendations after shared tests. Each rule stays active until someone pauses it or approves another rule for the same words.</p> <ul class="route-rules">${items}</ul>${manage ? '' : '<p class="project-hint">Only a project administrator can pause a rule.</p>'}` : `<p class="project-hint">${approved ? 'No rule is active. Past approvals stay in the history even when a rule was paused or approved before recommendations were available. ' : state.paused || state.audit?.some((a) => a.action === 'pause') ? 'No rule is active. ' : 'No rule is active yet. '}Anyone in the project can measure a rule. Only a project administrator can approve one to enable recommendations.</p>`}
   ${error}${paused}
 </div>`;
   };

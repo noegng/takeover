@@ -147,7 +147,7 @@ test('end to end with doubles: decisions, quick corrections, pattern, measured r
   await ui.settle();
 
   // Two corrections Payments → Ledger whose titles share "ledger sync": a readable rule is proposed.
-  assert.match(ui.read(), /You moved ABC-1, ABC-2 from Payments to Ledger\. Their titles share “ledger sync”/);
+  assert.match(ui.read(), /Shared tests for ABC-1, ABC-2 specify Ledger instead of Payments\. Their titles share “ledger sync”/);
   assert.match(ui.read(), /Route tickets whose title mentions “ledger sync” to Ledger\./);
   assert.match(ui.read(), /fixed template\. No model wrote it/);
 
@@ -455,7 +455,7 @@ test('pausing asks first, then stops the rule and offers the way back through a 
   assert.match(ui.read(), /Active rules changed\. Suggest again to see the current answer\./);
   assert.deepEqual(ui.calls.filter((c) => c.op === 'pauseRule'), [{ op: 'pauseRule', id: '77777777777777777777777777777777' }]);
   assert.match(ui.read(), /Paused “ledger sync” → Ledger\. It recommends nothing now\. To bring it back, measure it again and approve it\./);
-  assert.match(ui.read(), /No rule is active\. A project administrator/, 'after a pause, no “yet”');
+  assert.match(ui.read(), /No rule is active\. Anyone in the project can measure a rule/, 'after a pause, no “yet”');
   assert.doesNotMatch(ui.read(), /No rule is active yet/);
   assert.deepEqual((await api.call({ op: 'routing' })).activeRules, []);
 
@@ -921,6 +921,19 @@ test('step 5 offers an example title only when the field is empty, never over wh
   assert.deepEqual(typed.calls.filter((c) => c.op === 'suggest').at(-1), { op: 'suggest', title: 'Promo code lost' });
 });
 
+test('a member sees the proposed rule without corrections attributed to them', async () => {
+  const api = backend({ admin: false });
+  const ui = mount(api.call);
+  await ui.settle();
+  await correct(ui, 'ABC-1', 'Ledger', 'Ledger owns the sync job');
+  await correct(ui, 'ABC-2', 'Ledger', 'Ledger owns the sync job');
+  const html = ui.html();
+  const card = text(html.slice(html.indexOf('<h2 id="lp-h-rule"'), html.indexOf('<form data-form="loop-rule"')));
+  assert.match(card, /Shared tests for ABC-1, ABC-2 specify Ledger instead of Payments\. Their titles share “ledger sync”/);
+  assert.match(card, /Written from these corrections with a fixed template\. No model wrote it\./);
+  assert.doesNotMatch(card, /\byou moved\b|\byour corrections\b/i);
+});
+
 test('after measuring “transaction”, the proposed rule no longer says the titles share “retry”', async () => {
   const ui = mount(await shopWithTests(), { sample: true });
   await ui.settle();
@@ -1052,7 +1065,17 @@ test('N5: each approval in the history says whether it is active, paused, replac
 test('N7: before any approval the empty list says “yet”', async () => {
   const ui = mount(backend().call);
   await ui.settle();
-  assert.match(ui.read(), /No rule is active yet\. A project administrator/);
+  assert.match(ui.read(), /No rule is active yet\. Anyone in the project can measure a rule/);
+});
+
+test('M2: with no active rule, members are told they can measure and only administrators approve', async () => {
+  const hint = /Anyone in the project can measure a rule\. Only a project administrator can approve one to enable recommendations\./;
+  for (const admin of [false, true]) {
+    const ui = mount(backend({ admin }).call);
+    await ui.settle();
+    assert.match(ui.read(), hint, admin ? 'admin' : 'member');
+    assert.doesNotMatch(ui.read(), /A project administrator can measure and approve/, 'measuring is not reserved to administrators');
+  }
 });
 
 test('N8: activity shows the time, and stays open after an action once the person opened it', async () => {
