@@ -173,7 +173,7 @@ export function quickReasons(data: Pick<Routing, 'patterns' | 'decisions'>, d: D
 type CheckLine = { team: string; verdict: Verdict; origin: string };
 type State = {
   data: Routing | null; loading: boolean; loadError: string; filter: Filter;
-  open: string | null; choice: string; reason: string; saving: boolean; rowError: string;
+  open: Pick<Decision, 'key' | 'revision'> | null; choice: string; reason: string; saving: boolean; rowError: string;
   saved: { key: string; team: string; jira: string | null; checks: CheckLine[]; checkError: string } | null;
   term: string; ruleTeam: string; ruleSource: Pattern | null; measuring: boolean; measureError: string;
   report: Report | null; revision: string;
@@ -313,7 +313,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       const verdict = x.test
         ? `<p class="loop-test is-${status}"><strong>${status === 'confirmed' ? 'Confirmed' : `Corrected to ${esc(x.test.team)}`}</strong> · ${esc(x.test.reason)}${x.test.actor ? ` <span class="loop-by">· ${esc(x.test.actor)}</span>` : ''}</p>`
         : '';
-      const open = state.open === x.key;
+      const open = state.open?.key === x.key;
       // Replacing a saved test is an administrator's call; anyone may save the first one.
       const editable = d.canManage || !x.test;
       return `<li class="loop-row${open ? ' is-open' : ''}" data-key="${esc(x.key)}">
@@ -561,6 +561,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     state.decisionError = '';
   }
 
+  let lastInputs: string | undefined;
   async function load(fromPerson = false): Promise<void> {
     const seq = ++loadSeq;
     state.loading = true;
@@ -571,9 +572,13 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     state.loading = false;
     const data = reply.ok ? parseRouting(reply.body) : null;
     if (data) {
-      const changed = state.data !== null;
-      state.data = data;
       const next = reply.ok ? parseActiveRules(reply.body.activeRules) : null;
+      // Include tests outside the visible decisions and the coverage shown in the report.
+      const inputs = JSON.stringify([data.teams, data.decisions, reply.ok && reply.body.tests,
+        data.scanned, data.excluded, data.truncated, next]);
+      const changed = lastInputs !== undefined && inputs !== lastInputs;
+      lastInputs = inputs;
+      state.data = data;
       if (changed && JSON.stringify(next) !== JSON.stringify(state.activeRules)) {
         rulesChanged();
         state.paused = null;
@@ -596,7 +601,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   function openRow(key: string, keep: boolean, pick?: string) {
     const d = state.data?.decisions.find((x) => x.key === key);
     if (!d || state.saving) return;
-    state.open = key;
+    state.open = { key, revision: d.revision };
     state.choice = keep ? d.jira ?? '' : pick ?? d.test?.team ?? '';
     state.reason = keep ? `Jira’s choice is right: ${d.jira} owns this work.` : d.test?.reason ?? '';
     state.rowError = '';
@@ -606,8 +611,15 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   }
 
   async function save(): Promise<void> {
-    const d = state.data?.decisions.find((x) => x.key === state.open);
-    if (!d || state.saving) return;
+    const draft = state.open;
+    if (!draft || state.saving) return;
+    const d = state.data?.decisions.find((x) => x.key === draft.key);
+    if (!d) return;
+    if (draft.revision !== d.revision) {
+      state.rowError = 'This ticket or its test changed. Cancel and reopen it to review the latest decision.';
+      drawList();
+      return focus('#lp-row-msg');
+    }
     if (!state.choice || !state.reason.trim()) {
       state.rowError = !state.choice ? 'Choose a component first.' : 'Write the reason. Your team will read it.';
       drawList();
@@ -617,7 +629,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     state.saving = true;
     state.rowError = '';
     drawList();
-    const reply = await call(invoke, { op: 'save', key: d.key, team: choice, reason: state.reason.trim(), revision: d.revision });
+    const reply = await call(invoke, { op: 'save', key: d.key, team: choice, reason: state.reason.trim(), revision: draft.revision });
     state.saving = false;
     if (!reply.ok) {
       state.rowError = reply.error;
@@ -777,7 +789,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       case 'loop-keep': openRow(data.key ?? '', true); break;
       case 'loop-correct': openRow(data.key ?? '', false); break;
       case 'loop-cancel': {
-        const key = state.open;
+        const key = state.open?.key;
         state.open = null;
         drawList();
         if (key) focus(`[data-act="loop-correct"][data-key="${key}"]`);

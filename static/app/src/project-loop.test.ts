@@ -301,6 +301,32 @@ async function measureLedgerSync(ui: ReturnType<typeof mount>) {
   await ui.settle();
 }
 
+test('a refresh that finds nothing new keeps the measure and the reason; a real change still asks to measure again', async () => {
+  const api = backend();
+  const ui = mount(api.call);
+  await ui.settle();
+  await measureLedgerSync(ui);
+  ui.type('loop-decision-reason', 'ABC-3 is a sync timeout, Ledger owns it');
+  ui.click('loop-refresh');
+  await ui.settle();
+  assert.doesNotMatch(ui.read(), /Measure the rule again/, 'nothing changed, so nothing is claimed');
+  assert.match(ui.read(), /Ready for a decision/);
+  assert.match(ui.html(), /ABC-3 is a sync timeout, Ledger owns it<\/textarea>/);
+  ui.click('loop-decide', { choice: 'approve' });
+  await ui.settle();
+  assert.match(ui.read(), /Approved: Route tickets whose title mentions “ledger sync” to Ledger/, 'the kept measure is still current for the server');
+
+  ui.submit('loop-rule');
+  await ui.settle();
+  // Someone saves a test from the ticket inspector: the measure above no longer describes the project.
+  const { decisions } = (await api.call({ op: 'routing' })) as { decisions: { key: string; revision: string }[] };
+  await api.call({ op: 'save', key: 'ABC-5', team: 'Platform', reason: 'Saved elsewhere', revision: decisions.find((d) => d.key === 'ABC-5')?.revision });
+  ui.click('loop-refresh');
+  await ui.settle();
+  assert.match(ui.read(), /Decisions or shared tests changed\. Measure the rule again before deciding\./);
+  assert.doesNotMatch(ui.read(), /Ready for a decision/);
+});
+
 test('before approving, the page says what the rule will do and that Jira is not written', async () => {
   const ui = mount(backend().call);
   await ui.settle();
@@ -782,4 +808,40 @@ test('after pausing “transaction”, the old approval no longer shows the appr
   ui.click('loop-decide', { choice: 'approve' });
   await ui.settle();
   assert.match(text(guideStep(ui)), /5 Try a new title/, 'a new approval needs a fresh example');
+});
+
+test('refresh cannot silently rebase a draft over another reviewer’s saved test', async () => {
+  const api = backend();
+  const ui = mount(api.call);
+  const other = mount(api.call);
+  await Promise.all([ui.settle(), other.settle()]);
+  ui.click('loop-filter', { filter: 'all' });
+  ui.click('loop-correct', { key: 'ABC-1' });
+  ui.type('loop-team', 'Ledger');
+  ui.type('loop-reason', 'My older draft');
+  await correct(other, 'ABC-1', 'Platform', 'New team decision');
+  ui.click('loop-refresh');
+  await ui.settle();
+  assert.match(ui.read(), /New team decision/);
+  ui.submit('loop-save');
+  await ui.settle();
+  assert.match(ui.read(), /changed/i);
+  assert.match(ui.read(), /New team decision/);
+  assert.doesNotMatch(ui.read(), /Saved\. ABC-1/);
+});
+
+test('a change in scan coverage invalidates a report even when the visible rows did not change', async () => {
+  const api = backend();
+  let truncated = false;
+  const ui = mount(async (payload) => {
+    const reply = await api.call(payload);
+    return payload.op === 'routing' ? { ...reply, truncated } : reply;
+  });
+  await ui.settle();
+  await measureLedgerSync(ui);
+  assert.match(ui.read(), /Ready for a decision/);
+  truncated = true;
+  ui.click('loop-refresh');
+  await ui.settle();
+  assert.match(ui.read(), /Measure the rule again/);
 });
