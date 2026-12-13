@@ -208,5 +208,5 @@
 
 /* JURY-V3: a safer wording under a risky verdict; the verdict keeps its colour, this stays neutral. */
 .loop-support { margin: var(--space-xs) 0 0; font-size: var(--text-sm); line-height: 1.5; color: var(--color-ink-2); overflow-wrap: anywhere; }
-.loop-alternative { display: grid; justify-items: start; gap: var(--space-2xs); margin-top: var(--space-sm); padding: var(--space-sm); border: 1.5px solid var(--color-rule-2); border-radius: 9px; font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.loop-alternative { display: grid; justify-items: start; gap: var(--space-2xs); margin: var(--space-sm) 0; padding: var(--space-sm); border: 1.5px solid var(--color-rule-2); border-radius: 9px; font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }
 .loop-alternative p { margin: 0; text-wrap: pretty; }
