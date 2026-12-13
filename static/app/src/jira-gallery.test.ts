@@ -16,12 +16,13 @@ test('the Jira gallery loads only local files', () => {
   }
 });
 
-const names = Array.from({ length: 14 }, (_, i) => `v4-${String(i + 1).padStart(2, '0')}`);
-const shotPattern = /<a class="shot" href="\.\/jira\/(v4-\d\d)\.png"><img src="\.\/jira\/\1\.png"/;
+const older = Array.from({ length: 14 }, (_, i) => `v4-${String(i + 1).padStart(2, '0')}`);
+const names = [...older.slice(0, 9), 'v7-01', 'v7-02', 'v7-03', 'v7-04', 'v7-05', ...older.slice(9)];
+const shotPattern = /<a class="shot" href="\.\/jira\/(v[47]-\d\d)\.png"><img src="\.\/jira\/\1\.png"/;
 
-test('the gallery shows the 14 validated v4 screenshots in order, and nothing else', () => {
+test('the gallery shows the 19 validated V4 and V7 screenshots in order, and nothing else', () => {
   assert.deepEqual(figures.map((figure) => shotPattern.exec(figure)?.[1]), names);
-  assert.doesNotMatch(html, /\.\/jira\/(?!v4-\d\d\.png)/, 'no archived screenshot is shown any more');
+  assert.doesNotMatch(html, /\.\/jira\/(?!v[47]-\d\d\.png)/, 'no archived screenshot is shown any more');
 });
 
 test('each screenshot declares the pixel size of its file, so the copies stay untouched in shape', () => {
@@ -38,6 +39,7 @@ test('each screenshot declares the pixel size of its file, so the copies stay un
 // Three families: real Jira (one account), simulation inside Jira, public demo. Each label says which.
 const kinds = [
   { family: /^Real Jira Cloud · development site · one account$/, count: 9 },
+  { family: /^Real Jira Cloud · development site · two accounts$/, count: 5 },
   { family: /^Real Jira Cloud · production site · one account$/, count: 1 },
   { family: /^Simulation in Jira · (fictitious tickets|recorded answers)$/, count: 2 },
   { family: /^Public demo · not Jira$/, count: 2 },
@@ -46,14 +48,14 @@ const labelOf = (figure: string) => /class="shot-label[^"]*">([^<]+)</.exec(figu
 
 test('every screenshot says whether it is real Jira, a simulation inside Jira or the public demo', () => {
   for (const { family, count } of kinds) assert.equal(figures.filter((figure) => family.test(labelOf(figure))).length, count, String(family));
-  assert.equal(figures.length, 14);
-  // 1-9 development, 10 production, 11-12 simulation, 13-14 public.
+  assert.equal(figures.length, 19);
+  // 1-9 development, 10-14 sharing, 15 production, 16-17 simulation, 18-19 public.
   const order = figures.map((figure) => kinds.findIndex(({ family }) => family.test(labelOf(figure))));
-  assert.deepEqual(order, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 3, 3]);
+  assert.deepEqual(order, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 3, 3, 4, 4]);
 });
 
 test('simulations and the public demo say what they are made of, and never claim to be Jira data', () => {
-  const [sample, recorded, demoImpact, demoGallery] = figures.slice(10);
+  const [sample, recorded, demoImpact, demoGallery] = figures.slice(15);
   assert.match(sample ?? '', /fictitious[\s\S]*memory|memory[\s\S]*fictitious/);
   assert.match(sample ?? '', /alt="Sample mode/);
   assert.match(recorded ?? '', /Recorded replay[\s\S]*no model/);
@@ -77,22 +79,23 @@ const sections = html.split('<h2>').slice(1).map((part) => ({
 }));
 
 test('real Jira, simulations and the public demo stay in their own sections, in that order', () => {
-  assert.deepEqual(sections.map(({ labels }) => labels.length), [9, 1, 2, 2]);
+  assert.deepEqual(sections.map(({ labels }) => labels.length), [9, 5, 1, 2, 2]);
   for (const [index, { heading, labels }] of sections.entries()) {
     const family = kinds[index]?.family;
     assert.ok(family && labels.every((label) => family.test(label)), heading);
   }
   assert.match(sections[0]?.heading ?? '', /real Jira.*development.*one account/i);
-  assert.match(sections[2]?.heading ?? '', /simulation/i);
-  assert.match(sections[3]?.heading ?? '', /public demo.*not Jira/i);
+  assert.match(sections[3]?.heading ?? '', /simulation/i);
+  assert.match(sections[4]?.heading ?? '', /public demo.*not Jira/i);
 });
 
-test('the page describes the b302f21 captures and says there is only one account', () => {
+test('the page separates the earlier walkthrough from the sequential two-account check', () => {
   assert.match(html, /b302f21/);
   assert.doesNotMatch(html, /e10ed9c|predate/);
   assert.match(html, /one account/i);
-  assert.match(html, /no second account/i);
-  assert.match(html, /sharing between two people is not shown/i);
+  assert.match(html, /4eb3699/);
+  assert.match(html, /two accounts took turns in one browser/i);
+  assert.match(html, /SHOP-5[\s\S]*SHOP-4[\s\S]*after the pause/i);
 });
 
 test('the gallery shows no personal data: no e-mail, no site address, only the Takeover pseudonym', () => {
@@ -111,11 +114,11 @@ test('a local script turns each screenshot link into an accessible full-size vie
   assert.match(html, /<script src="\.\/jira-gallery\.js" type="module"><\/script>/);
   assert.doesNotMatch(html, /\son[a-z]+="/, 'no inline event handlers');
   const shots = [...html.matchAll(/<a class="shot" href="(\.\/jira\/[^"]+)"><img src="([^"]+)"/g)];
-  assert.equal(shots.length, 14);
+  assert.equal(shots.length, names.length);
   for (const [, href, src] of shots) assert.equal(href, src, 'the fallback link opens the image itself');
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   const dialog = /<dialog [^>]*>[\s\S]*?<\/dialog>/.exec(html)?.[0] ?? '';
-  assert.ok(dialog && !main.includes('<dialog'), 'the viewer sits outside main, so main keeps its 14 images');
+  assert.ok(dialog && !main.includes('<dialog'), 'the viewer sits outside main, so main keeps its gallery images');
   assert.match(dialog, /^<dialog id="viewer" aria-labelledby="viewer-title"/);
   assert.doesNotMatch(dialog, /<img/, 'the viewer image is created on open, so no empty image lingers');
   for (const [act, name] of [['prev', /Previous/], ['next', /Next/], ['zoom', /Zoom/], ['close', /Close/]] as const) {
@@ -135,8 +138,8 @@ test('the viewer script stays local and its pure helpers wrap, zoom and keep the
   const source = readFileSync(scriptUrl, 'utf8');
   assert.doesNotMatch(source, /https?:\/\/|fetch\(|import\s|XMLHttpRequest|innerHTML/);
   const { wrap, zoomScroll } = await import(scriptUrl.href);
-  assert.equal(wrap(0, -1, 14), 13);
-  assert.equal(wrap(13, 1, 14), 0);
+  assert.equal(wrap(0, -1, names.length), names.length - 1);
+  assert.equal(wrap(names.length - 1, 1, names.length), 0);
   assert.equal(wrap(3, 1, 17), 4);
   // Fitted 390 px wide, natural 1344 px: a tap at x=195 (the middle) centres the zoomed view on the same point.
   assert.deepEqual(zoomScroll({ x: 195, y: 130 }, { width: 390, height: 260 }, { width: 1344, height: 896 }, { width: 390, height: 700 }), { left: 477, top: 98 });

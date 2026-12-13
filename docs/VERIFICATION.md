@@ -2,6 +2,14 @@
 
 What has been checked, by whom and when, and what has not. Dates are 2026.
 
+## V7 · Two accounts exchanged changes, 13 December
+
+All five [development site checks](SHARING.md) passed on `4eb3699`. The administrator read the member’s new SHOP-5 test. The member saw the effect of approval and pause on SHOP-4 and had no Pause button while the rule was active. Three changes were saved in Forge. Jira components and ticket update timestamps remained unchanged.
+
+## V5 and V6 · two accounts, 13 December
+
+[Read-only comparison on the Jira development site](SHARING.md) for `4eb3699`. Both accounts saw the same four existing tests and the same blocked measurement. Administrative controls differed by role. The six ticket update timestamps and activity count stayed unchanged. The review did not attempt a prohibited write.
+
 ## V4 review, 13 December
 
 Claude in Chrome replayed the administrator workflow on six real demo tickets in Jira Cloud. The checkout was `b302f21`. The app did not expose a build number, so the exact installed revision is inferred from deployment records and behavior.
@@ -13,7 +21,7 @@ Claude in Chrome replayed the administrator workflow on six real demo tickets in
 | Production | Empty SHOP, zero components. Setup and [sample review](../static/app/public/jira/v4-11.png) opened. B3 ran the measure and moved focus before approval. | Sample only. The Kafka comparison used recorded outputs. |
 | Public browser demo | Guided review, B3, pause and embedded 390 px gallery check. | Browser simulation. The gallery at review time still showed older images. |
 
-One account held different roles over time. Sharing across accounts and a live Rovo response remain unverified. No team productivity was measured. The screenshots predate the follow-up fixes for the issues found in this review.
+The V4 workflow used one account in successive roles. The later V5 and V6 comparison used two accounts. No team productivity was measured.
 
 "Reported" means the maintainer told us and the repository holds no log of it. Screenshots are in `docs/images/` or described where they come from.
 
@@ -102,7 +110,7 @@ Run on the `7d75a28` build: 244 backend and 311 interface tests pass, with TypeS
 
 ### Governance: what the tests pin, and what they do not
 
-Project administrators alone approve, reject or pause rules and replace or retire tests; contributors can add a first test and measure a rule; governed changes are listed under a pseudonym. The full permission matrix was tested with simulated Jira rights and storage. The Jira runs above covered one account in two successive roles.
+Project administrators alone approve, reject or pause rules and replace or retire tests; contributors can add a first test and measure a rule; governed changes are listed under a pseudonym. The full permission matrix was tested with simulated Jira rights and storage.
 
 - **Retiring a test** requires a ticket the administrator can open. A test on a ticket nobody can open is refused (`Ticket not found or not accessible.`), stays stored and keeps blocking approvals. There is no way to remove it from the app.
 - **Pseudonyms are shared, not anonymous.** The recent-activity list and rule history show `Member` plus six hexadecimal characters to everyone with project access. The value is the start of a SHA-256 of the project id, a random per-project key and the Atlassian account ID. The tests inject a fake key: they check stability within a project, difference across projects, that the account id and project id alone do not give the name, and that a missing key refuses the write. They do not exercise resistance to re-identification by colleagues.
@@ -111,8 +119,8 @@ Project administrators alone approve, reject or pause rules and replace or retir
 
 ## Not seen, or not checked
 
-- **Concurrent writes in Forge.** The Jira review used only one account.
-- **Two real Jira accounts**: an administrator and a member on the same project, sharing tests and rule decisions, and one account refused a test on a ticket it cannot open. Simulated only; in Jira one account was a member, then an administrator.
+- **Concurrent writes in Forge.** The two accounts used successive sessions in the same browser.
+- **Restricted actions.** The member did not attempt a prohibited write directly. Access to a restricted ticket remains unverified on site.
 - **SHOP with tickets on the production site.** SHOP is empty there.
 - **Rovo.** The action `check-team-decision` and its agent are shipped and tested offline. Rovo is not available on our sites, so no live answer has been seen. See [ROVO.md](ROVO.md).
 - **Teamwork Graph.** Written, off by default, never run on a site.

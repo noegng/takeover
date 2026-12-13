@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Takeover in Jira Cloud · screenshots</title>
-<meta name="description" content="Screenshots of Takeover installed as a Jira Cloud app built on Forge: real ShopFlow tickets on one account, labelled simulations inside Jira, and the public demo.">
+<meta name="description" content="Screenshots of Takeover installed as a Jira Cloud app built on Forge: shared decisions across two accounts, labelled simulations inside Jira, and the public demo.">
 <link rel="icon" href="./favicon.svg">
 <style>
 @font-face{font-family:Gochi;src:url('./type/gochi-hand.woff2');font-display:swap}
@@ -58,7 +58,7 @@ html:has(#viewer[open]){overflow:hidden}
 <header><strong>Takeover</strong><a href="./">Back to the ShopFlow demo</a></header>
 <p class="platform">Takeover for Jira Cloud · Built on Forge</p>
 <h1>Takeover inside Jira</h1>
-<p class="lead">These screenshots document the b302f21 review on 13 December 2026. A single reviewer used <strong>one account</strong> on six development tickets and an empty production project. There was no second account, so sharing between two people is not shown. The last four images cover sample tickets, recorded results and the public demo. Select any screenshot to zoom in.</p>
+<p class="lead">See a rule blocked on six Jira development tickets, then <a href="#sharing">follow a decision across two accounts</a>. The first walkthrough used one account on b302f21. The sharing check used 4eb3699. Both ran on 13 December 2026. Select a screenshot to zoom in.</p>
 
 <h2>Real Jira, development site, one account</h2>
 <figure>
@@ -124,6 +124,46 @@ html:has(#viewer[open]){overflow:hidden}
 <p>Rule history read back from Forge storage after a full reload: every decision keeps its measure and reason.</p>
 </figcaption>
 </figure>
+<section id="sharing">
+<h2>Real Jira, development site, two accounts</h2>
+<p>Two accounts took turns in one browser. The member saved a test and the administrator approved and paused a rule. The six tickets kept their original components and update timestamps.</p>
+<figure>
+<a class="shot" href="./jira/v7-01.png"><img src="./jira/v7-01.png" width="1568" height="662" alt="Saved confirmation for SHOP-5 with Checkout and a passing test."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · two accounts</span>
+<p>The member saves Checkout as the expected team for SHOP-5.</p>
+</figcaption>
+</figure>
+<figure>
+<a class="shot" href="./jira/v7-02.png"><img src="./jira/v7-02.png" width="1568" height="454" alt="Administrator view of SHOP-5 with the same author label and a Change button."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · two accounts</span>
+<p>After reloading, the administrator sees the same test and project pseudonym.</p>
+</figcaption>
+</figure>
+<figure>
+<a class="shot" href="./jira/v7-03.png"><img src="./jira/v7-03.png" width="1060" height="776" alt="Active transaction rule with a note that only an administrator can pause it."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · two accounts</span>
+<p>The administrator approves the transaction rule. The member sees it without a Pause button.</p>
+</figcaption>
+</figure>
+<figure>
+<a class="shot" href="./jira/v7-04.png"><img src="./jira/v7-04.png" width="1556" height="648" alt="SHOP-4 recommendation reads Payments from an approved rule."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · two accounts</span>
+<p>The member checks SHOP-4 and sees Payments.</p>
+</figcaption>
+</figure>
+<figure>
+<a class="shot" href="./jira/v7-05.png"><img src="./jira/v7-05.png" width="1556" height="604" alt="The same SHOP-4 ticket shows No recommendation."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · two accounts</span>
+<p>After the pause by the administrator, the member reloads. SHOP-4 has no recommendation. The saved test for SHOP-5 still applies.</p>
+</figcaption>
+</figure>
+</section>
+
 <h2>Real Jira, production install</h2>
 <figure>
 <a class="shot" href="./jira/v4-10.png"><img src="./jira/v4-10.png" width="1400" height="867" loading="lazy" alt="Takeover tab on the empty SHOP project of the production Jira site: SHOP has no routed tickets yet, with two choices, Try with sample tickets or Set up my project."></a>

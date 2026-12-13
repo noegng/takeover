@@ -14,7 +14,7 @@ In the ShopFlow browser demo, sending every ticket that mentions `retry` to Paym
 
 **Try your own routing change.** [Run the offline check](docs/ROUTING-CHECK.md) on two JSON files in CI. Run `node scripts/check-routing.mjs --kafka` to see why a better score still fails. The command lists the four changed recommendations and identifies KAFKA-21244 without preselecting a test.
 
-**Verified in Jira.** On six real development tickets, an administrator measured, approved and paused a rule. The recommendation changed while all six Jira update timestamps stayed the same. Production SHOP was empty. [What we verified with one account](docs/VERIFICATION.md).
+**Verified in Jira with two accounts.** A member saved a test for SHOP-5. The administrator saw it after reload and approved a rule for transaction tickets. The member then saw SHOP-4 recommended to Payments until the administrator paused the rule. [See both accounts in Jira](https://takeover-shopflow.vercel.app/jira.html#sharing).
 
 ## Try it in five steps
 
@@ -80,7 +80,7 @@ In the current version, project administrators approve, reject or pause rules an
 | **Kafka exercise** (demo and Jira app) | 49 real Apache Kafka decisions and **recorded** answers of three prompt versions | None. No model is called | Recorded 9–10 Dec 2026, [provenance](docs/PROVENANCE.md) |
 | **Forge, development** | Six real ShopFlow demo tickets | Reads Jira as the signed-in user | Administrator review, pause visible immediately, history retained after reload. [Record](docs/VERIFICATION.md#real-jira) |
 | **Forge, production** | Empty project, sample mode and recorded Kafka exercise | Reads the empty project. Sample decisions stay in memory | Onboarding and guide tested. No live production routing decisions |
-| **Two roles** | The six ShopFlow tickets, one member and one administrator | Simulated Jira and storage, real resolver | Nine steps replayed offline by `node scripts/verify-sharing.mjs`. [Checklist for two real accounts](docs/SHARING.md) |
+| **Two accounts** | Six tickets in the same development project | Successive sessions in one browser | [Member test, administrator approval and pause](docs/SHARING.md). All three changes persisted in Forge. |
 | **Rovo action** | Same project service as the page | Simulated Jira | Offline tests and `node scripts/verify-rovo.mjs`. Rovo is not available on our sites, so it has never answered live. [Details](docs/ROVO.md) |
 
 ## Screenshots from Jira
@@ -96,7 +96,7 @@ In the current version, project administrators approve, reject or pause rules an
 ## Limits
 
 - **In Jira, one site with tickets.** The full review ran on the development site only. On the production site SHOP is empty, so administrator actions there were checked through Jira's API, not in the app.
-- **Two accounts.** In Jira, one account was a member, then an administrator. Sharing between two people is tested with simulated users only. A shared test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app. A refresh detects a changed ticket before saving an older draft. Two writes arriving at the same instant can still race.
+- **Concurrency.** The two accounts took turns. A refresh detects a changed ticket before saving an older draft. Two writes arriving at the same instant can still race. A shared test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app.
 - **Rovo.** Tested offline only; no live answer exists.
 - **Literal words, routing only.** The rule check matches words in titles, not a model's behaviour. A synthetic seventh ticket shows `transaction` also matching a database deadlock that belongs to Checkout; protecting it blocks the rule.
 - **Small recorded samples.** 49 Kafka cases, one 7B model, temperature 0. The reference is one person's decision (15 accounts made the 49) and can be wrong.

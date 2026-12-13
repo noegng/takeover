@@ -1,6 +1,30 @@
-# Two people on one project: rehearse offline, then prove on Jira
+# Sharing routing decisions across two Jira accounts
 
-**Status, 13 Dec 2026.** A reviewer used one account on the Jira development site, first as a member and then as a project administrator. The [on-site checks](VERIFICATION.md) covered the two roles in sequence, including approval, advice, pause and persistence. **Sharing between two distinct accounts has only been tested offline.** Section 2 describes how to verify it on Jira.
+## V7 · Changes visible in both directions
+
+On 13 December 2026, two distinct Atlassian accounts used Takeover `4eb3699` on the SHOP development project. They took turns in one browser. Each change was saved once in Forge and checked after reload.
+
+| Time (UTC) | Change | What the other account saw |
+|---|---|---|
+| 19:19 | Member saved SHOP-5 → Checkout | The administrator saw the new test with the same project pseudonym. |
+| 19:23 | Administrator approved `transaction` → Payments | The member saw the active rule and a Payments recommendation for SHOP-4. The Pause button was absent. |
+| 19:30 | Administrator paused the rule | At 19:33 the member saw no recommendation for SHOP-4. Tests still recommended Checkout for SHOP-5 and Payments for SHOP-2. |
+
+The project ended with five tests, six decisions, nine activity entries and no active rule. The components and update timestamps of all six Jira tickets stayed unchanged. The account roles were checked in each session. The pseudonyms alone do not establish identity. This exercise did not test concurrent edits or a direct attempt to bypass a hidden control.
+
+## V5 and V6 · Earlier read-only comparison
+
+On 13 December 2026, two distinct accounts opened the same SHOP development project in separate read-only sessions (V5 and V6, release `4eb3699`). Both saw six tickets, four tests, five decisions and six activity entries after reload.
+
+| Check | Administrator | Member |
+|---|---|---|
+| Browse project / administer project | Yes / yes | Yes / no |
+| Saved tests | SHOP-1 and SHOP-6 → Notifications, SHOP-2 and SHOP-3 → Payments | Same teams and same displayed author on SHOP-6 |
+| Measure retry → Payments | Two fixes, blocked by SHOP-1 | Same result |
+| Approve / reject | Approve disabled, Reject available | Both absent |
+| Replace / retire existing test | Controls present | Save disabled, Change and Retire absent |
+
+Neither session changed the tests. No rule was active in these sessions, so neither account saw Pause. V7 checked the member view while a rule was active.
 
 Reproduce the offline result:
 
@@ -29,9 +53,9 @@ What is real: the resolver code, its permission checks, the rule measure, the ps
 
 Limits of this rehearsal: it does not exercise the Forge bridge, the real `mypermissions` answer, Forge storage consistency between two invocations, the page rendering, or the browser of a second person. The member here is "not a project administrator"; on a site, Jira project roles and permission schemes decide that.
 
-## 2. On-site check with two real accounts (to do)
+## 2. Full write rehearsal on a fresh demo project (pending)
 
-**Who:** Noé, with two accounts on the same Jira site where Takeover V3 is installed. Account A is a **member** of the SHOP project without the *Administer projects* permission. Account B is a **project administrator**. Use two browser profiles (or one private window), never the same session.
+**Who:** Noé, with two accounts on the same Jira site where Takeover is installed. Account A is a **member** of the SHOP project without the *Administer projects* permission. Account B is a **project administrator**. Use two browser profiles (or one private window), never the same session.
 
 **Before:** the SHOP project holds the six ShopFlow tickets (same titles and components as `static/app/fixtures/shop-demo.csv`), with no shared test and no rule yet. Use a fresh demonstration project for the full rehearsal. Leave existing tests and rules intact. On the existing development project, both users can instead compare the saved Notifications test on SHOP-6 and its author after reloading. Record that narrower check separately. Reasons must be the fictitious ones below.
 
