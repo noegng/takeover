@@ -1,0 +1,115 @@
+// Public /impact.html: generated at `npm run build:public` from measureImpact(), never typed by hand.
+// These tests keep the page from drifting away from the measure: every figure is read from the data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import './helpers.mjs'; // blocks network access
+import { formatImpact, measureImpact } from '../scripts/measure-impact.mjs';
+import { renderImpactPage, writeImpactPage } from '../scripts/impact-page.mjs';
+
+const impact = await measureImpact();
+const html = renderImpactPage(impact);
+const text = html.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const candidate = (id) => impact.kafka.candidates.find((c) => c.id === id);
+const clone = () => structuredClone(impact);
+
+test('the page is a standalone English document with one title and a way back to the demo', () => {
+  assert.match(html, /^<!doctype html>\n<html lang="en">/);
+  assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1">/);
+  assert.equal(html.match(/<h1[\s>]/g).length, 1);
+  assert.match(html, /<a class="back" href="\.\/" data-back>Back to the demo<\/a>/);
+  assert.match(html, /<main id="main">/);
+});
+
+test('A, B and C: global and held-out scores, fixes and regressions come from the measure', () => {
+  const { kafka } = impact;
+  assert.ok(text.includes(`${kafka.active} of ${kafka.total}`), 'active score');
+  for (const c of kafka.candidates) {
+    assert.ok(text.includes(`${c.after} of ${kafka.total}`), `${c.id} score`);
+    assert.ok(text.includes(`${c.heldOut.after} of ${c.heldOut.total}`), `${c.id} held-out score`);
+    for (const key of [...c.gained, ...c.lost]) assert.ok(text.includes(key), `${c.id} ${key}`);
+  }
+  assert.ok(text.includes(`Without ${kafka.target}`));
+  assert.deepEqual([candidate('B').after, candidate('C').after], [39, 35]);
+});
+
+test('protecting KAFKA-21244 blocks B and C; a test on the incident blocks neither', () => {
+  const [demo, onTarget] = impact.kafka.protection;
+  const section = html.slice(html.indexOf('id="verdict"'), html.indexOf('id="held-out"'));
+  for (const p of [demo, onTarget]) {
+    for (const r of p.results) {
+      assert.ok(section.includes(`data-test="${p.tests[0]}" data-version="${r.id}"`), `${p.tests[0]} ${r.id}`);
+      assert.ok(section.includes(`${r.caughtByTests} of ${r.regressions}`), `${p.tests[0]} ${r.id} caught`);
+    }
+  }
+  assert.equal((section.match(/>Blocked</g) ?? []).length, 2);
+  assert.equal((section.match(/>Allowed with a reason</g) ?? []).length, 2);
+  assert.match(html, /<h1[^>]*>One test on <span class="key">KAFKA-21244<\/span> blocks version B\.<\/h1>/);
+});
+
+test('leak checks, ReactOS, MariaDB and ShopFlow figures are on the page', () => {
+  const { leakage } = impact.kafka;
+  assert.ok(text.includes(`${leakage.inputAtCutoff} of ${impact.kafka.total}`));
+  for (const key of leakage.referenceChangedSince) assert.ok(text.includes(key), key);
+  assert.ok(text.includes(`${leakage.activeIfScoredOnToday.matches} of ${impact.kafka.total}`));
+  for (const p of impact.projects) {
+    assert.ok(text.includes(p.project));
+    assert.ok(text.includes(`${p.after} of ${p.total}`), `${p.project} score`);
+    assert.ok(text.includes(`${p.heldOut.after} of ${p.heldOut.total}`), `${p.project} held out`);
+  }
+  for (const r of impact.shop.six) assert.ok(text.includes(`“${r.term}”`), r.term);
+  assert.ok(text.includes(impact.shop.counterExample.title));
+});
+
+test('non-drift: changing the measure changes the page, so no figure is typed into the markup', () => {
+  const changed = clone();
+  const b = changed.kafka.candidates.find((c) => c.id === 'B');
+  b.after = 41;
+  b.lost = ['KAFKA-99999'];
+  changed.kafka.protection[0].tests = ['KAFKA-12345'];
+  changed.projects[0].after = 99;
+  const page = renderImpactPage(changed);
+  assert.ok(page.includes('41 of 49'));
+  assert.ok(page.includes('KAFKA-99999'));
+  assert.ok(page.includes('One test on <span class="key">KAFKA-12345</span>'));
+  assert.ok(page.includes('99 of 101'));
+  assert.ok(!page.includes('KAFKA-21244</span> blocks'));
+});
+
+test('the verdict title follows the protection result instead of assuming it', () => {
+  const changed = clone();
+  for (const r of changed.kafka.protection[0].results) r.blocked = false;
+  assert.match(renderImpactPage(changed), /<h1[^>]*>One test on <span class="key">KAFKA-21244<\/span> does not block version B\.<\/h1>/);
+});
+
+test('limits are the measure\'s own, and no benefit is claimed beyond it', () => {
+  const limits = formatImpact(impact).split('\n\n').at(-1).replace(/^Limits: /, '').replace(/\s+/g, ' ');
+  assert.ok(text.includes(limits), limits);
+  const claims = text.replace(limits, '');
+  assert.doesNotMatch(claims, /saved|faster|productiv|hours?\b|minutes?\b|ROI|accura(te|cy) of \d|\d+ ?%/i);
+});
+
+test('no remote dependency: every resource is relative and the page loads nothing from another origin', () => {
+  assert.doesNotMatch(html, /(src|href)="(https?:)?\/\//i);
+  assert.doesNotMatch(html, /url\(["']?(https?:)?\/\//i);
+  assert.doesNotMatch(html, /@import|<link rel="stylesheet"/i);
+  assert.doesNotMatch(html, /(src|href|url\()["']?\//);
+});
+
+test('writeImpactPage writes the rendered page and its body font into the output folder', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'impact-'));
+  try {
+    await writeImpactPage(dir);
+    assert.equal(await readFile(join(dir, 'impact.html'), 'utf8'), html);
+    assert.ok((await stat(join(dir, 'type/geist-latin.woff2'))).size > 1000);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('npm run build:public generates impact.html after the Vite build', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.match(pkg.scripts['build:public'], /--emptyOutDir && node scripts\/impact-page\.mjs dist\/public$/);
+});
