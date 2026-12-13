@@ -2,13 +2,24 @@
 
 What has been checked, by whom and when, and what has not. Dates are 2026.
 
-**In short.** On 13 Dec, on the development site, the Forge app built from commit `e10ed9c` passed all 16 steps of the administrator review on six real demo tickets: blocked rule, rejection, safer option, approval, recommendation, pause, history and recent activity, read back after reloads, Jira tickets unchanged. One account did it, first as a project member, then as a project administrator, so sharing between two people is not proven. On the production site SHOP is empty: the first-visit screen, sample mode and the Kafka exercise were seen there. The fixes B1–B3 made after `e10ed9c` were verified on the public demo and await a repeat check inside Jira. Rovo is not available on our sites, so no Rovo answer exists. No team measurement exists.
+## V4 review, 13 December
+
+Claude in Chrome replayed the administrator workflow on six real demo tickets in Jira Cloud. The checkout was `b302f21`. The app did not expose a build number, so the exact installed revision is inferred from deployment records and behavior.
+
+| Environment | Observed | Boundary |
+|---|---|---|
+| Development, one account | Four existing tests retained. [Blocked retry](../static/app/public/jira/v4-02.png), measured and approved transaction, saw Payments for “Transaction failed”, then paused. All six Jira update timestamps were unchanged. | Takeover wrote the approval and pause to Forge. No active rule remained. |
+| Development, after pause | [B1](../static/app/public/jira/v4-08.png) showed the pause immediately. B2 explained how to reactivate. After reload, five decisions and six activity entries remained. | The [history](../static/app/public/jira/v4-09.png) did not label each past approval individually. |
+| Production | Empty SHOP, zero components. Setup and [sample review](../static/app/public/jira/v4-11.png) opened. B3 ran the measure and moved focus before approval. | Sample only. The Kafka comparison used recorded outputs. |
+| Public browser demo | Guided review, B3, pause and embedded 390 px gallery check. | Browser simulation. The gallery at review time still showed older images. |
+
+One account held different roles over time. Sharing across accounts and a live Rovo response remain unverified. No team productivity was measured. The screenshots predate the follow-up fixes for the issues found in this review.
 
 "Reported" means the maintainer told us and the repository holds no log of it. Screenshots are in `docs/images/` or described where they come from.
 
 ## Release 1afccfa, 13 Dec
 
-Forge reported successful deployments to development (2.9.0) and production (2.6.0). Both installations were up to date. The last in-product Jira review covers `e10ed9c`.
+Forge reported successful deployments to development (2.9.0) and production (2.6.0). Both installations were up to date. At that point the in-product Jira review covered `e10ed9c`.
 
 All 247 backend and 321 interface tests passed, along with TypeScript, both builds and both local Chromium checks. On Vercel, 31 HTML, CSS, JS, JPG and PNG files matched the build byte for byte. At 1440 and 390 px, Chromium replayed ShopFlow and decoded all 17 gallery images without horizontal overflow. After pause, activity updated immediately and the empty rules panel explained past approvals. Each guided **Next** measured the requested rule without adding a decision.
 
@@ -26,7 +37,7 @@ All 247 backend and 321 interface tests passed, along with TypeScript, both buil
 
 The demo replaces Jira and Forge storage with in-browser doubles and plays a single user who can approve and pause. It is evidence about the interface and the rule evaluator, not about Jira, sharing or roles.
 
-The gallery holds two real Jira captures from earlier versions (12 Dec) and one **simulation** of the current version's rule history, produced by the app's server code against simulated Jira and storage. Each image says which it is.
+The earlier gallery held two real Jira captures from earlier versions (12 Dec) and one **simulation** of the current version's rule history, produced by the app's server code against simulated Jira and storage. Each image says which it is.
 
 ## Real Jira
 
@@ -70,7 +81,6 @@ One account, using Claude in Chrome. Full screenshots: `design/validation/jira/v
 
 After the session the six tickets kept their components and their last-update dates of 12 Dec. No console errors. On the production site the right was confirmed through Jira's API only, because SHOP is empty there.
 
-Not observed in Jira: two distinct accounts, the fixes B1–B3, Rovo.
 
 ## Offline and local
 
@@ -88,7 +98,7 @@ Run on the `7d75a28` build: 244 backend and 311 interface tests pass, with TypeS
 | The Rovo handler gives the page's verdicts | `node scripts/verify-rovo.mjs` and the Rovo tests, against the same project service with simulated Jira and storage |
 | The registered manifest matches the template without the LLM module | `test/manifest.test.mjs` |
 | The impact figures | `node scripts/measure-impact.mjs` and `test/impact.test.mjs` |
-| B1–B3, after `e10ed9c`: a pause appears in recent activity without a reload; the history explains an approval whose rule is no longer active; **Next: measure …** runs the measure without approving | Tests against doubles and Chromium on the local build. Not yet reviewed in Jira |
+| B1–B3, after `e10ed9c`: a pause appears in recent activity without a reload; the history explains an approval whose rule is no longer active; **Next: measure …** runs the measure without approving | Tests against doubles and Chromium on the local build. See the V4 review above for subsequent checks |
 
 ### Governance: what the tests pin, and what they do not
 
@@ -101,7 +111,7 @@ Project administrators alone approve, reject or pause rules and replace or retir
 
 ## Not seen, or not checked
 
-- **The fixes B1–B3 inside Jira.** Checked on the public demo with simulated tickets. Forge KVS transactions and the secret storage that keeps one pseudonym key per project are exercised in Jira by one account only, never under concurrent writes.
+- **Concurrent writes in Forge.** The Jira review used only one account.
 - **Two real Jira accounts**: an administrator and a member on the same project, sharing tests and rule decisions, and one account refused a test on a ticket it cannot open. Simulated only; in Jira one account was a member, then an administrator.
 - **SHOP with tickets on the production site.** SHOP is empty there.
 - **Rovo.** The action `check-team-decision` and its agent are shipped and tested offline. Rovo is not available on our sites, so no live answer has been seen. See [ROVO.md](ROVO.md).

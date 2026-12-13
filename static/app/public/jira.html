@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Takeover in Jira Cloud · screenshots</title>
-<meta name="description" content="Screenshots of Takeover installed as a Jira Cloud app built on Forge: real ShopFlow tickets seen by a project member, then by a project administrator, the sample mode, and labelled archives.">
+<meta name="description" content="Screenshots of Takeover installed as a Jira Cloud app built on Forge: real ShopFlow tickets on one account, labelled simulations inside Jira, and the public demo.">
 <link rel="icon" href="./favicon.svg">
 <style>
 @font-face{font-family:Gochi;src:url('./type/gochi-hand.woff2');font-display:swap}
@@ -27,12 +27,12 @@ figure .shot{display:block;border-radius:6px}
 figure .shot:focus-visible{outline-offset:2px}
 figure img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 figure.is-sim{border:2px dashed var(--sim);background:var(--simwash)}
-figure.is-sim .shot{max-width:500px;margin-inline:auto}
+figure.is-phone .shot{max-width:390px;margin-inline:auto}
 figcaption{margin-top:.75rem;max-width:68ch}
 figcaption p{margin:.4rem 0 0}
 .shot-label{display:inline-block;padding:.15rem .5rem;border-radius:6px;font:600 13px/1.5 var(--mono);color:#fff;background:var(--real)}
 .shot-label.is-sim{background:var(--sim)}
-.shot-label.is-sample{background:#6b4f00}
+.shot-label.is-public{background:#3b4a6b}
 .note{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);color:var(--muted);font-size:.95rem}
 html:has(#viewer[open]){overflow:hidden}
 #viewer{box-sizing:border-box;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--ink);color:#fff}
@@ -58,139 +58,110 @@ html:has(#viewer[open]){overflow:hidden}
 <header><strong>Takeover</strong><a href="./">Back to the ShopFlow demo</a></header>
 <p class="platform">Takeover for Jira Cloud · Built on Forge</p>
 <h1>Takeover inside Jira</h1>
-<p class="lead">Takeover opens as a tab on a Jira project. The screenshots below were taken on 13&nbsp;December 2026 on two Jira Cloud sites running the deployed version, commit e10ed9c: a development install (Forge 2.8.0, the “Dév” badge) with six real ShopFlow tickets, and a production install (Forge 2.5.0). These screenshots predate the fixes to pause activity, inactive approvals and guided measurements. All of them come from <strong>one account</strong>: first a project member, then the same account added to the project’s administrators. There is no second account, so sharing between two people is not shown here. Sample tickets and older screenshots have their own sections. Select a screenshot to open it full screen, then zoom in to read it.</p>
+<p class="lead">These screenshots document the b302f21 review on 13 December 2026. A single reviewer used <strong>one account</strong> on six development tickets and an empty production project. There was no second account, so sharing between two people is not shown. The last four images cover sample tickets, recorded results and the public demo. Select any screenshot to zoom in.</p>
 
-<h2>As a project administrator, on real tickets</h2>
+<h2>Real Jira, development site, one account</h2>
 <figure>
-  <a class="shot" href="./jira/v3-admin-01-access.jpg"><img src="./jira/v3-admin-01-access.jpg" width="1344" height="896" alt="Takeover tab of the ShopFlow Jira project, marked Dév. SHOP-1, Receipt email retry sends two notifications, keeps its shared test for Notifications, with Save as shared test and Retire this test available."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>Development install, after the account joined the project’s administrators. SHOP-1 already has a shared test: an administrator may replace it (Save as shared test) or retire it, which a member cannot do.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-01.png"><img src="./jira/v4-01.png" width="1400" height="850" alt="Takeover tab of the ShopFlow Jira project on the development site, marked Dév. The routing review counts 2 to review, 2 corrected, 2 confirmed and 6 tickets in all."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · one account</span>
+<p>Takeover as a tab on a real Jira Cloud project (development install): six SHOP tickets read with the user’s own permissions.</p>
+</figcaption>
 </figure>
 <figure>
-  <a class="shot" href="./jira/v3-admin-02-blocked-rule.jpg"><img src="./jira/v3-admin-02-blocked-rule.jpg" width="1344" height="896" loading="lazy" alt="Measure of retry to Payments on the ShopFlow Jira project: Approval is blocked because the rule would send SHOP-1 to Payments against its shared test, and a Safer option proposes transaction to Payments."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>Even for an administrator, measuring “retry” → Payments ends in “Approval is blocked”: the rule would move SHOP-1, the receipt email, away from Notifications against its shared test. Takeover proposes “transaction” instead. No model runs.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-02.png"><img src="./jira/v4-02.png" width="960" height="1132" loading="lazy" alt="Measuring the rule retry to Payments: Approval is blocked because the rule contradicts the shared test on SHOP-1, and the panel offers transaction to Payments as a safer option."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · one account</span>
+<p>Even a project administrator cannot approve “retry” → Payments: it contradicts the shared test on SHOP-1. A safer option is offered.</p>
+</figcaption>
 </figure>
 <figure>
-  <a class="shot" href="./jira/v3-admin-03-safer-alternative.jpg"><img src="./jira/v3-admin-03-safer-alternative.jpg" width="1344" height="896" loading="lazy" alt="Measure of transaction to Payments: SHOP-2 and SHOP-3 are fixed, SHOP-4 already agrees, and an If you approve note says nothing is written to Jira."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>Measuring “transaction” → Payments keeps the two corrections, agrees with SHOP-4, which Jira already files under Payments, and contradicts no shared test. The panel says what approval would change before anyone approves.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-03.png"><img src="./jira/v4-03.png" width="960" height="1228" loading="lazy" alt="Measuring transaction to Payments: SHOP-2 and SHOP-3 are fixed, SHOP-4 already agrees, no shared test is contradicted, and an empty reason field waits above the Approve button."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · one account</span>
+<p>Measuring the safer option “transaction” → Payments: fixes SHOP-2 and SHOP-3, SHOP-4 already agrees, no shared test is contradicted.</p>
+</figcaption>
 </figure>
 <figure>
-  <a class="shot" href="./jira/v3-admin-04-approved-rule.jpg"><img src="./jira/v3-admin-04-approved-rule.jpg" width="1344" height="896" loading="lazy" alt="Approved: route tickets whose title mentions transaction to Payments, active now. Rule decisions in SHOP lists the approval and the rejection of retry on 13 December by Member aadeee, each with its measure and reason."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>The administrator rejected “retry” with a reason, then approved “transaction” → Payments. The rule is active at once, and each decision is recorded with its measure, its reason and the pseudonym “Member aadeee”. Nothing was written to Jira.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-04.png"><img src="./jira/v4-04.png" width="960" height="1228" loading="lazy" alt="Approved: route tickets whose title mentions transaction to Payments, active now, nothing written to Jira. Rule decisions in SHOP list two approvals by Member aadeee with measures and reasons."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · one account</span>
+<p>The administrator approves “transaction” with a written reason. Nothing is written to Jira.</p>
+</figcaption>
 </figure>
 <figure>
-  <a class="shot" href="./jira/v3-admin-05-active-rule.jpg"><img src="./jira/v3-admin-05-active-rule.jpg" width="1344" height="896" loading="lazy" alt="Active rules in SHOP, 1: transaction to Payments, approved 13 December 2026, with a Pause button."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>After a full reload, the rule is listed under Active rules: it is read back from Forge storage.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-05.png"><img src="./jira/v4-05.png" width="960" height="882" loading="lazy" alt="Active rules in SHOP, 1: transaction to Payments, approved 13 Dec 2026, with a Pause button. Above it, the title Receipt email delayed gets No recommendation."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · one account</span>
+<p>The approved rule is listed under Active rules, with a Pause button.</p>
+</figcaption>
 </figure>
 <figure>
-  <a class="shot" href="./jira/v3-admin-06-recommendation.jpg"><img src="./jira/v3-admin-06-recommendation.jpg" width="1344" height="896" loading="lazy" alt="For the title Transaction failed, Takeover recommends Payments from an approved rule and says Jira is not changed."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>A new title, “Transaction failed”, gets Payments from the approved rule. SHOP-4 gets the same recommendation when inspected. It is a recommendation only.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-06.png"><img src="./jira/v4-06.png" width="960" height="816" loading="lazy" alt="For the title Transaction failed, Takeover recommends Payments from an approved rule and says it is a recommendation only: Jira is not changed."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · one account</span>
+<p>A new title, “Transaction failed”, is recommended to Payments by the approved rule. A recommendation only.</p>
+</figcaption>
 </figure>
 <figure>
-  <a class="shot" href="./jira/v3-admin-07-paused-rule.jpg"><img src="./jira/v3-admin-07-paused-rule.jpg" width="1344" height="896" loading="lazy" alt="Active rules in SHOP: no rule is active. Paused transaction to Payments, it recommends nothing now, with a Measure it again button."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>The administrator paused the rule: it recommends nothing now. After a reload, SHOP-4 gets no recommendation, while SHOP-2 keeps Payments from its own shared test.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-07.png"><img src="./jira/v4-07.png" width="960" height="882" loading="lazy" alt="Active rules in SHOP after a pause: no rule is active, Paused transaction to Payments recommends nothing now, and a Measure it again button brings it back."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · one account</span>
+<p>After a pause the rule recommends nothing, and the panel explains how to bring it back: measure it again and approve it.</p>
+</figcaption>
 </figure>
 <figure>
-  <a class="shot" href="./jira/v3-admin-08-history.jpg"><img src="./jira/v3-admin-08-history.jpg" width="1344" height="896" loading="lazy" alt="Rule decisions in SHOP: approval and rejection on 13 December by Member aadeee, above the approval and rejection of 12 December, each with its measure and reason."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>The rule history keeps every decision with its measure and reason: the two of 13&nbsp;December, and the two recorded on 12&nbsp;December with an earlier version, before pseudonyms existed. A pause does not erase the approval.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-08.png"><img src="./jira/v4-08.png" width="960" height="882" loading="lazy" alt="Recent activity in SHOP, 6 entries: Paused, Approved, Paused, Approved, Rejected and Saved, each by Member aadeee on 13 Dec 2026, with the newest pause at the top."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · one account</span>
+<p>The pause appears in Recent activity immediately, without reloading the page.</p>
+</figcaption>
 </figure>
 <figure>
-  <a class="shot" href="./jira/v3-admin-09-audit.jpg"><img src="./jira/v3-admin-09-audit.jpg" width="1344" height="896" loading="lazy" alt="Recent activity, 4: Paused, Approved, Rejected and a saved test, each by Member aadeee on 13 December 2026, without ticket keys or reasons."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>After a reload, Recent activity lists the pause, the approval, the rejection and the saved test, under the pseudonym only, without ticket keys or reasons. The Jira tickets themselves were not changed.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-09.png"><img src="./jira/v4-09.png" width="952" height="1242" loading="lazy" alt="Rule decisions in SHOP after a full reload: approvals and a rejection by Member aadeee on 13 Dec 2026 above an approval on 12 Dec, each with its measure and reason."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · one account</span>
+<p>Rule history read back from Forge storage after a full reload: every decision keeps its measure and reason.</p>
+</figcaption>
 </figure>
-
-<h2>Earlier the same day, as a project member</h2>
+<h2>Real Jira, production install</h2>
 <figure>
-  <a class="shot" href="./jira/v3-09-governance.jpg"><img src="./jira/v3-09-governance.jpg" width="1400" height="862" loading="lazy" alt="Takeover panel telling a project member that only a project administrator can approve or reject the rule, above the rule history: transaction approved and retry rejected on 12 December, each with its measure and reason."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>The same account before it joined the administrators: no Approve or Reject button, and a note that only a project administrator decides. The history lists the two decisions recorded on 12&nbsp;December with an earlier version.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-10.png"><img src="./jira/v4-10.png" width="1400" height="867" loading="lazy" alt="Takeover tab on the empty SHOP project of the production Jira site: SHOP has no routed tickets yet, with two choices, Try with sample tickets or Set up my project."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · production site · one account</span>
+<p>Production install on an empty project (0 tickets, 0 components): try six sample tickets, or set up your own project.</p>
+</figcaption>
 </figure>
-<figure>
-  <a class="shot" href="./jira/v3-04-shared-test.jpg"><img src="./jira/v3-04-shared-test.jpg" width="1400" height="862" loading="lazy" alt="Team tests list in the ShopFlow Jira project after a page reload: SHOP-6 Notifications saved on 13 December by Member aadeee, above the three tests of 12 December."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>As a member, the account saved a test on SHOP-6, a ticket that had none, then reloaded the page. The test is read back from Forge storage under the pseudonym “Member aadeee”. Tests written before pseudonyms existed show no author. The Jira ticket itself was not changed.</p>
-  </figcaption>
-</figure>
-
-<h2>Production install</h2>
-<figure>
-  <a class="shot" href="./jira/v3-02-onboarding.jpg"><img src="./jira/v3-02-onboarding.jpg" width="1434" height="840" loading="lazy" alt="Takeover tab on an empty SHOP project of a production Jira site: SHOP has no routed tickets yet, with two choices, See it work now with sample tickets and Use SHOP to set up the project."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>Production install, no development badge, seen as a member. The SHOP project there has no tickets, so Takeover offers the sample tickets or a guide to set up the project. The account is now an administrator there too, but there is nothing to administer.</p>
-  </figcaption>
-</figure>
-<figure>
-  <a class="shot" href="./jira/v3-12-kafka-regression.jpg"><img src="./jira/v3-12-kafka-regression.jpg" width="1400" height="862" loading="lazy" alt="Kafka exercise inside the Takeover tab of a production Jira site: Skill B fails one of your tests, 37 of 49 for Skill A against 39 of 49 for Skill B, failed test KAFKA-21244."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · deployed e10ed9c</span>
-    <p>Same install. Recorded answers of two prompt versions on 49 public Apache Kafka decisions; no model is called. B scores 39/49 against 37/49 but fails the test saved on KAFKA-21244, so activation is blocked. The saved decision lives in this browser’s local storage.</p>
-  </figcaption>
-</figure>
-
-<h2>Sample tickets on the production install</h2>
-<figure>
-  <a class="shot" href="./jira/v3-08-recommendation.jpg"><img src="./jira/v3-08-recommendation.jpg" width="1050" height="647" loading="lazy" alt="Sample mode in the Takeover tab of a production Jira site: for the title Transaction failed, Takeover recommends Payments from an approved rule and says Jira is not changed."></a>
-  <figcaption>
-    <span class="shot-label is-sample">Sample tickets in Jira · fictitious</span>
-    <p>Production install, in the app’s sample mode: six fictitious ShopFlow tickets kept in the tab’s memory. Nothing is read from or written to Jira or Forge storage. After the sample walkthrough approves “transaction” → Payments, the title “Transaction failed” gets Payments from the rule, as it does on the real tickets above.</p>
-  </figcaption>
-</figure>
-
-<h2>Earlier screenshots (archive)</h2>
-<figure>
-  <a class="shot" href="./jira/second-site-installed.jpg"><img src="./jira/second-site-installed.jpg" loading="lazy" width="1400" height="871" alt="Jira project SHOP board with a Takeover tab selected between Kanban board and Calendar. Takeover shows Routing review for SHOP with all counters at zero."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · earlier version</span>
-    <p>Production install from the distribution link, on a site without the development badge. Takeover is a project tab next to Calendar and List. The project has no tickets there, so every counter is zero. Jira’s interface is in French.</p>
-  </figcaption>
-</figure>
-
-<figure>
-  <a class="shot" href="./jira/dev-site-retry-blocked.jpg"><img src="./jira/dev-site-retry-blocked.jpg" loading="lazy" width="1150" height="761" alt="Takeover tab of the ShopFlow Jira project, marked Dév. The retry rule fixes SHOP-2 and SHOP-3 but contradicts the shared test on SHOP-1, and the panel says Approval is blocked."></a>
-  <figcaption>
-    <span class="shot-label">Real Jira Cloud · earlier version</span>
-    <p>Development install (the “Dév” badge on the tab). The six ShopFlow tickets and their components were read from Jira. The “retry” rule fixes two decisions but contradicts the test saved on SHOP-1, so approval is blocked.</p>
-  </figcaption>
-</figure>
-
+<h2>Simulations inside Jira</h2>
 <figure class="is-sim">
-  <a class="shot" href="./jira/v3-simulated-rule-history.png"><img src="./jira/v3-simulated-rule-history.png" width="500" height="545" loading="lazy" alt="Local simulation, not Jira: Rule decisions in PAY lists an approved and a rejected rule, each with its date, a pseudonymous member name, its measured counts and the reason given."></a>
-  <figcaption>
-    <span class="shot-label is-sim">Simulation · not Jira</span>
-    <p>Captured on 12&nbsp;December 2026 by the project’s automated browser check. The app’s own server code ran on a local machine against simulated Jira and simulated Forge storage, for a test project named PAY. No Jira site was involved. An administrator rejected one rule and approved another; a second page reloaded and shows both decisions under pseudonymous names.</p>
-  </figcaption>
+<a class="shot" href="./jira/v4-11.png"><img src="./jira/v4-11.png" width="1568" height="728" loading="lazy" alt="Sample mode, not real tickets: SHOP-2 has Payments preselected with the editable reason Payments owns this work, not Checkout, and Save as shared test beside Cancel."></a>
+<figcaption>
+<span class="shot-label is-sim">Simulation in Jira · fictitious tickets</span>
+<p>Sample mode: six fictitious tickets kept in the tab’s memory, nothing written to Jira. The guided step preselects Payments; nothing is saved until you click Save.</p>
+</figcaption>
 </figure>
-
+<figure class="is-sim">
+<a class="shot" href="./jira/v4-12.png"><img src="./jira/v4-12.png" width="1396" height="868" loading="lazy" alt="Kafka exercise inside the Takeover tab: Skill B fails one of your tests, 37 of 49 for Skill A against 39 of 49 for Skill B, failed test KAFKA-21244, Go to decision."></a>
+<figcaption>
+<span class="shot-label is-sim">Simulation in Jira · recorded answers</span>
+<p>Recorded replay on 49 public Apache Kafka tickets, no model run: B scores 39/49 against 37/49 but is blocked by the team test on KAFKA-21244.</p>
+</figcaption>
+</figure>
+<h2>Public demo, not Jira</h2>
+<figure>
+<a class="shot" href="./jira/v4-13.png"><img src="./jira/v4-13.png" width="1413" height="840" loading="lazy" alt="Choose the tickets to protect on the public impact page: with KAFKA-21244 and KAFKA-21298 checked, versions B and C are both blocked by KAFKA-21244, B detecting 1 of 1 regression and C 1 of 4."></a>
+<figcaption>
+<span class="shot-label is-public">Public demo · not Jira</span>
+<p>Public demo, not Jira. Protect KAFKA-21244 and both B and C are blocked: B’s only regression is caught (1 of 1), C’s are caught only in part (1 of 4).</p>
+</figcaption>
+</figure>
+<figure class="is-phone">
+<a class="shot" href="./jira/v4-14.png"><img src="./jira/v4-14.png" width="780" height="1500" loading="lazy" alt="The previous version of this gallery at phone width: a full-width screenshot of the Takeover tab, with its label and caption below, and no horizontal overflow."></a>
+<figcaption>
+<span class="shot-label is-public">Public demo · not Jira</span>
+<p>Public demo, not Jira. The previous version of this gallery in a 390 px frame in desktop Chrome (not a phone): no horizontal overflow.</p>
+</figcaption>
+</figure>
 <p class="note">The public demo uses six fictitious ShopFlow tickets held in your browser tab. It never reads or writes Jira.</p>
 </main>
 <dialog id="viewer" aria-labelledby="viewer-title" aria-describedby="viewer-count">

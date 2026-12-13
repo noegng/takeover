@@ -16,26 +16,58 @@ test('the Jira gallery loads only local files', () => {
   }
 });
 
-test('every screenshot says whether it is real Jira, sample tickets inside Jira or a local simulation, and none passes a double for Jira', () => {
-  assert.ok(figures.length >= 2);
-  let real = 0;
-  let simulated = 0;
-  for (const figure of figures) {
+const names = Array.from({ length: 14 }, (_, i) => `v4-${String(i + 1).padStart(2, '0')}`);
+const shotPattern = /<a class="shot" href="\.\/jira\/(v4-\d\d)\.png"><img src="\.\/jira\/\1\.png"/;
+
+test('the gallery shows the 14 validated v4 screenshots in order, and nothing else', () => {
+  assert.deepEqual(figures.map((figure) => shotPattern.exec(figure)?.[1]), names);
+  assert.doesNotMatch(html, /\.\/jira\/(?!v4-\d\d\.png)/, 'no archived screenshot is shown any more');
+});
+
+test('each screenshot declares the pixel size of its file, so the copies stay untouched in shape', () => {
+  for (const [index, figure] of figures.entries()) {
     const img = /<img [^>]+>/.exec(figure)?.[0] ?? '';
-    for (const attribute of [/ alt="[^"]{20,}"/, / width="\d+"/, / height="\d+"/]) assert.match(img, attribute);
-    const label = /class="shot-label[^"]*">([^<]+)</.exec(figure)?.[1] ?? '';
-    if (/^Real Jira Cloud · (deployed e10ed9c|earlier version)$/.test(label)) real += 1;
-    else if (/^Sample tickets in Jira · fictitious$/.test(label)) {
-      // The installed app's sample mode: real Jira page, fictitious tickets that never reach Jira or Forge storage.
-      assert.match(figure, /fictitious/);
-      assert.match(figure, /memory/);
-      assert.match(img, / alt="Sample mode/);
-    } else if (/^Simulation · not Jira$/.test(label)) {
-      simulated += 1;
-      assert.match(figure, /simulated Jira/);
-    } else assert.fail(`unlabelled screenshot: ${label}`);
+    const file = readFileSync(new URL(`../public/jira/${names[index]}.png`, page));
+    assert.equal(file.subarray(1, 4).toString(), 'PNG');
+    assert.equal(file.readUInt32BE(16), Number(/ width="(\d+)"/.exec(img)?.[1]), `${names[index]} width`);
+    assert.equal(file.readUInt32BE(20), Number(/ height="(\d+)"/.exec(img)?.[1]), `${names[index]} height`);
+    assert.match(img, / alt="[^"]{20,}"/);
   }
-  assert.ok(real >= 1 && simulated >= 1);
+});
+
+// Three families: real Jira (one account), simulation inside Jira, public demo. Each label says which.
+const kinds = [
+  { family: /^Real Jira Cloud · development site · one account$/, count: 9 },
+  { family: /^Real Jira Cloud · production site · one account$/, count: 1 },
+  { family: /^Simulation in Jira · (fictitious tickets|recorded answers)$/, count: 2 },
+  { family: /^Public demo · not Jira$/, count: 2 },
+];
+const labelOf = (figure: string) => /class="shot-label[^"]*">([^<]+)</.exec(figure)?.[1] ?? '';
+
+test('every screenshot says whether it is real Jira, a simulation inside Jira or the public demo', () => {
+  for (const { family, count } of kinds) assert.equal(figures.filter((figure) => family.test(labelOf(figure))).length, count, String(family));
+  assert.equal(figures.length, 14);
+  // 1-9 development, 10 production, 11-12 simulation, 13-14 public.
+  const order = figures.map((figure) => kinds.findIndex(({ family }) => family.test(labelOf(figure))));
+  assert.deepEqual(order, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 3, 3]);
+});
+
+test('simulations and the public demo say what they are made of, and never claim to be Jira data', () => {
+  const [sample, recorded, demoImpact, demoGallery] = figures.slice(10);
+  assert.match(sample ?? '', /fictitious[\s\S]*memory|memory[\s\S]*fictitious/);
+  assert.match(sample ?? '', /alt="Sample mode/);
+  assert.match(recorded ?? '', /Recorded replay[\s\S]*no model/);
+  assert.match(demoImpact ?? '', /Public demo, not Jira/);
+  assert.match(demoGallery ?? '', /phone width[\s\S]*not a phone/);
+});
+
+test('captions stay concise: one short paragraph per screenshot', () => {
+  for (const figure of figures) {
+    const caption = /<figcaption>([\s\S]*?)<\/figcaption>/.exec(figure)?.[1] ?? '';
+    const paragraphs = [...caption.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((m) => (m[1] ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim());
+    assert.equal(paragraphs.length, 1, figure.slice(0, 80));
+    assert.ok((paragraphs[0] ?? '').length <= 230, `too long (${paragraphs[0]?.length}): ${paragraphs[0]}`);
+  }
 });
 
 // Sections in page order, each with its heading and figures.
@@ -44,21 +76,28 @@ const sections = html.split('<h2>').slice(1).map((part) => ({
   labels: [...part.matchAll(/class="shot-label[^"]*">([^<]+)</g)].map((m) => m[1] ?? ''),
 }));
 
-test('administrator actions are shown on real Jira data, from one account that was first a member', () => {
-  const admin = figures.filter((figure) => /\.\/jira\/v3-admin-\d\d-[\w-]+\.jpg/.test(figure));
-  assert.equal(admin.length, 9);
-  for (const figure of admin) assert.match(figure, /class="shot-label">Real Jira Cloud · deployed e10ed9c</);
-  assert.match(html, /one account[^.]*first a project member[^.]*then[^.]*administrator/i);
-  assert.match(html, /no second account/i);
+test('real Jira, simulations and the public demo stay in their own sections, in that order', () => {
+  assert.deepEqual(sections.map(({ labels }) => labels.length), [9, 1, 2, 2]);
+  for (const [index, { heading, labels }] of sections.entries()) {
+    const family = kinds[index]?.family;
+    assert.ok(family && labels.every((label) => family.test(label)), heading);
+  }
+  assert.match(sections[0]?.heading ?? '', /real Jira.*development.*one account/i);
+  assert.match(sections[2]?.heading ?? '', /simulation/i);
+  assert.match(sections[3]?.heading ?? '', /public demo.*not Jira/i);
 });
 
-test('sample tickets and the archive stay in their own sections', () => {
-  for (const { heading, labels } of sections) {
-    if (labels.some((label) => label.startsWith('Sample'))) assert.ok(labels.every((label) => label.startsWith('Sample')), heading);
-  }
-  const archive = sections.at(-1);
-  assert.match(archive?.heading ?? '', /archive/i);
-  assert.ok(archive?.labels.every((label) => !label.includes('e10ed9c')));
+test('the page describes the b302f21 captures and says there is only one account', () => {
+  assert.match(html, /b302f21/);
+  assert.doesNotMatch(html, /e10ed9c|predate/);
+  assert.match(html, /one account/i);
+  assert.match(html, /no second account/i);
+  assert.match(html, /sharing between two people is not shown/i);
+});
+
+test('the gallery shows no personal data: no e-mail, no site address, only the Takeover pseudonym', () => {
+  const text = html.replace(/<style[\s\S]*?<\/style>/, '');
+  assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.[\w.-]+|mailto:|atlassian\.net|noegng|gmail/i);
 });
 
 test('the gallery leads back to the demo', () => {
@@ -72,11 +111,11 @@ test('a local script turns each screenshot link into an accessible full-size vie
   assert.match(html, /<script src="\.\/jira-gallery\.js" type="module"><\/script>/);
   assert.doesNotMatch(html, /\son[a-z]+="/, 'no inline event handlers');
   const shots = [...html.matchAll(/<a class="shot" href="(\.\/jira\/[^"]+)"><img src="([^"]+)"/g)];
-  assert.equal(shots.length, 17);
+  assert.equal(shots.length, 14);
   for (const [, href, src] of shots) assert.equal(href, src, 'the fallback link opens the image itself');
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   const dialog = /<dialog [^>]*>[\s\S]*?<\/dialog>/.exec(html)?.[0] ?? '';
-  assert.ok(dialog && !main.includes('<dialog'), 'the viewer sits outside main, so main keeps its 17 images');
+  assert.ok(dialog && !main.includes('<dialog'), 'the viewer sits outside main, so main keeps its 14 images');
   assert.match(dialog, /^<dialog id="viewer" aria-labelledby="viewer-title"/);
   assert.doesNotMatch(dialog, /<img/, 'the viewer image is created on open, so no empty image lingers');
   for (const [act, name] of [['prev', /Previous/], ['next', /Next/], ['zoom', /Zoom/], ['close', /Close/]] as const) {
@@ -96,11 +135,20 @@ test('the viewer script stays local and its pure helpers wrap, zoom and keep the
   const source = readFileSync(scriptUrl, 'utf8');
   assert.doesNotMatch(source, /https?:\/\/|fetch\(|import\s|XMLHttpRequest|innerHTML/);
   const { wrap, zoomScroll } = await import(scriptUrl.href);
-  assert.equal(wrap(0, -1, 17), 16);
-  assert.equal(wrap(16, 1, 17), 0);
+  assert.equal(wrap(0, -1, 14), 13);
+  assert.equal(wrap(13, 1, 14), 0);
   assert.equal(wrap(3, 1, 17), 4);
   // Fitted 390 px wide, natural 1344 px: a tap at x=195 (the middle) centres the zoomed view on the same point.
   assert.deepEqual(zoomScroll({ x: 195, y: 130 }, { width: 390, height: 260 }, { width: 1344, height: 896 }, { width: 390, height: 700 }), { left: 477, top: 98 });
   // Clamped at the top-left corner.
   assert.deepEqual(zoomScroll({ x: 0, y: 0 }, { width: 390, height: 260 }, { width: 1344, height: 896 }, { width: 390, height: 700 }), { left: 0, top: 0 });
+});
+
+test('dragging a zoomed screenshot with the mouse scrolls the opposite way, and a small movement stays a click', async () => {
+  const { dragScroll, isDrag } = await import(scriptUrl.href);
+  // Pulling the image 30 px left and 10 px up moves the view 30 px right and 10 px down.
+  assert.deepEqual(dragScroll({ x: 200, y: 100 }, { x: 170, y: 90 }, { left: 40, top: 5 }), { left: 70, top: 15 });
+  assert.deepEqual(dragScroll({ x: 200, y: 100 }, { x: 230, y: 100 }, { left: 40, top: 5 }), { left: 10, top: 5 });
+  assert.equal(isDrag({ x: 200, y: 100 }, { x: 202, y: 101 }), false);
+  assert.equal(isDrag({ x: 200, y: 100 }, { x: 200, y: 108 }), true);
 });

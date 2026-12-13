@@ -14,6 +14,16 @@ export function zoomScroll(point, fitted, zoomed, viewport) {
   return { left: axis(point.x, fitted.width, zoomed.width, viewport.width), top: axis(point.y, fitted.height, zoomed.height, viewport.height) };
 }
 
+/** Scroll offsets after the pointer moved from `origin` to `point` while dragging a pane that was at `offset`: the image follows the pointer. */
+export function dragScroll(origin, point, offset) {
+  return { left: offset.left - (point.x - origin.x), top: offset.top - (point.y - origin.y) };
+}
+
+/** True once the pointer has travelled more than `slop` pixels from `origin`, so the gesture is a drag and not a click. */
+export function isDrag(origin, point, slop = 4) {
+  return Math.hypot(point.x - origin.x, point.y - origin.y) > slop;
+}
+
 if (typeof document !== 'undefined' && typeof HTMLDialogElement === 'function') {
   const dialog = document.getElementById('viewer');
   const pane = dialog.querySelector('.viewer-pane');
@@ -30,8 +40,10 @@ if (typeof document !== 'undefined' && typeof HTMLDialogElement === 'function') 
   });
   let current = 0;
   let image = null;
-  // True while the history entry pushed on open is the current one.
+  // True from the history entry pushed on open until the popstate that leaves it.
   let pushed = false;
+  // True when the last mouse gesture on the zoomed image was a drag, so the click that ends it must not zoom out.
+  let dragged = false;
 
   const setZoom = (on, point) => {
     if (!image || on === dialog.classList.contains('is-zoomed')) return;
@@ -61,6 +73,7 @@ if (typeof document !== 'undefined' && typeof HTMLDialogElement === 'function') 
     image = new Image(Number(thumb.getAttribute('width')), Number(thumb.getAttribute('height')));
     image.src = links[index].getAttribute('href');
     image.alt = thumb.alt;
+    image.draggable = false;
     pane.replaceChildren(image);
     pane.scrollTo(0, 0);
     title.textContent = headings[index];
@@ -76,24 +89,51 @@ if (typeof document !== 'undefined' && typeof HTMLDialogElement === 'function') 
     event.preventDefault();
     show(index);
     dialog.showModal();
-    // The phone's Back gesture closes the viewer instead of leaving the page.
+    // The phone's Back gesture closes the viewer instead of leaving the page. Going back would restore the scroll
+    // position of the page as it was when the viewer opened, so scrolling is left to us until we are back.
+    history.scrollRestoration = 'manual';
     history.pushState(null, '');
     pushed = true;
   }));
+
+  // Back to the screenshot last shown, which may not be the one opened.
+  const returnToShot = () => {
+    history.scrollRestoration = 'auto';
+    links[current].focus({ preventScroll: true });
+    links[current].scrollIntoView({ block: 'center' });
+  };
 
   dialog.addEventListener('close', () => {
     setZoom(false);
     pane.replaceChildren();
     image = null;
     if (pushed) history.back();
-    pushed = false;
-    // Back to the screenshot last shown, which may not be the one opened.
-    links[current].focus({ preventScroll: true });
-    links[current].scrollIntoView({ block: 'center' });
   });
   addEventListener('popstate', () => {
+    if (!pushed) return;
     pushed = false;
     close();
+    returnToShot();
+  });
+
+  // A mouse drags the zoomed image; touch and trackpad already scroll the pane natively.
+  pane.addEventListener('pointerdown', (event) => {
+    dragged = false;
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !dialog.classList.contains('is-zoomed')) return;
+    const start = { x: event.clientX, y: event.clientY, left: pane.scrollLeft, top: pane.scrollTop };
+    const move = (to) => {
+      const point = { x: to.clientX, y: to.clientY };
+      dragged = dragged || isDrag(start, point);
+      if (dragged) pane.scrollTo(dragScroll(start, point, start));
+    };
+    const end = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
   });
 
   dialog.addEventListener('click', (event) => {
@@ -101,6 +141,7 @@ if (typeof document !== 'undefined' && typeof HTMLDialogElement === 'function') 
     if (act === 'close') close();
     else if (act === 'prev' || act === 'next') show(wrap(current, act === 'next' ? 1 : -1, links.length));
     else if (act === 'zoom') setZoom(!dialog.classList.contains('is-zoomed'));
+    else if (dragged) dragged = false;
     else if (event.target === image) {
       const box = image.getBoundingClientRect();
       setZoom(!dialog.classList.contains('is-zoomed'), { x: event.clientX - box.left, y: event.clientY - box.top });

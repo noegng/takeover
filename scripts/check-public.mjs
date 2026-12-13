@@ -42,6 +42,24 @@ try {
   await checkShopFlow(page);
   await page.click('a.project-switch');
   await page.waitForSelector('.welcome');
+  await page.click('a.project-switch[href="#project"]');
+  await page.waitForSelector('.loop-guide-step.is-current');
+  assert.match(await page.$eval('.loop-guide-step.is-current', el => el.textContent), /transaction/);
+  assert.equal(await page.$eval('#lp-term', el => el.value), 'transaction');
+  assert.equal(await page.$('[data-act="route-pause"]'), null, 'returning must not reactivate the rule');
+  await page.click('[data-term="retry"]');
+  await page.click('#lp-measure');
+  await page.waitForSelector('#lp-reject');
+  await page.type('#lp-decision-reason', 'Protect receipt emails.');
+  await page.click('#lp-reject');
+  await page.waitForSelector('.loop-rejected');
+  await page.focus('#lp-term');
+  await page.keyboard.type('x');
+  assert.equal(await page.$('.loop-rejected'), null, 'the rejection applies only to the exact draft');
+  await page.keyboard.press('Backspace');
+  await page.waitForSelector('.loop-rejected');
+  await page.click('a.project-switch');
+  await page.waitForSelector('.welcome');
   assert.equal(await page.$eval('.brand', el => el.getAttribute('aria-label')), 'Kafka demo home');
   await page.click('.welcome-start a');
   await page.waitForSelector('.swipe-card');
@@ -57,7 +75,7 @@ async function checkProofTabs(browser, page) {
   const [before, at] = [await loop(), page.url()];
   assert.match(before, /Approved.*transaction.*Payments/s);
   for (const [href, ready] of [
-    ['./jira.html', () => document.querySelectorAll('main img').length === 17 && [...document.images].every(img => img.complete && img.naturalWidth > 0)],
+    ['./jira.html', () => document.querySelectorAll('main img').length === 14 && [...document.images].every(img => img.complete && img.naturalWidth > 0)],
     ['./impact.html', () => document.querySelectorAll('.figure .num').length === 3],
   ]) {
     const opened = new Promise((resolve, reject) => {
@@ -99,6 +117,7 @@ async function checkProofTabs(browser, page) {
 // Exercise both walkthrough entry points before the independent manual review.
 async function checkGuidedChoices(page) {
   await page.waitForSelector('.loop-guide-go');
+  await page.evaluate(() => document.fonts.ready.then(() => true));
   assert.equal(await page.$eval('.brand', el => el.hash), '#project');
   await page.click('.loop-guide-go');
   await page.click('#lp-save');
@@ -124,6 +143,12 @@ async function checkGuidedChoices(page) {
     assert.equal(await page.$('.loop-history li'), null);
   }
   assert.match(await page.$eval('[data-region="loop"]', el => el.innerText), /Their titles share “transaction”/);
+  assert.equal(await page.$('.loop-check.is-saved'), null, 'the ticket confirmation retires after measurement');
+  const approveNext = '#lp-check [data-act="guide-next"]';
+  assert.equal(await page.$eval(approveNext, el => el.innerText), 'Next: approve “transaction”');
+  await page.click(approveNext);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'lp-decision-reason');
+  assert.equal(await page.$('.loop-history li'), null, 'Next must never approve a rule');
   await page.type('#lp-decision-reason', 'Keeps receipt emails with Notifications.');
   await page.click('#lp-approve');
   await page.waitForSelector('.loop-history li');
@@ -137,13 +162,37 @@ async function checkGuidedChoices(page) {
 async function checkViewer(tab) {
   await tab.click('a.shot');
   await tab.waitForSelector('#viewer[open]');
+  // Zoomed in, the image follows a mouse drag (N4); a plain click still zooms back out.
   await tab.click('#viewer [data-act="zoom"]');
   assert.ok(await tab.$eval('.viewer-pane', el => el.scrollWidth > el.clientWidth));
+  const pane = await tab.$eval('.viewer-pane', el => { const { x, y, width, height } = el.getBoundingClientRect(); return { x, y, width, height }; });
+  const [from, to] = [{ x: pane.x + pane.width * 0.7, y: pane.y + pane.height * 0.5 }, { x: pane.x + pane.width * 0.3, y: pane.y + pane.height * 0.4 }];
+  const offset = () => tab.$eval('.viewer-pane', el => [el.scrollLeft, el.scrollTop]);
+  const [left, top] = await offset();
+  await tab.mouse.move(from.x, from.y);
+  await tab.mouse.down();
+  await tab.mouse.move(to.x, to.y, { steps: 6 });
+  await tab.mouse.up();
+  const [movedLeft, movedTop] = await offset();
+  assert.ok(movedLeft > left, 'dragging left scrolls the zoomed image right');
+  assert.ok(movedTop >= top);
+  assert.ok(await tab.$eval('#viewer', el => el.classList.contains('is-zoomed')), 'a drag does not zoom back out');
+  await tab.mouse.click(to.x, to.y);
+  await tab.waitForFunction(() => !document.querySelector('#viewer').classList.contains('is-zoomed'));
+  await tab.click('#viewer [data-act="zoom"]');
   await tab.click('#viewer [data-act="next"]');
-  assert.match(await tab.$eval('#viewer-count', el => el.textContent), /2 of 17/);
+  assert.match(await tab.$eval('#viewer-count', el => el.textContent), /2 of 14/);
+  // Closing after browsing returns to the last screenshot shown, not the one opened (N3).
+  for (let step = 0; step < 3; step++) await tab.click('#viewer [data-act="next"]');
   await tab.keyboard.press('Escape');
   await tab.waitForFunction(() => !document.querySelector('#viewer').open &&
-    document.activeElement === document.querySelectorAll('a.shot')[1]);
+    document.activeElement === document.querySelectorAll('a.shot')[4]);
+  // Browsers restore the scroll position after history.back(); wait for that, then look again.
+  await new Promise(resolve => setTimeout(resolve, 400));
+  assert.ok(await tab.evaluate(() => {
+    const { top, bottom } = document.querySelectorAll('a.shot')[4].getBoundingClientRect();
+    return top < innerHeight && bottom > 0;
+  }), 'the fifth screenshot is on screen after closing');
 }
 
 async function checkProtection(tab) {
