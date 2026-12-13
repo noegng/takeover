@@ -2,7 +2,7 @@
 
 What has been checked, by whom and when, and what has not. Dates are 2026.
 
-**In short.** The current version (commit `4a8f918`) runs on the public browser demo, and its whole walkthrough, pause included, was replayed on the public URL. The maintainer reports that this version was also redeployed to Forge, but nobody has checked it inside Jira yet. On real Jira, only earlier versions have been seen: the blocked rule on a development site and the Kafka exercise on a production install. Rovo is not available on our sites, so no Rovo answer exists. No two-account check and no team measurement exist yet.
+**In short.** Commit `7d75a28` runs on the public demo and was deployed to Forge on 13 Dec, but nobody has observed it inside Jira yet. On real Jira, only earlier versions have been seen: the blocked rule on a development site and the Kafka exercise on a production install. Roles were rehearsed offline with simulated Jira, never with two real accounts. Rovo is not available on our sites, so no Rovo answer exists. No team measurement exists.
 
 "Reported" means the maintainer told us and the repository holds no log of it. Screenshots are in `docs/images/` or described where they come from.
 
@@ -10,13 +10,16 @@ What has been checked, by whom and when, and what has not. Dates are 2026.
 
 | Claim | Evidence | Date |
 |---|---|---|
-| The demo at https://takeover-shopflow.vercel.app/ runs the five steps without sign-in: three decisions, `retry` blocked, `transaction` approved, a recommendation for a new title | Chromium replay of the public URL at 1440 × 900 and 390 × 844, after the deployment of `4a8f918`. No uncaught JavaScript error | 12 Dec |
-| After the pause, SHOP-4 loses its recommendation while SHOP-2 keeps Payments from its shared test | Same replay of the public URL, and `npm run check:public` on the static build | 12 Dec |
-| The Kafka home and its first card open from the demo; B scores 39/49 against 37/49 for A and is blocked once KAFKA-21244 is protected | Same replay for the home and first card; the blocking step by `npm run check:public` on the static build | 12 Dec |
-| The files served match the local build | HTML, privacy page, CSS, main and ShopFlow scripts compared with the local `dist/public/` | 12 Dec |
-| The demo makes no request to another origin | `npm run check:public` | 12 Dec |
+| The demo at https://takeover-shopflow.vercel.app/ serves the `7d75a28` build | 11 served files compared with the local `dist/public/`, all identical | 13 Dec |
+| The five steps run without sign-in: three decisions, `retry` blocked, `transaction` measured and approved, a recommendation for a new title | Chromium replay of the public URL at 1440 and 390 px. Measuring the safer option from the blocked verdict approves nothing: Chromium on the local build | 13 Dec |
+| The [gallery](https://takeover-shopflow.vercel.app/jira.html) and [replay results](https://takeover-shopflow.vercel.app/impact.html) open in separate tabs without losing the decisions | Same replay: three images and three figures load, the decision is still in the history of the first tab | 13 Dec |
+| After the pause, SHOP-4 loses its recommendation while SHOP-2 keeps Payments from its shared test | Replay of the public URL after the deployment of `4a8f918`, and `npm run check:public` on the static build | 12 Dec |
+| The Kafka home and its first card open from the demo; B scores 39/49 against 37/49 for A and is blocked once KAFKA-21244 is protected | Same `4a8f918` replay for the home and first card; the blocking step by `npm run check:public` | 12 Dec |
+| The demo makes no request to another origin | `npm run check:public` | 13 Dec |
 
 The demo replaces Jira and Forge storage with in-browser doubles and plays a single user who can approve and pause. It is evidence about the interface and the rule evaluator, not about Jira, sharing or roles.
+
+The gallery holds two real Jira captures from earlier versions (12 Dec) and one **simulation** of the current version's rule history, produced by the app's server code against simulated Jira and storage. Each image says which it is.
 
 ## Real Jira
 
@@ -26,19 +29,21 @@ The demo replaces Jira and Forge storage with in-browser doubles and plays a sin
 | Takeover 2.0.0 is deployed to Forge production | Forge CLI output, reported by the maintainer. The CLI also reported eligibility for Runs on Atlassian | 12 Dec |
 | Takeover is installed on a second Jira site through the distribution link and opens on its project page without a "Dev" badge | [Screenshot](images/second-site-installed.png); installation reported by the maintainer | 12 Dec, about 20:03 |
 | On that second site, the Kafka exercise runs inside Jira: 37/49 for A, 39/49 for B, B blocked by one saved test (KAFKA-21244) | [Screenshot](images/second-site-kafka-blocked.png) and two others | 12 Dec, 20:05–20:08 |
-| The current version (`4a8f918`) is redeployed to Forge | Reported by the maintainer. No observation inside Jira yet | 12 Dec |
+| The current version (`7d75a28`) is deployed to Forge: development 2.6.0, production 2.3.0, both installs up to date | `forge deploy` and `forge install list`. No observation inside Jira yet | 13 Dec |
 
 The Jira runs above use versions before recommendations, pause and roles.
 
 ## Offline and local
 
-Run on commit `4a8f918`. Counts change with the build; rerun the commands for current figures.
+Run on the `7d75a28` build: 244 backend and 311 interface tests pass, with TypeScript, both builds, `check:public`, `check:project`, `verify-sharing`, `verify-rovo` and `measure-impact`. Counts change with the build; rerun the commands for current figures.
 
 | Claim | Evidence |
 |---|---|
 | Offline suites | `npm test` (backend) and `npm run check` in `static/app` (TypeScript, interface tests, Vite build) |
 | First visit to an empty project | `npm run check:project` and Chromium at 320, 390, 768, 1000 and 1440 px with simulated Jira. Reviewing, approving and resetting sample tickets made no calls to the Forge bridge |
 | Recommendations and pause inside the project page | [Screenshot](images/routing-advice.png) and [mobile](images/routing-advice-mobile.png) with simulated Jira |
+| A member and an administrator share tests and rule decisions over nine steps; the member cannot pause a rule | `node scripts/verify-sharing.mjs` runs the real `project` resolver with simulated Jira and storage. [Steps and on-site checklist](SHARING.md) |
+| The safer option is offered only when it keeps the corrections behind the blocked rule and contradicts no shared test, and is never approved by measuring it | Interface tests and Chromium on the local build |
 | Two simulated users cannot read each other's restricted tests, and approval is blocked when a shared test is unreadable | `test/sharing.test.mjs`, with doubles for storage and Jira rights. Proves nothing about real accounts |
 | Roles, pseudonym, test retirement and recent activity | `node --test test/governance.test.mjs` and the [key creation tests](../test/pseudonym-key.test.mjs). Details below |
 | The Rovo handler gives the page's verdicts | `node scripts/verify-rovo.mjs` and the Rovo tests, against the same project service with simulated Jira and storage |
@@ -66,7 +71,6 @@ Project administrators alone approve, reject or pause rules and replace or retir
 - **Forge runtime details:** Jira dark mode, iframe height, delay and cost of resolver calls at scale.
 - **Browsers and assistive tech:** screen reader, Safari, Firefox, a physical touch device. Chromium only.
 - **Real teams.** No team has used it on its own project, so there is no measure of time saved or errors avoided. See [IMPACT.md](IMPACT.md).
-- **Local changes not yet published** (a gallery of Jira captures, `./impact.html`, an automatic comparison of variants) are outside this report until deployed.
 
 ## Earlier, narrower checks
 

@@ -1,25 +1,27 @@
 # Takeover
 
-[**Try Takeover without signing in**](https://takeover-shopflow.vercel.app/) · [Run locally](#run-it-locally) · [Verification notes](docs/VERIFICATION.md) · [Impact and limits](docs/IMPACT.md)
+[**Try Takeover without signing in**](https://takeover-shopflow.vercel.app/) · [Screenshots from Jira](https://takeover-shopflow.vercel.app/jira.html) · [Replay results](https://takeover-shopflow.vercel.app/impact.html) · [Verification](docs/VERIFICATION.md) · [Run locally](#run-it-locally)
 
 **Which decision of your team will this improvement break?** Takeover answers that question in Jira before a new routing rule or a new version of a triage agent is approved. Reviewers save the routing decisions that matter as shared tests. A change that contradicts one of them is blocked, even when it fixes more tickets or raises the overall score.
 
-- **ShopFlow** (start here). A rule that sends every ticket mentioning `retry` to Payments fixes two payment tickets, but also moves SHOP-1, a duplicate receipt email, away from Notifications. Protect SHOP-1 once and the rule cannot be approved. Approve a narrower rule and Takeover recommends a team for the next ticket, while saved tests still take precedence.
+- **ShopFlow** (start here). A rule that sends every ticket mentioning `retry` to Payments fixes two payment tickets, but also moves SHOP-1, a duplicate receipt email, away from Notifications. Protect SHOP-1 once and the rule cannot be approved. Takeover then offers a safer word to measure; approve it and Takeover recommends a team for the next ticket, while saved tests still take precedence.
 - **Kafka** (complement). On 49 real Apache Kafka routing decisions, a recorded prompt version B scores 39/49 against 37/49 for version A, yet it breaks KAFKA-21244. Protect that ticket and B is blocked despite its higher score.
 
 ![Browser demo: the retry rule fixes SHOP-2 and SHOP-3, contradicts the shared test on SHOP-1 and "Approval is blocked"](docs/images/browser-demo-retry-blocked.png)
 
-**Status, 12 Dec 2026.** The public demo runs the current version (commit `4a8f918`); its whole walkthrough, pause included, was replayed on the public URL at desktop and mobile widths. The same version was redeployed to Forge, as reported by the maintainer, but has not yet been checked inside Jira. In Jira, only earlier versions have been seen. Rovo is not available on our sites, so the Rovo action has never answered live. [Details](docs/VERIFICATION.md).
+**Status, 13 Dec 2026.** Commit `7d75a28` is live on the public demo and deployed to Forge (development 2.6.0, production 2.3.0; both installs up to date according to `forge install list`). On the public URL, the ShopFlow walkthrough, the [screenshot gallery](https://takeover-shopflow.vercel.app/jira.html) and the [replay results](https://takeover-shopflow.vercel.app/impact.html) were checked in Chromium at desktop and mobile widths. Inside Jira, only earlier versions have been seen: no screenshot of this version in Jira exists yet. Roles are verified offline only, and the Rovo action has never answered live. [Details](docs/VERIFICATION.md).
 
 ## Try it in five steps
 
-Open the [demo](https://takeover-shopflow.vercel.app/). No account is needed. It uses six fictional ShopFlow tickets kept in your browser tab, with no connection to Jira or Rovo. Reload to start over.
+Open the [demo](https://takeover-shopflow.vercel.app/). No account is needed. It uses six fictional ShopFlow tickets kept in your browser tab, with no connection to Jira or Rovo. Reload to start over. **See it in Jira** and **See replay results** open in new tabs, so your decisions stay in place.
 
 1. **Confirm SHOP-1** (receipt email sent twice): choose **Jira is right**, keep Notifications, select **Save as shared test**.
 2. **Correct SHOP-2 and SHOP-3** to Payments. Both are payment problems filed under Checkout. Write a reason for each.
 3. In **Proposed rule**, choose `retry` and select **Measure on past decisions**. The rule fixes SHOP-2 and SHOP-3 but also moves the receipt email to Payments. It contradicts the test from step 1: **"Approval is blocked."**
-4. Choose `transaction` and measure again. It fixes the same two tickets, SHOP-4 already agrees and nothing is contradicted. Select **Approve rule**.
+4. Under the verdict, **Safer option** proposes `transaction`. Select **Measure “transaction”**, then **Approve rule**.
 5. **The next ticket.** Select **Try a new title** and type `Transaction failed`: Takeover recommends Payments and names the word that matched. Type `Receipt email delayed`: no rule matches, so the choice stays with you.
+
+**Why `transaction`.** Takeover looks for a word shared by the corrections behind the blocked rule, SHOP-2 and SHOP-3, that contradicts no shared test. `transaction` also matches SHOP-4 ("Transaction settlement report misses refunds"), which Jira already files under Payments, so the rule agrees with it and changes nothing there. Measuring the option never approves it, and a shared test that is hidden from you or not yet measured prevents any suggestion.
 
 Two optional extensions:
 
@@ -61,7 +63,7 @@ The installation link is shared with the judges through the Codegeist submission
    | Promo code disappears when cart quantity changes | Checkout |
    | Shipping confirmation shows the wrong delivery date | Notifications |
 
-4. Open **Takeover** and follow steps 1 to 4 with your own ticket keys. The verdicts should match. This has been seen on a development site with an earlier version, not yet on a production install with these tickets.
+4. Open **Takeover** and follow steps 1 to 4 with your own ticket keys. The verdicts should match. This was seen on a development site with an earlier version, not yet with the current version or on a production install.
 
 In the current version, project administrators approve, reject or pause rules and replace or retire tests. Other members can add a test on a ticket that has none and measure a rule. History shows each author as `Member` plus six characters, a per-project pseudonym, not anonymity. [Governance](docs/ARCHITECTURE.md#governance).
 
@@ -69,15 +71,16 @@ In the current version, project administrators approve, reject or pause rules an
 
 | Surface | Data | Jira connection | Evidence |
 |---|---|---|---|
-| **Browser demo** | Six fictional ShopFlow tickets, in memory per tab, one simulated user who can approve and pause | None | Current version. Five steps and both extensions replayed on the public URL in Chromium at 1440 × 900 and 390 × 844, 12 Dec |
+| **Browser demo** | Six fictional ShopFlow tickets, in memory per tab, one simulated user who can approve and pause | None | Commit `7d75a28` on the public URL: ShopFlow, gallery and results replayed in Chromium at 1440 and 390 px, 13 Dec |
 | **Kafka exercise** (demo and Jira app) | 49 real Apache Kafka decisions and **recorded** answers of three prompt versions | None. No model is called | Recorded 9–10 Dec 2026, [provenance](docs/PROVENANCE.md) |
-| **Forge app, development site** | Six ShopFlow tickets read from Jira, shared tests in Forge storage | Reads Jira as the signed-in user | Screen recording and screenshots, 12 Dec. Earlier version, without recommendations, pause or roles |
-| **Forge app, production, second site** | Empty SHOP project, plus the Kafka exercise | Installed through the distribution link | Screenshots, 12 Dec. Same earlier version |
-| **Forge app, current version** | Same as above | Same | Redeployment reported by the maintainer. Not yet checked in Jira |
+| **Forge app, earlier version** | Six ShopFlow tickets read from Jira on a development site; empty SHOP project and the Kafka exercise on a second, production site | Reads Jira as the signed-in user | Screen recording and screenshots, 12 Dec. No recommendations, pause or roles in that version |
+| **Forge app, current version** | Same as above | Same | Deployed 13 Dec (development 2.6.0, production 2.3.0). Not yet observed inside Jira |
+| **Two roles** | The six ShopFlow tickets, one member and one administrator | Simulated Jira and storage, real resolver | Nine steps replayed offline by `node scripts/verify-sharing.mjs`. [Checklist for two real accounts](docs/SHARING.md) |
+| **Rovo action** | Same project service as the page | Simulated Jira | Offline tests and `node scripts/verify-rovo.mjs`. Rovo is not available on our sites, so it has never answered live. [Details](docs/ROVO.md) |
 
 ## Screenshots from Jira
 
-These captures show Jira in French and Takeover in English. They come from earlier versions, before recommendations and roles.
+These captures are real but come from **earlier versions**, before recommendations and roles. They show Jira in French and Takeover in English. The [online gallery](https://takeover-shopflow.vercel.app/jira.html) adds a third image of the current version's rule history; it is a **simulation** (the app's server code against simulated Jira and storage) and is labelled as such.
 
 ![Takeover as a Jira project page: the retry rule contradicts one shared test, approval is blocked](docs/images/jira-dev-retry-blocked.png)
 
@@ -93,21 +96,13 @@ The Kafka exercise inside Jira on that site. B is blocked because it breaks KAFK
 
 ## Limits
 
-- **In Jira, earlier versions only.** Recommendations, pause and roles have been seen on the public demo and in local tests, not in Jira. SHOP with tickets has not been replayed on the production install.
+- **In Jira, earlier versions only.** Recommendations, pause, roles and the safer option have been seen on the public demo and in local tests, not in Jira. SHOP with tickets has not been replayed on the production install.
 - **Two accounts.** Sharing and roles are tested with simulated users only, never with two real Jira accounts. A shared test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app. Two people saving a correction at the same moment is not handled.
-- **Rovo.** The read-only action `check-team-decision` ships with the app and is tested offline with simulated Jira ([details](docs/ROVO.md)). Rovo is not available on our sites, so no live answer exists.
-- **Literal words, routing only.** The rule check matches words in titles, not a model's behaviour. A synthetic seventh ticket shows "transaction" also matching a database deadlock that belongs to Checkout; protecting it blocks the rule.
+- **Rovo.** Tested offline only; no live answer exists.
+- **Literal words, routing only.** The rule check matches words in titles, not a model's behaviour. A synthetic seventh ticket shows `transaction` also matching a database deadlock that belongs to Checkout; protecting it blocks the rule.
 - **Small recorded samples.** 49 Kafka cases, one 7B model, temperature 0. The reference is one person's decision (15 accounts made the 49) and can be wrong.
 - **Storage differs by surface.** The ShopFlow demo resets on reload, the Kafka exercise keeps browser local storage, the Jira app uses Forge storage.
 - **Not tested:** screen reader, Safari, Firefox, a physical touch device, Jira dark mode, a real team.
-
-## Local changes, not yet published
-
-The local build opens the Jira gallery and replay results in separate tabs so the current review stays open. Run `npm run build:public` to generate both pages. The gallery labels two earlier Jira captures and a simulated V3 view.
-
-After protecting SHOP-1 and correcting SHOP-2 and SHOP-3, measure `retry`. Takeover offers `transaction` for a separate measurement. Both corrections informed the suggestion. The remaining match, SHOP-4, already agreed. Selecting the alternative never approves it. A hidden or unmeasured shared test prevents suggestions.
-
-Run `node scripts/verify-sharing.mjs` to rehearse both roles offline. The [two-account checklist](docs/SHARING.md) explains how to verify the result in Jira.
 
 ## Run it locally
 
