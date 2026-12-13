@@ -555,7 +555,8 @@ test('the ShopFlow walkthrough shows its steps, the current one, and a button th
   assert.match(ui.html(), /id="lp-check"[\s\S]*data-act="guide-next"[^>]*>Next: correct SHOP-2/, 'the success box leads on');
   ui.click('guide-next');
   assert.match(ui.html(), /aria-label="Shared test for SHOP-2"/);
-  assert.equal(ui.focused.at(-1), '#lp-team-0');
+  assert.match(ui.html(), /id="lp-team-2" value="Payments" checked/, 'the guide preselects the walkthrough’s component');
+  assert.equal(ui.focused.at(-1), '#lp-team-2', 'the focus is on the chosen component');
   ui.click('loop-cancel');
 
   for (const key of ['SHOP-2', 'SHOP-3']) await correct(ui, key, 'Payments', 'Payments owns captures.');
@@ -690,4 +691,95 @@ test('a malformed alternative is dropped and the blocked verdict stays', async (
   await ui.settle();
   assert.match(ui.read(), /Approval is blocked\./);
   assert.doesNotMatch(ui.html(), /lp-alternative|loop-alternative/);
+});
+
+// ── ShopFlow guide: it claims only what the person can see now ─────────────────────────────────────────────────────
+
+/** SHOP-1 to SHOP-3 saved, “retry” measured, then “transaction” → Payments measured and approved through the page. */
+async function shopApproved() {
+  const ui = mount(await shopWithTests(), { sample: true });
+  await ui.settle();
+  for (const term of ['retry', 'transaction']) {
+    ui.click('loop-term', { term });
+    ui.submit('loop-rule');
+    await ui.settle();
+  }
+  ui.type('loop-decision-reason', 'Transactions are Payments.');
+  ui.click('loop-decide', { choice: 'approve' });
+  await ui.settle();
+  assert.match(text(guideStep(ui)), /5 Try a new title/);
+  return ui;
+}
+
+test('the guide preselects Payments for SHOP-2 and SHOP-3, saves nothing by itself, and a manual Correct preselects nothing', async () => {
+  const call = shopProject(SHOP_CSV) as (p: Payload) => Promise<Record<string, unknown>>;
+  const { decisions } = await call({ op: 'routing' }) as { decisions: { key: string; revision: string }[] };
+  await call({ op: 'save', key: 'SHOP-1', team: 'Notifications', reason: 'Team decision.', revision: decisions.find((x) => x.key === 'SHOP-1')!.revision });
+  const ui = mount(call, { sample: true });
+  await ui.settle();
+  assert.match(text(guideStep(ui)), /2 Correct SHOP-2 and SHOP-3 to Payments/);
+
+  ui.click('loop-correct', { key: 'SHOP-2' });
+  assert.doesNotMatch(ui.html(), / checked/, 'a manual Correct leaves the choice to the person');
+  ui.click('loop-cancel');
+
+  ui.click('guide-next');
+  assert.match(ui.html(), /aria-label="Shared test for SHOP-2"[\s\S]*id="lp-team-2" value="Payments" checked/);
+  assert.match(ui.html(), /<textarea id="lp-reason" name="loop-reason" rows="2" maxlength="\d+"><\/textarea>/, 'the reason stays the person’s to write');
+  await ui.settle();
+  assert.equal(ui.calls.filter((c) => c.op === 'save').length, 0, 'preselecting never saves');
+
+  ui.type('loop-reason', 'Payments owns captures.');
+  ui.submit('loop-save');
+  await ui.settle();
+  assert.match(ui.html(), /id="lp-check"[\s\S]*data-act="guide-next"[^>]*>Next: correct SHOP-3/);
+  ui.click('guide-next');
+  assert.match(ui.html(), /aria-label="Shared test for SHOP-3"[\s\S]*id="lp-team-2" value="Payments" checked/, 'Next preselects too');
+  ui.click('loop-cancel');
+  ui.click('loop-correct', { key: 'SHOP-3' });
+  assert.doesNotMatch(ui.html(), / checked/);
+});
+
+test('after approval, a title no rule matches does not finish the walkthrough as if Payments had been seen', async () => {
+  const ui = await shopApproved();
+  ui.type('route-title', 'Promo code lost');
+  ui.submit('route-try');
+  await ui.settle();
+  assert.match(text(guideStep(ui)), /5 Try a new title/, 'still the current step');
+  assert.doesNotMatch(ui.read(), /Walkthrough done/);
+
+  ui.type('route-title', 'Transaction failed');
+  ui.submit('route-try');
+  await ui.settle();
+  assert.match(ui.read(), /Payments · from an approved rule/);
+  assert.match(ui.read(), /Walkthrough done/);
+});
+
+test('after pausing “transaction”, the old approval no longer shows the approve step as done', async () => {
+  const ui = await shopApproved();
+  ui.type('route-title', 'Transaction failed');
+  ui.submit('route-try');
+  await ui.settle();
+  assert.match(ui.read(), /Walkthrough done/);
+
+  const id = /data-act="route-pause" data-id="([^"]+)"/.exec(ui.html())?.[1] ?? '';
+  ui.click('route-pause', { id });
+  ui.click('route-pause-confirm');
+  await ui.settle();
+  assert.match(ui.read(), /Paused “transaction” → Payments/);
+  assert.doesNotMatch(ui.read(), /Walkthrough done/);
+  assert.match(text(guideStep(ui)), /4 Measure “transaction” and approve it/);
+  assert.doesNotMatch(ui.html(), /class="loop-guide-step is-done"><span class="loop-guide-n">4</);
+
+  ui.click('loop-refresh');
+  await ui.settle();
+  assert.match(text(guideStep(ui)), /4 Measure “transaction” and approve it/, 'a reload reads the same: the rule is paused');
+
+  ui.click('loop-term', { term: 'transaction' });
+  ui.submit('loop-rule');
+  await ui.settle();
+  ui.type('loop-decision-reason', 'Rechecked the transaction rule.');
+  ui.click('loop-decide', { choice: 'approve' });
+  await ui.settle();
+  assert.match(text(guideStep(ui)), /5 Try a new title/, 'a new approval needs a fresh example');
 });

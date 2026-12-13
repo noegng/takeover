@@ -46,3 +46,17 @@ test('the wording separates the corrections behind it from other tickets and cla
   const two = describeAlternative({ ...ALT, outside: [ALT.outside[0]!, { key: 'SHOP-9', title: 't', outcome: 'agrees' as const }] }, ['SHOP-2', 'SHOP-3']);
   assert.match(two.outside, /^Other tickets it mentions: SHOP-4, SHOP-9 already agree\./);
 });
+
+test('inconsistent counts or overlapping evidence cannot support an alternative', () => {
+  const contradictory = [
+    { ...ALT, measured: 2 },
+    { ...ALT, counts: { ...ALT.counts, fixes: 3 } },
+    { ...ALT, counts: { ...ALT.counts, agrees: -1 } },
+    { ...ALT, outside: [] },
+    { ...ALT, outside: [{ ...ALT.outside[0], key: 'SHOP-2' }] },
+    { ...ALT, rule: { ...ALT.rule, term: ' ' } },
+    { ...ALT, support: ['SHOP-2', 'SHOP-2'] },
+  ];
+  for (const data of contradictory) assert.equal(parseAlternative(data, RETRY, ['SHOP-2']), null);
+  assert.equal(parseAlternative(ALT, RETRY, []), null);
+});

@@ -184,8 +184,8 @@ type State = {
   confirmPause: string | null; pausing: boolean; pauseError: string; paused: ActiveRule | null;
   /** null: the server sent an activity list this page does not understand. */
   audit: Activity[] | null;
-  /** Walkthrough progress that the server does not keep: terms measured and a title tried in this visit. */
-  measured: Set<string>; titleTried: boolean;
+  /** Walkthrough progress that the server does not keep: terms measured and a new title the approved rule sent to Payments. */
+  measured: Set<string>; paymentsSeen: boolean;
 };
 
 const demoBuild = import.meta.env?.MODE === 'demo';
@@ -201,7 +201,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     decisionReason: '', deciding: false, decisionError: '', decisionNotice: '', approved: null,
     activeRules: [], routeTitle: '', suggesting: false, suggested: false,
     confirmPause: null, pausing: false, pauseError: '', paused: null,
-    audit: [], measured: new Set(), titleTried: false,
+    audit: [], measured: new Set(), paymentsSeen: false,
   };
   let loadSeq = 0;
   let measureSeq = 0;
@@ -416,12 +416,12 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   // ── ShopFlow walkthrough (sample mode only): progress from the data, one button to the next control ──────────
   type Step = { label: string; action: string; done: boolean; go: () => void };
   const testOf = (key: string) => state.data?.decisions.find((x) => x.key === key)?.test ?? null;
-  const decided = (term: string, choice?: 'approve') => state.data?.history.some((h) => h.text.includes(`“${term}”`) && (!choice || h.choice === choice)) ?? false;
-  /** Shows a row whatever the filter and opens its form, as its own button would. */
-  const reveal = (key: string, keep: boolean) => {
+  const decided = (term: string) => state.data?.history.some((h) => h.text.includes(`“${term}”`)) ?? false;
+  /** Shows a row whatever the filter and opens its form, as its own button would, `pick` already chosen. Never saves. */
+  const reveal = (key: string, keep: boolean, pick?: string) => {
     const x = state.data?.decisions.find((d) => d.key === key);
     if (x && state.filter !== 'all' && statusOf(x) !== state.filter) { state.filter = 'all'; drawHead(); }
-    openRow(key, keep);
+    openRow(key, keep, pick);
   };
   const setRule = (term: string) => {
     state.term = term;
@@ -435,12 +435,14 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     const confirmed = testOf(SHOP.confirm);
     const toFix = SHOP.correct.filter((k) => testOf(k)?.team !== SHOP.team);
     const ready = state.report?.rule.term === SHOP.narrow && !state.report.blockers.length;
+    // A paused rule keeps its approval in the history: only the active list says it routes titles now.
+    const active = state.activeRules?.some((r) => r.term === SHOP.narrow && r.team === SHOP.team) ?? false;
     return [
       { label: `Confirm ${SHOP.confirm}`, action: `confirm ${SHOP.confirm}`, done: !!confirmed && confirmed.team === state.data?.decisions.find((x) => x.key === SHOP.confirm)?.jira, go: () => reveal(SHOP.confirm, true) },
-      { label: `Correct ${SHOP.correct.join(' and ')} to ${SHOP.team}`, action: `correct ${toFix[0] ?? SHOP.correct[0]}`, done: !toFix.length, go: () => reveal(toFix[0] ?? SHOP.correct[0]!, false) },
+      { label: `Correct ${SHOP.correct.join(' and ')} to ${SHOP.team}`, action: `correct ${toFix[0] ?? SHOP.correct[0]}`, done: !toFix.length, go: () => reveal(toFix[0] ?? SHOP.correct[0]!, false, SHOP.team) },
       { label: `Measure “${SHOP.broad}”`, action: `measure “${SHOP.broad}”`, done: state.measured.has(SHOP.broad) || decided(SHOP.broad), go: () => setRule(SHOP.broad) },
-      { label: `Measure “${SHOP.narrow}” and approve it`, action: ready ? `approve “${SHOP.narrow}”` : `measure “${SHOP.narrow}”`, done: decided(SHOP.narrow, 'approve'), go: () => (ready ? focus('#lp-decision-reason') : setRule(SHOP.narrow)) },
-      { label: 'Try a new title', action: 'try a new title', done: state.titleTried, go: () => focus('#route-title') },
+      { label: `Measure “${SHOP.narrow}” and approve it`, action: ready ? `approve “${SHOP.narrow}”` : `measure “${SHOP.narrow}”`, done: active, go: () => (ready ? focus('#lp-decision-reason') : setRule(SHOP.narrow)) },
+      { label: 'Try a new title', action: 'try a new title', done: state.paymentsSeen, go: () => focus('#route-title') },
     ];
   };
   const nextStep = () => (state.data ? steps().find((x) => !x.done) ?? null : null);
@@ -523,6 +525,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   const drawResult = (html: string, suggested = false) => { state.suggested = suggested; draw('result', html); };
   /** An answer given under other rules would mislead: replace it with a prompt to ask again. */
   const rulesChanged = () => {
+    state.paymentsSeen = false;
     suggestSeq += 1;
     if (state.suggesting || state.suggested) drawResult('<p class="project-hint">Active rules changed. Suggest again to see the current answer.</p>');
     state.suggesting = false;
@@ -590,16 +593,16 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     if (fromPerson) focus('#lp-refresh');
   }
 
-  function openRow(key: string, keep: boolean) {
+  function openRow(key: string, keep: boolean, pick?: string) {
     const d = state.data?.decisions.find((x) => x.key === key);
     if (!d || state.saving) return;
     state.open = key;
-    state.choice = keep ? d.jira ?? '' : d.test?.team ?? '';
+    state.choice = keep ? d.jira ?? '' : pick ?? d.test?.team ?? '';
     state.reason = keep ? `Jira’s choice is right: ${d.jira} owns this work.` : d.test?.reason ?? '';
     state.rowError = '';
     state.saved = null;
     drawList();
-    focus(keep ? '#lp-save' : '#lp-team-0');
+    focus(keep ? '#lp-save' : `#lp-team-${pick ? state.data?.teams.indexOf(pick) ?? 0 : 0}`);
   }
 
   async function save(): Promise<void> {
@@ -728,7 +731,11 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     if (s) {
       const a = describeSuggestion(s, 'This title', state.data?.teams);
       drawResult(`<p class="route-for">For “${esc(title)}”</p>${adviceView(a.title, a.detail, a.tone)}`, true);
-      if (!state.titleTried) { state.titleTried = true; drawGuide(); }
+      // The walkthrough ends on seeing the approved rule send a title to Payments, not on any attempt.
+      if (!state.paymentsSeen && s.source === 'rule' && s.team === SHOP.team && s.matches.some((r) => r.term === SHOP.narrow)) {
+        state.paymentsSeen = true;
+        drawGuide();
+      }
     } else drawResult(`<p class="project-error">No recommendation could be made: ${esc(reply.ok ? UNEXPECTED : reply.error)}</p>`);
   }
 
@@ -755,6 +762,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     drawRule();
     rulesChanged();
     drawActive();
+    drawGuide();
     focus('#route-paused');
   }
 

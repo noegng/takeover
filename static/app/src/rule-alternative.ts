@@ -14,7 +14,6 @@ export type Alternative = {
 const rec = (v: unknown): Record<string, unknown> | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const str = (v: unknown): v is string => typeof v === 'string';
 const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every(str);
-const COUNTS = ['fixes', 'agrees', 'breaks', 'breaks-test'] as const;
 
 /** `report.support`: absent on an older server (none), malformed is null. */
 export function parseSupport(v: unknown): string[] | null {
@@ -27,8 +26,10 @@ export function parseAlternative(v: unknown, rule: { term: string; team: string 
   const r = rec(v);
   const alt = rec(r?.rule);
   const counts = rec(r?.counts);
-  if (!r || !alt || !counts || !str(alt.term) || !str(alt.team) || !str(r.text) || !Number.isInteger(r.measured) || !strs(r.support) || !Array.isArray(r.outside)) return null;
-  if (!COUNTS.every((k) => Number.isInteger(counts[k]))) return null;
+  if (!r || !alt || !counts || !str(alt.term) || !str(alt.team) || !str(r.text)) return null;
+  if (typeof r.measured !== 'number' || !Number.isSafeInteger(r.measured) || !strs(r.support) || !Array.isArray(r.outside)) return null;
+  if (!support.length || !alt.term.trim() || alt.term !== alt.term.trim()) return null;
+  if (counts.fixes !== r.support.length || counts.agrees !== r.outside.length) return null;
   if (alt.team !== rule.team || alt.term === rule.term || counts.breaks !== 0 || counts['breaks-test'] !== 0) return null;
   const kept = r.support;
   if (!support.every((key) => kept.includes(key))) return null;
@@ -38,9 +39,11 @@ export function parseAlternative(v: unknown, rule: { term: string; team: string 
     if (!e || !str(e.key) || !str(e.title) || e.outcome !== 'agrees') return null;
     outside.push({ key: e.key, title: e.title, outcome: 'agrees' });
   }
+  const keys = [...kept, ...outside.map((e) => e.key)];
+  if (keys.length > r.measured || new Set(keys).size !== keys.length || keys.some((key) => !key.trim())) return null;
   return {
-    rule: { term: alt.term, team: alt.team }, text: r.text, measured: r.measured as number,
-    counts: { fixes: counts.fixes as number, agrees: counts.agrees as number, breaks: 0, 'breaks-test': 0 }, support: kept, outside,
+    rule: { term: alt.term, team: alt.team }, text: r.text, measured: r.measured,
+    counts: { fixes: counts.fixes, agrees: counts.agrees, breaks: 0, 'breaks-test': 0 }, support: kept, outside,
   };
 }
 
