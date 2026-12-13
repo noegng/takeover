@@ -4,7 +4,7 @@ How Takeover answers "which decision of your team will this improvement break?",
 
 ## The loop
 
-1. **Read.** The project page lists up to 50 recently updated Jira tickets that have a component, plus any other accessible ticket that already has a saved test. For each, it walks the changelog and rebuilds the title as Jira knew it when the component was last chosen.
+1. **Read.** Takeover scans up to 50 recently updated tickets with a component and checks up to 20 additional accessible tickets with saved tests outside that window. When a ticket has exactly one component, the replay uses that component and reconstructs the title just before the last component change, including a removal. If the component never changed, it uses the title at creation. Tickets with zero or several components are excluded unless they have a shared test. In that case the test supplies the reference team.
 2. **Decide.** A reviewer answers "is Jira right, or should another team own this?". The answer and a reason are stored as one shared test per project and ticket (Forge KVS).
 3. **Suggest.** When two corrections move tickets from the same component to the same new one and their titles share a word, a rule is proposed from a template. The reviewer can edit its keyword or phrase and its destination.
 4. **Measure.** The rule's literal words are applied to the historical titles. Only matching tickets count. For each one the table says whether the rule fixes it, already agrees, changes a decision recorded in Jira, or contradicts a shared test. No model runs.

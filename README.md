@@ -96,8 +96,8 @@ The Kafka exercise inside Jira on that site. B is blocked because it breaks KAFK
 
 ## Limits
 
-- **In Jira, earlier versions only.** Recommendations, pause, roles and the safer option have been seen on the public demo and in local tests, not in Jira. SHOP with tickets has not been replayed on the production install.
-- **Two accounts.** Sharing and roles are tested with simulated users only, never with two real Jira accounts. A shared test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app. Two people saving a correction at the same moment is not handled.
+- **In Jira, earlier versions only.** The public demo includes recommendations, pause and the safer option. The two roles have been tested offline. All four checks inside Jira are still pending. SHOP with tickets has not been replayed on the production install.
+- **Two accounts.** Sharing and roles are tested with simulated users only, never with two real Jira accounts. A shared test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app. A refresh detects a changed ticket before saving an older draft. Two writes arriving at the same instant can still race.
 - **Rovo.** Tested offline only; no live answer exists.
 - **Literal words, routing only.** The rule check matches words in titles, not a model's behaviour. A synthetic seventh ticket shows `transaction` also matching a database deadlock that belongs to Checkout; protecting it blocks the rule.
 - **Small recorded samples.** 49 Kafka cases, one 7B model, temperature 0. The reference is one person's decision (15 accounts made the 49) and can be wrong.

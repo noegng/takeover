@@ -141,16 +141,21 @@ const isSummary = (item) => isField(item, 'summary', 'summary');
 function lastAttribution(summary, histories) {
   const index = histories.findLastIndex((h) => h.items.some((item) => isComponent(item) && isString(item.toString)));
   if (index === -1) return { title: summary, at: null, from: null, to: null };
-  let title = summary;
-  for (let i = histories.length - 1; i >= index; i -= 1) {
-    for (const item of histories[i].items.toReversed()) {
-      if (isSummary(item) && isString(item.fromString)) title = item.fromString;
-    }
-  }
+  const title = titleBefore(summary, histories, index);
   const items = histories[index].items.filter(isComponent);
   const added = items.findLast((item) => isString(item.toString));
   const removed = isString(added.fromString) ? added : items.find((item) => isString(item.fromString) && !isString(item.toString));
   return { title, at: histories[index].created, from: removed?.fromString ?? null, to: added.toString };
+}
+
+/** The title Jira showed just before entry `from`: summary changes from that entry onwards undone, newest first. */
+function titleBefore(summary, histories, from) {
+  let title = summary;
+  const items = histories.slice(from).flatMap((h) => h.items);
+  for (const item of items.toReversed()) {
+    if (isSummary(item) && isString(item.fromString)) title = item.fromString;
+  }
+  return title;
 }
 
 async function projectTeams(request, project) {
@@ -310,22 +315,18 @@ function decisionIssue(body, project) {
   return { key: body.key, summary: f.summary, updated: f.updated, created: f.created, components };
 }
 
-/** The title Jira showed at creation: every recorded summary change undone, newest first. */
-function titleAtCreation(summary, histories) {
-  let title = summary;
-  for (const h of histories.toReversed()) for (const item of h.items.toReversed()) if (isSummary(item) && isString(item.fromString)) title = item.fromString;
-  return title;
-}
-
 /**
- * The routing decision a person recorded in Jira: the last component attribution in the changelog, or the single
- * component set at creation when the changelog never adds one. Several creation components: no single decision.
+ * The routing decision a person recorded in Jira: the component the ticket holds now, set by the last component
+ * change in the changelog (an addition or a removal), else at creation. Several components: no single decision.
  */
 function decisionOf(issue, histories, tested) {
-  const last = lastAttribution(issue.summary, histories);
-  if (last.at !== null) return { key: issue.key, title: last.title, at: last.at, jira: last.to, source: 'change' };
-  const title = titleAtCreation(issue.summary, histories);
-  if (issue.components.length === 1) return { key: issue.key, title, at: issue.created, jira: issue.components[0], source: 'creation' };
+  const index = histories.findLastIndex((h) => h.items.some(isComponent));
+  const changed = index !== -1;
+  const title = titleBefore(issue.summary, histories, changed ? index : 0);
+  if (issue.components.length === 1) {
+    const at = changed ? histories[index].created : issue.created;
+    return { key: issue.key, title, at, jira: issue.components[0], source: changed ? 'change' : 'creation' };
+  }
   // A shared test still needs its title to be measured; Jira holds no single decision for it.
   if (tested) return { key: issue.key, title, at: null, jira: null, source: 'none' };
   return null;

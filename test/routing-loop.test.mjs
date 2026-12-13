@@ -191,6 +191,29 @@ test('routing lists the decisions recorded in Jira for tickets the user can see,
   assert.ok(jira.paths.every((p) => p.startsWith('/rest/api/3/')));
 });
 
+test('the measured decision is the component Jira holds after its last component change, never an undone one', async () => {
+  const issues = {
+    ...corpus(),
+    // Created in Ledger; Payments added by mistake, then removed: Jira holds Ledger.
+    'ABC-11': issue('ABC-11', { summary: 'Ledger sync retry queue', components: ['Ledger'], histories: [
+      entry('2026-03-02T09:00:00.000+0000', [item('components', null, 'Payments')]),
+      entry('2026-03-03T09:00:00.000+0000', [item('components', 'Payments', null)]),
+    ] }),
+    // Created in Ledger, Payments added: Jira holds both, no single decision.
+    'ABC-12': issue('ABC-12', { summary: 'Ledger sync for card refunds', components: ['Ledger', 'Payments'], histories: [
+      entry('2026-03-02T09:00:00.000+0000', [item('components', null, 'Payments')]),
+    ] }),
+  };
+  const { call } = setup({ jira: { issues } });
+  const routing = await call({ op: 'routing' });
+  assert.deepEqual(routing.decisions.filter((x) => x.key === 'ABC-11' || x.key === 'ABC-12').map((x) => [x.key, x.jira, x.at]),
+    [['ABC-11', 'Ledger', '2026-03-03T09:00:00.000+0000']]);
+  assert.equal(routing.excluded, 2, 'ABC-9 and ABC-12 hold two components');
+  const { report } = await call({ op: 'simulate', rule: { term: 'ledger sync', team: 'Ledger' } });
+  assert.equal(report.examples.find((e) => e.key === 'ABC-11').outcome, 'agrees');
+  assert.equal(report.examples.find((e) => e.key === 'ABC-12'), undefined);
+});
+
 test('every Jira path the loop requests passes the Forge adapter allow-list', async () => {
   const { call, jira } = setup({ store: { ...TESTS, 'test:100:ABC-10': t('ABC-10', 'Ledger') } });
   await call({ op: 'routing' });
