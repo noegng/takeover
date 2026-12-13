@@ -22,7 +22,7 @@ const deferred = <T,>() => {
   return { promise, resolve, reject };
 };
 
-function setup(handler: Handler, projectKey = 'KAFKA', loop?: LoopMount, options?: { sample?: boolean }) {
+function setup(handler: Handler, projectKey = 'KAFKA', loop?: LoopMount, options?: { sample?: boolean; publicDemo?: boolean }) {
   const calls: Payload[] = [];
   const invoke = (payload: Payload) => { calls.push(payload); return Promise.resolve(handler(payload)); };
   const listeners: { type: string; fn: (event: Fake) => void }[] = [];
@@ -596,4 +596,34 @@ test('the page states its promise before the walkthrough', () => {
   assert.match(text(sample.host.innerHTML), /ShopFlow sample review Which of your team’s decisions could a new routing rule break\?/);
   const real = setup(() => ({ ok: true, tests: [] }), 'PAY');
   assert.match(text(real.host.innerHTML), /Routing review for PAY Which of your team’s decisions could a new routing rule break\?/);
+});
+
+test('the public demo says on its first screen that it is a Jira Cloud app on Forge, with links to Jira screenshots and replay results', () => {
+  const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: true });
+  const page = text(s.host.innerHTML);
+  assert.match(page, /^ ?Takeover for Jira Cloud · Built on Forge Routing review for SHOP Which of your team’s decisions/);
+  assert.match(page, /ShopFlow demo · Sample tickets · Six fictitious tickets/);
+  assert.match(s.host.innerHTML, /<a [^>]*href="\.\/jira\.html"[^>]*>See it in Jira<\/a>/);
+  assert.match(s.host.innerHTML, /<a [^>]*href="\.\/impact\.html"[^>]*>See replay results<\/a>/);
+});
+
+test('the public demo opens the gallery and the results in a new isolated tab, said in words, so the decisions stay', () => {
+  const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: true });
+  const proof = /<p class="project-proof">(.*?)<\/p>/s.exec(s.host.innerHTML)?.[1] ?? '';
+  const links = [...proof.matchAll(/<a ([^>]*)>/g)].map(([, attrs = '']) => attrs);
+  assert.deepEqual(links.map(attrs => /href="([^"]*)"/.exec(attrs)?.[1]), ['./jira.html', './impact.html']);
+  for (const attrs of links) {
+    assert.match(attrs, /target="_blank"/);
+    assert.match(attrs, /rel="noopener"/);
+    assert.match(attrs, /aria-describedby="pj-proof-note"/);
+  }
+  assert.match(text(proof), /Both open in a new tab, so your decisions stay here\./);
+  assert.match(proof, /id="pj-proof-note"/);
+});
+
+test('inside Jira and in a sample review outside the public demo, the page links to neither the gallery nor the replay results', () => {
+  for (const options of [{ sample: true, publicDemo: false }, { publicDemo: false }]) {
+    const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, options);
+    assert.doesNotMatch(s.host.innerHTML, /jira\.html|impact\.html|Built on Forge/);
+  }
 });

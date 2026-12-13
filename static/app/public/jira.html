@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Takeover in Jira Cloud · screenshots</title>
+<meta name="description" content="Screenshots of Takeover installed as a Jira Cloud app built on Forge, and one labelled local simulation of the current version.">
+<link rel="icon" href="./favicon.svg">
+<style>
+@font-face{font-family:Gochi;src:url('./type/gochi-hand.woff2');font-display:swap}
+@font-face{font-family:DM Mono;src:url('./type/dm-mono.woff2');font-display:swap}
+:root{--paper:#faf6eb;--card:#fffdf6;--ink:#24241f;--muted:#5c5a52;--rule:#d9d2bf;--green:#115b4e;--real:#115b4e;--sim:#8a3b12;--simwash:#fbe9dc;--body:system-ui,sans-serif;--hand:Gochi,cursive;--mono:'DM Mono',ui-monospace,monospace}
+html,body{overflow-x:clip}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.05rem/1.6 var(--body);overflow-wrap:anywhere}
+main{max-width:60rem;margin:auto;padding:1.5rem clamp(1.25rem,5vw,3rem) 4rem}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-bottom:2px solid;padding-bottom:1rem}
+header strong{font:2rem var(--hand)}
+a{color:var(--green);text-underline-offset:.2em}
+header a{display:inline-flex;align-items:center;min-height:44px;font:14px/1.3 var(--mono)}
+a:focus-visible{outline:3px solid var(--green);outline-offset:4px}
+h1{font:clamp(2.4rem,7vw,3.6rem)/1.05 var(--hand);margin:2rem 0 .5rem}
+h2{font-size:1.3rem;line-height:1.25;margin:3rem 0 .25rem}
+.lead{max-width:62ch;margin:.5rem 0 0}
+.platform{margin:2rem 0 0;font:14px/1.4 var(--mono);color:var(--muted)}
+figure{margin:1rem 0 0;padding:1rem;background:var(--card);border:1px solid var(--rule);border-radius:12px}
+figure .shot{display:block;border-radius:6px}
+figure .shot:focus-visible{outline-offset:2px}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
+figure.is-sim{border:2px dashed var(--sim);background:var(--simwash)}
+figure.is-sim .shot{max-width:500px;margin-inline:auto}
+figcaption{margin-top:.75rem;max-width:68ch}
+figcaption p{margin:.4rem 0 0}
+.shot-label{display:inline-block;padding:.15rem .5rem;border-radius:6px;font:600 13px/1.5 var(--mono);color:#fff;background:var(--real)}
+.shot-label.is-sim{background:var(--sim)}
+.note{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);color:var(--muted);font-size:.95rem}
+</style>
+</head>
+<body><main>
+<header><strong>Takeover</strong><a href="./">Back to the ShopFlow demo</a></header>
+<p class="platform">Takeover for Jira Cloud · Built on Forge</p>
+<h1>Takeover inside Jira</h1>
+<p class="lead">Takeover opens as a tab on a Jira project. The first two screenshots come from real Jira Cloud sites on 12&nbsp;December 2026. They show an <strong>earlier version</strong> than the public demo: no recommendations, no pause, no administrator roles. No screenshot of the current version installed in Jira exists yet, so the last image is a local simulation, labelled as such. Select a screenshot to open it at full size.</p>
+
+<h2>Installed on a second Jira site</h2>
+<figure>
+  <a class="shot" href="./jira/second-site-installed.jpg"><img src="./jira/second-site-installed.jpg" width="1400" height="871" alt="Jira project SHOP board with a Takeover tab selected between Kanban board and Calendar. Takeover shows Routing review for SHOP with all counters at zero."></a>
+  <figcaption>
+    <span class="shot-label">Real Jira Cloud · earlier version</span>
+    <p>Production install from the distribution link, on a site without the development badge. Takeover is a project tab next to Calendar and List. The project has no tickets there, so every counter is zero. Jira’s interface is in French.</p>
+  </figcaption>
+</figure>
+
+<h2>A rule blocked by a shared test</h2>
+<figure>
+  <a class="shot" href="./jira/dev-site-retry-blocked.jpg"><img src="./jira/dev-site-retry-blocked.jpg" width="1150" height="761" alt="Takeover tab of the ShopFlow Jira project, marked Dév. The retry rule fixes SHOP-2 and SHOP-3 but contradicts the shared test on SHOP-1, and the panel says Approval is blocked."></a>
+  <figcaption>
+    <span class="shot-label">Real Jira Cloud · earlier version</span>
+    <p>Development install (the “Dév” badge on the tab). The six ShopFlow tickets and their components were read from Jira. The “retry” rule fixes two decisions but contradicts the test saved on SHOP-1, so approval is blocked.</p>
+  </figcaption>
+</figure>
+
+<h2>Current version: administrator rule history</h2>
+<figure class="is-sim">
+  <a class="shot" href="./jira/v3-simulated-rule-history.png"><img src="./jira/v3-simulated-rule-history.png" width="500" height="545" loading="lazy" alt="Local simulation, not Jira: Rule decisions in PAY lists an approved and a rejected rule, each with its date, a pseudonymous member name, its measured counts and the reason given."></a>
+  <figcaption>
+    <span class="shot-label is-sim">Simulation · not Jira</span>
+    <p>Current version, captured on 12&nbsp;December 2026 by the project’s automated browser check. The app’s own server code ran on a local machine against simulated Jira and simulated Forge storage, for a test project named PAY. No Jira site was involved. An administrator rejected one rule and approved another; a second page reloaded and shows both decisions under pseudonymous names.</p>
+  </figcaption>
+</figure>
+
+<p class="note">The public demo uses six fictitious ShopFlow tickets held in your browser tab. It never reads or writes Jira.</p>
+</main></body></html>

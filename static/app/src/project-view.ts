@@ -118,14 +118,19 @@ function offlineView(): string {
 
 const demoBuild = import.meta.env?.MODE === 'demo';
 
-function skeleton(projectKey: string, sample: boolean): string {
+function skeleton(projectKey: string, sample: boolean, publicDemo: boolean): string {
   const key = esc(projectKey);
+  const demo = sample && publicDemo;
   return `<section class="project" aria-labelledby="ws-title">
   <header class="project-head">
-    <h1 id="ws-title" tabindex="-1">${sample && !demoBuild ? 'ShopFlow sample review' : `Routing review for ${key}`}</h1>
+    ${demo ? '<p class="project-platform">Takeover for Jira Cloud · Built on Forge</p>' : ''}
+    <h1 id="ws-title" tabindex="-1">${sample && !publicDemo ? 'ShopFlow sample review' : `Routing review for ${key}`}</h1>
     <p class="project-promise">Which of your team’s decisions could a new routing rule break?</p>
-    ${sample ? `${demoBuild ? `
-    <p><strong>ShopFlow demo · Sample tickets</strong> · Only this tab sees your decisions. Reload to reset ShopFlow.</p>` : ''}
+    ${demo ? `
+    <p><strong>ShopFlow demo · Sample tickets</strong> · Six fictitious tickets, not a Jira site. Only this tab sees your decisions. Reload to reset.</p>
+    <p>The walkthrough below takes you from one decision to a rule your team can trust.</p>
+    <p class="project-proof"><a href="./jira.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See it in Jira</a><a href="./impact.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See replay results</a><span class="project-proof-note" id="pj-proof-note">Both open in a new tab, so your decisions stay here.</span></p>`
+    : sample ? `
     <p>Six fictitious tickets. The walkthrough below takes you from one decision to a rule your team can trust.</p>`
     : `<p>Confirm or correct a ticket’s component. Each choice becomes a shared test. When a pattern repeats, try a rule on past tickets before your team decides.</p>`}
   </header>
@@ -144,9 +149,13 @@ function skeleton(projectKey: string, sample: boolean): string {
 /** Optional supervision loop drawn in its own region; it tells the page when shared tests change, and back. */
 export type LoopMount = (region: HTMLElement, invoke: Invoke, projectKey: string, onChanged: (kind?: 'rules') => void, options?: { sample?: boolean }) => { refresh: () => void };
 
-/** `sample`: the ShopFlow walkthrough copy (always on in the public demo build). */
-export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: string, loop?: LoopMount, options: { sample?: boolean } = {}): void {
+/**
+ * `sample`: the ShopFlow walkthrough copy. `publicDemo`: the public website's framing (Jira Cloud app, links to the
+ * Jira screenshots and the replay results). Both are on in the public demo build.
+ */
+export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: string, loop?: LoopMount, options: { sample?: boolean; publicDemo?: boolean } = {}): void {
   const sample = options.sample ?? demoBuild;
+  const publicDemo = options.publicDemo ?? demoBuild;
   mounts.get(host)?.abort();
   const controller = new AbortController();
   mounts.set(host, controller);
@@ -520,7 +529,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
   }
 
   // ── wiring ───────────────────────────────────────────────────────────────
-  host.innerHTML = skeleton(project, sample);
+  host.innerHTML = skeleton(project, sample, publicDemo);
   drawKeyForm();
   drawTests();
   const loopRegion = loop ? host.querySelector<HTMLElement>('[data-region="loop"]') : null;
