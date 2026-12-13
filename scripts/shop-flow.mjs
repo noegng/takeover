@@ -14,24 +14,51 @@ export async function checkShopFlow(page, capture) {
     await page.click('#lp-save');
     await page.waitForSelector('#lp-save', { hidden: true });
   }
-  for (const term of ['retry', 'transaction']) {
-    await page.click('[data-term="' + term + '"]');
-    await page.click('#lp-measure');
-    await page.waitForSelector('#lp-report');
-    const blocked = await page.$eval('#lp-approve', el => el.getAttribute('aria-disabled') === 'true');
-    assert.equal(blocked, term === 'retry');
-    if (blocked) {
-      // Measure should reveal the verdict before the reviewer scrolls or types.
-      await page.waitForFunction(() => {
-        const verdict = document.querySelector('#lp-report .loop-blockers strong');
-        if (!verdict) return false;
-        const { top, bottom } = verdict.getBoundingClientRect();
-        return top >= 0 && bottom <= innerHeight;
-      }, { timeout: 1500 });
-      if (capture) await capture(page, 'shop-blocked');
-    }
-    assert.match(await page.$eval('#lp-report', el => el.innerText), /fixes 2/i);
-  }
+  const report = () => page.$eval('#lp-report', el => el.innerText);
+  const blocked = () => page.$eval('#lp-approve', el => el.getAttribute('aria-disabled') === 'true');
+  const measured = term => page.waitForFunction(t => document.querySelector('#lp-report .loop-sum')?.innerText.includes('“' + t + '”'), {}, term);
+  const nothingApproved = async () => {
+    assert.equal(await page.$('.loop-history li'), null, 'measuring must approve nothing');
+    assert.equal(await page.$('#lp-decision-done'), null, 'measuring must show no decision notice');
+    assert.equal(await page.$('[data-act="route-pause"]'), null, 'measuring must activate no rule');
+  };
+
+  // Manual measure: "retry" is blocked and offers a safer wording.
+  await page.click('[data-term="retry"]');
+  await page.click('#lp-measure');
+  await measured('retry');
+  assert.equal(await blocked(), true);
+  // Measure should reveal the verdict before the reviewer scrolls or types.
+  await page.waitForFunction(() => {
+    const verdict = document.querySelector('#lp-report .loop-blockers strong');
+    if (!verdict) return false;
+    const { top, bottom } = verdict.getBoundingClientRect();
+    return top >= 0 && bottom <= innerHeight;
+  }, { timeout: 1500 });
+  if (capture) await capture(page, 'shop-blocked');
+  assert.match(await report(), /fixes 2/i);
+  const offer = await page.$eval('#lp-alternative', el => el.innerText);
+  assert.match(offer, /“transaction” → Payments keeps the corrections behind this rule \(SHOP-2, SHOP-3\)/);
+  assert.match(offer, /Other tickets it mentions: SHOP-4 already agrees/);
+  assert.match(offer, /Measuring it approves nothing/);
+  await nothingApproved();
+
+  // The offer's own button measures "transaction": SHOP-2 and SHOP-3 support it, SHOP-4 stays outside the corrections.
+  await page.click('#lp-alternative [data-act="loop-alternative"]');
+  await measured('transaction');
+  assert.equal(await page.$eval('#lp-term', el => el.value), 'transaction');
+  assert.equal(await blocked(), false);
+  const viaOffer = await report();
+  assert.match(viaOffer, /fixes 2/i);
+  assert.match(await page.$eval('#lp-report .loop-support', el => el.innerText), /^Corrections behind this rule: SHOP-2, SHOP-3\. Other tickets it mentions: SHOP-4\.$/);
+  await nothingApproved();
+
+  // Measuring the same words by hand gives the same report.
+  await page.click('[data-term="transaction"]');
+  await page.click('#lp-measure');
+  await measured('transaction');
+  assert.equal(await report(), viaOffer);
+  await nothingApproved();
   await page.type('#lp-decision-reason', 'Keeps receipt emails with Notifications.');
   await page.click('#lp-approve');
   await page.waitForSelector('.loop-history li');

@@ -71,6 +71,8 @@ async function checkProofTabs(browser, page) {
     assert.equal(url, new URL(href, base).href);
     // Puppeteer attaches interception after the popup's first request: load it again, served from dist/public.
     await tab.goto(url);
+    // The last gallery image loads lazily on some versions of Chrome.
+    if (href === './jira.html') await tab.evaluate(() => document.querySelector('main img[loading="lazy"]')?.scrollIntoView());
     await tab.waitForFunction(ready);
     assert.equal(await tab.evaluate(() => window.opener), null);
     await tab.close();
