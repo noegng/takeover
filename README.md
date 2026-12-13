@@ -4,10 +4,11 @@
 
 **Would you approve a rule that fixes two payment tickets but sends a receipt email to the wrong team?** Takeover lets Jira teams save a routing decision as a test. One contradiction blocks approval, even for a project administrator.
 
-- **ShopFlow** (start here). A rule that sends every ticket mentioning `retry` to Payments fixes two payment tickets, but also moves SHOP-1, a duplicate receipt email, away from Notifications. Protect SHOP-1 once and the rule cannot be approved. Takeover then offers a safer word to measure; approve it and Takeover recommends a team for the next ticket, while saved tests still take precedence.
-- **Kafka** (complement). On 49 real Apache Kafka routing decisions, a recorded prompt version B scores 39/49 against 37/49 for version A, yet it breaks KAFKA-21244. Protect that ticket and B is blocked despite its higher score.
+In the ShopFlow browser demo, sending every ticket that mentions `retry` to Payments fixes two mistakes. It also reroutes a duplicate receipt email that belongs to Notifications. Protect that decision once and Takeover blocks the rule.
 
-![Browser demo: the retry rule fixes SHOP-2 and SHOP-3, contradicts the shared test on SHOP-1 and "Approval is blocked"](docs/images/browser-demo-retry-blocked.png)
+![ShopFlow browser demo showing the blocked approval for SHOP-1 and offering to measure transaction instead](docs/images/shopflow-blocked.png)
+
+**The same problem shows up in agent evaluations.** On 49 recorded Apache Kafka decisions, version B scores 39/49 against 37/49 for A, yet it breaks KAFKA-21244.
 
 **[Choose which tickets to protect](https://takeover-shopflow.vercel.app/impact.html#exercise).** Select KAFKA-21298 alone, then add KAFKA-21244. Both versions are now blocked, but three regressions in C still go undetected by those tests.
 
@@ -34,7 +35,7 @@ Two optional extensions:
 
 No model runs during the rule check or the recommendation, and Takeover never writes to Jira. Approving a rule records a decision and turns on read-only recommendations in that project.
 
-![After approval, the demo recommends Payments for "Transaction failed" and lists the active rule with a Pause control](docs/images/routing-advice.png)
+![ShopFlow browser demo recommending Payments for Transaction export fails, with the matching rule and its Pause button](docs/images/shopflow-recommendation.png)
 
 [Mobile view](docs/images/routing-advice-mobile.png) · [How recommendations and conflicts work](docs/ARCHITECTURE.md#recommendations)
 
@@ -84,23 +85,13 @@ In the current version, project administrators approve, reject or pause rules an
 
 ## Screenshots from Jira
 
-The [V4 gallery in this checkout](static/app/public/jira.html) covers the 13 December review. The development site used six real Jira issues created for the demo. Jira is in French and Takeover is in English.
+**Development site · six real Jira issues.** Follow the administrator’s review from the [project overview](static/app/public/jira/v4-01.png) through the [blocked rule](static/app/public/jira/v4-02.png), [safer alternative](static/app/public/jira/v4-03.png), [recommendation](static/app/public/jira/v4-06.png) and [pause in recent activity](static/app/public/jira/v4-08.png).
 
-![The administrator cannot approve retry because SHOP-1 must stay with Notifications](static/app/public/jira/v4-02.png)
+**Production site · empty project.** The Jira tab below offers two ways to start. Try fictional tickets in memory or configure the project’s own components.
 
-The alternative keeps both corrections. SHOP-4 already matched Payments, so it provides no evidence of an additional fix.
+![Takeover in Jira Cloud with the two setup choices visible on the empty SHOP project](static/app/public/jira/v4-10.png)
 
-![Measuring transaction leaves SHOP-4 unchanged](static/app/public/jira/v4-03.png)
-
-After approval, the reviewer tried “Transaction failed” inside Jira.
-
-![The approved rule recommends Payments](static/app/public/jira/v4-06.png)
-
-![Recent activity shows the pause immediately, before reloading](static/app/public/jira/v4-08.png)
-
-Production opened on an empty project. The guided sample uses fictional tickets.
-
-![Production offers sample tickets or project setup](static/app/public/jira/v4-10.png)
+[Screenshot archive](static/app/public/jira/) (V4 files start with `v4-`) · [What each environment demonstrated](docs/VERIFICATION.md#v4-review-13-december)
 
 ## Limits
 
