@@ -23,13 +23,14 @@ function hero(kafka) {
   const b = kafka.candidates.find((c) => c.id === 'B');
   const blocksB = protect.results.find((r) => r.id === 'B').blocked;
   const title = `One test on ${protect.tests[0]} ${blocksB ? 'blocks' : 'does not block'} version B.`;
-  const figure = (name, score, note) => `<div class="figure"><dt>${name}</dt><dd><span class="num">${of(score, kafka.total)}</span> ${note}</dd></div>`;
+  const figure = (name, score, note) => `<div class="figure"><dt>${name}</dt><dd><span class="num">${of(score, kafka.total)}</span> Jira decisions matched, ${note}</dd></div>`;
+  const regressed = (n) => `${n} ${n === 1 ? 'ticket' : 'tickets'} regressed`;
   return `<section class="hero" aria-labelledby="title">
 <h1 id="title">${esc(title).replace(protect.tests[0], `<span class="key">${protect.tests[0]}</span>`)}</h1>
-<p class="lead">Version B scores ${b.after > kafka.active ? 'higher than' : 'no better than'} the live version A, yet it sends ${keys(b.lost)} to the wrong team. A person’s confirmed decision turns that hidden loss into a refusal.</p>
+<p class="lead">Version B scores ${b.after > kafka.active ? 'higher than' : 'no better than'} the recorded baseline A. On ${keys(b.lost)}, B disagrees with the Jira decision that A matched. A shared test can stop that change.</p>
 <dl class="figures">
-${figure('Version A', kafka.active, 'live today')}
-${kafka.candidates.map((c) => figure(`Version ${esc(c.id)}`, c.after, `${signed(c.after - kafka.active)}, ${c.lost.length} broken`)).join('\n')}
+${figure('Version A', kafka.active, 'recorded baseline')}
+${kafka.candidates.map((c) => figure(`Version ${esc(c.id)}`, c.after, `${signed(c.after - kafka.active)} vs A, ${regressed(c.lost.length)}`)).join('\n')}
 </dl>
 <p class="source">${kafka.total} routing decisions recorded in Apache Kafka’s public Jira, answers of <code>${esc(kafka.model)}</code> recorded once and replayed offline. No model runs on this page.</p>
 </section>`;
@@ -45,7 +46,7 @@ ${cell('Broke', keys(c.lost), 'broke')}
 </tr>`);
   return `<section id="compare" aria-labelledby="compare-h">
 <h2 id="compare-h">A, B and C on the same ${kafka.total} decisions</h2>
-<p>Version A matches ${of(kafka.active, kafka.total)} decisions people made in Jira. B and C each add one prompt line.</p>
+<p>Version A matches ${of(kafka.active, kafka.total)} decisions people made in Jira. Compare the tickets that changed when the routing instructions were revised.</p>
 ${table('Versions B and C against version A', ['Version', 'Score', 'Change from A', 'Fixed', 'Broke'], rows)}
 </section>`;
 }
@@ -63,6 +64,7 @@ function verdict(kafka) {
   const [protect, onTarget] = kafka.protection;
   const c = kafka.candidates.find((x) => x.id === 'C');
   const b = kafka.candidates.find((x) => x.id === 'B');
+  const incidentB = onTarget.results.find((r) => r.id === 'B');
   const verb = (p, id) => (p.results.find((r) => r.id === id).blocked ? 'refuses' : 'allows');
   const rows = kafka.protection.flatMap((p) => p.results.map((r) => `<tr data-test="${esc(p.tests[0])}" data-version="${esc(r.id)}">
 <th scope="row">${keys(p.tests)}</th>
@@ -72,9 +74,9 @@ ${cell('Approval', r.blocked ? '<strong class="mark">Blocked</strong>' : 'Allowe
 </tr>`));
   return `<section id="verdict" aria-labelledby="verdict-h">
 <h2 id="verdict-h">Why protecting ${esc(protect.tests[0])} changes the verdict</h2>
-<p>Read as a score, B is ${signed(b.after - kafka.active)}. Once the team confirms ${keys(protect.tests)} as a shared test, the server ${verb(protect, 'B')} B, even with a written reason. A test on ${keys(onTarget.tests)}, the incident, catches ${onTarget.results.reduce((n, r) => n + r.caughtByTests, 0)} regressions and ${verb(onTarget, 'B')} B.</p>
+<p>Version B scores ${signed(b.after - kafka.active)} compared with A. Once the team confirms ${keys(protect.tests)} as a shared test, the server ${verb(protect, 'B')} B, even with a written reason. A test on the original incident ${keys(onTarget.tests)} catches ${of(incidentB.caughtByTests, incidentB.regressions)} ${incidentB.regressions === 1 ? 'regression' : 'regressions'} in B. With that test alone, the server ${verb(onTarget, 'B')} B.</p>
 ${table('Approval of B and C under each shared test', ['Shared test on', 'Version', 'Regressions caught by the test', 'Approval'], rows)}
-<p class="note">A test covers only its own ticket: it catches ${of(protect.results.find((r) => r.id === 'C').caughtByTests, c.lost.length)} of C’s regressions. The replay still lists all ${c.lost.length}.</p>
+<p class="note">For version C, the test on ${keys(protect.tests)} catches ${of(protect.results.find((r) => r.id === 'C').caughtByTests, c.lost.length)} regressions. The full replay lists each affected ticket.</p>
 </section>`;
 }
 
@@ -116,7 +118,7 @@ ${cell('Incident', keys([p.incident]))}
 </tr>`);
   return `<section id="projects" aria-labelledby="projects-h">
 <h2 id="projects-h">The same measure on two other projects</h2>
-<p>Recorded the same way on public Jira projects. Every change also broke tickets.</p>
+<p>Compare the overall score with the number of tickets that regressed in each public Jira project.</p>
 ${table('ReactOS and MariaDB', ['Project', 'Score', 'Fixed', 'Broke', 'Without the incident', 'Incident'], rows)}
 </section>`;
 }
@@ -132,7 +134,7 @@ ${cell('Server', r.approved ? 'Approved' : `<strong class="mark">Refused</strong
   const x = shop.counterExample;
   return `<section id="shopflow" aria-labelledby="shopflow-h">
 <h2 id="shopflow-h">ShopFlow, six fictional tickets</h2>
-<p>The demo’s three shared tests, through the real project resolver. Both rules only fix the corrections they were read from.</p>
+<p>The project resolver checks the sample rules against three shared tests. “Fixed elsewhere” excludes the tickets used to suggest each rule.</p>
 ${table('ShopFlow rules', ['Rule', 'Fixed', 'Fixed elsewhere', 'Against a shared test', 'Server'], rows)}
 <p class="note">Synthetic counter-example ${keys([x.key])}, “${esc(x.title)}” (${esc(x.team)}): “transaction” breaks ${x.unprotected.counts.breaks}. Without a reason the server answers “${esc(x.unprotected.withoutReason)}” Once ${esc(x.key)} is a shared test: “${esc(x.protected.error)}”</p>
 </section>`;

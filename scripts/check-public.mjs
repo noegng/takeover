@@ -77,6 +77,11 @@ async function checkProofTabs(browser, page) {
     if (href === './jira.html') await tab.evaluate(() => document.querySelector('main img[loading="lazy"]')?.scrollIntoView());
     await tab.waitForFunction(ready);
     assert.equal(await tab.evaluate(() => window.opener), null);
+    for (const width of [1440, 390, 320]) {
+      await tab.setViewport({ width, height: 844 });
+      await tab.evaluate(() => document.fonts.ready.then(() => true));
+      assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), href + ' overflows at ' + width);
+    }
     await tab.close();
   }
   assert.equal(page.url(), at);

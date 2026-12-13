@@ -78,6 +78,15 @@ test('non-drift: changing the measure changes the page, so no figure is typed in
   assert.ok(!page.includes('KAFKA-21244</span> blocks'));
 });
 
+test('the hero figures say what they count: Jira decisions matched, change from A and tickets regressed', () => {
+  const { kafka } = impact;
+  const hero = text.slice(0, text.indexOf('routing decisions recorded'));
+  assert.ok(hero.includes(`${kafka.active} of ${kafka.total} Jira decisions matched, recorded baseline`), 'A counts decisions');
+  assert.ok(hero.includes(`39 of 49 Jira decisions matched, +2 vs A, 1 ticket regressed`), 'B');
+  assert.ok(hero.includes(`35 of 49 Jira decisions matched, −2 vs A, 4 tickets regressed`), 'C');
+  assert.doesNotMatch(hero, /broken/);
+});
+
 test('the verdict title follows the protection result instead of assuming it', () => {
   const changed = clone();
   for (const r of changed.kafka.protection[0].results) r.blocked = false;
@@ -112,4 +121,13 @@ test('writeImpactPage writes the rendered page and its body font into the output
 test('npm run build:public generates impact.html after the Vite build', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.match(pkg.scripts['build:public'], /--emptyOutDir && node scripts\/impact-page\.mjs dist\/public$/);
+});
+
+test('the replay describes recorded results and keeps the two versions’ regression counts separate', () => {
+  assert.doesNotMatch(text, /live today|the live version|of \d+ of C’s/i);
+  const changed = clone();
+  for (const r of changed.kafka.protection[1].results) r.caughtByTests = 1;
+  const page = renderImpactPage(changed);
+  assert.doesNotMatch(page, /catches 2 regressions/);
+  assert.match(page, /catches 1 of 1 regression in B/);
 });
