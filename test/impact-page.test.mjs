@@ -48,7 +48,7 @@ test('A, B and C: global and held-out scores, fixes and regressions come from th
 
 test('protecting KAFKA-21244 blocks B and C; a test on the incident blocks neither', () => {
   const [demo, onTarget] = impact.kafka.protection;
-  const section = html.slice(html.indexOf('id="verdict"'), html.indexOf('id="held-out"'));
+  const section = sectionOf('verdict');
   for (const p of [demo, onTarget]) {
     for (const r of p.results) {
       assert.ok(section.includes(`data-test="${p.tests[0]}" data-version="${r.id}"`), `${p.tests[0]} ${r.id}`);
@@ -293,7 +293,8 @@ test('the regressions a shared test misses are explained ticket by ticket, from 
   const [protect] = impact.kafka.protection;
   const section = sectionOf('verdict');
   const check = (page, kafka, data) => {
-    const verdict = page.slice(page.indexOf('<section id="verdict"'), page.indexOf('<section id="held-out"'));
+    const start = page.indexOf('<section id="verdict"');
+    const verdict = page.slice(start, page.indexOf('</section>', start));
     for (const r of protectionOutcome(kafka, kafka.protection[0].tests).results) {
       const start = verdict.indexOf(`data-missed="${r.id}"`);
       if (!r.missed.length) { assert.equal(start, -1, `${r.id} has nothing missed`); continue; }
@@ -321,4 +322,58 @@ test('a ticket missing from the recorded replay stops the build instead of showi
   const changed = clone();
   changed.kafka.candidates[0].lost = ['KAFKA-99999'];
   assert.throws(() => renderImpactPage(changed), /KAFKA-99999/);
+});
+
+// ---- reading order: the answer, then the proof, then the method behind it ----
+
+const closed = (h) => h.replace(/<details\b[^>]*>[\s\S]*?<\/details>/g, ' ');
+const order = ['regressions', 'verdict', 'exercise', 'held-out', 'leaks', 'projects', 'shopflow', 'limits'];
+
+test('sections run from the changed tickets to what stops them, the exercise, the method checks, then the limits', () => {
+  const at = order.map((id) => html.indexOf(`<section id="${id}"`));
+  assert.ok(at.every((i) => i > 0), `every section exists: ${at}`);
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+});
+
+test('a keyboard-reachable contents list after the figures jumps to each part of the page', () => {
+  const nav = html.slice(html.indexOf('<nav class="contents"'), html.indexOf('</nav>', html.indexOf('<nav class="contents"')));
+  assert.match(nav, /aria-label="On this page"/);
+  const links = [...nav.matchAll(/<a href="#([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(links, ['regressions', 'verdict', 'exercise', 'method', 'limits']);
+  for (const id of links) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.ok(html.indexOf('<nav class="contents"') > html.indexOf('<dl class="figures">'));
+  assert.ok(html.indexOf('<nav class="contents"') < html.indexOf('<section id="regressions"'));
+});
+
+test('the opening stays short: a lead under 50 words', () => {
+  const lead = visible(html.slice(html.indexOf('<p class="lead">'), html.indexOf('</p>', html.indexOf('<p class="lead">')))).trim();
+  assert.ok(lead.split(' ').length < 50, `${lead.split(' ').length} words: ${lead}`);
+});
+
+test('proofs stay open: the changed tickets, the exercise, its fallback table and the limits are never folded', () => {
+  for (const id of ['regressions', 'exercise', 'limits']) assert.doesNotMatch(sectionOf(id), /<details/, id);
+  assert.doesNotMatch(html, /<details[^>]* open/, 'folded parts start closed');
+});
+
+test('method details fold natively, each section keeping its finding in view', () => {
+  for (const id of ['verdict', 'held-out', 'shopflow']) {
+    const section = sectionOf(id);
+    assert.match(section, /<details>\s*<summary>[^<]+<\/summary>/, id);
+  }
+  // Held out: both scores readable without opening anything.
+  const held = visible(closed(sectionOf('held-out')));
+  for (const c of impact.kafka.candidates) assert.ok(held.includes(`${c.heldOut.before} → ${c.heldOut.after} of ${c.heldOut.total}`), `${c.id}: ${held}`);
+  // Verdict: the summary of what the test misses stays visible, the ticket-by-ticket list folds.
+  const verdict = visible(closed(sectionOf('verdict')));
+  assert.ok(verdict.includes('The replay reveals 3 more regressions outside that test.'), verdict);
+  for (const key of ['KAFKA-20843', 'KAFKA-20875', 'KAFKA-20876']) assert.ok(!verdict.includes(tickets[key].title), `${key} title not repeated in view`);
+  // ShopFlow: the server outcome of every rule stays visible.
+  const shop = visible(closed(sectionOf('shopflow')));
+  const refused = impact.shop.six.filter((r) => !r.approved).length;
+  assert.ok(shop.includes(`${impact.shop.six.length - refused} approved, ${refused} refused`), shop);
+});
+
+test('the method checks sit under one heading the contents list can reach', () => {
+  const at = html.indexOf('id="method"');
+  assert.ok(at > html.indexOf('<section id="exercise"') && at < html.indexOf('<section id="held-out"'));
 });

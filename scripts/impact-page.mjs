@@ -40,12 +40,19 @@ function hero(kafka) {
   const regressed = (c) => `${c.lost.length} ${plural(c.lost.length, 'ticket', 'tickets')} regressed${c.lost.length ? `: ${keys(c.lost)}` : ''}`;
   return `<section class="hero" aria-labelledby="title">
 <h1 id="title">${esc(question)}</h1>
-<p class="lead">The change can be a routing rule, like the one in the <a href="#shopflow">ShopFlow demo</a>, or a new version of an agent’s routing instructions. Takeover replays it on decisions people already made in Jira and names every ticket it would now route differently. Here, revisions ${and(kafka.candidates.map((c) => esc(c.id)))} of an agent’s instructions against the current version A:</p>
+<p class="lead">A change can be a routing rule, like the <a href="#shopflow">ShopFlow demo</a>, or a new version of an agent’s instructions. Takeover replays it on decisions people made in Jira and names every ticket it would now route differently. Here, ${and(kafka.candidates.map((c) => esc(c.id)))} revise version A:</p>
 <dl class="figures">
 ${figure('Version A', kafka.active, 'recorded baseline')}
 ${kafka.candidates.map((c) => figure(`Version ${esc(c.id)}`, c.after, `${signed(c.after - kafka.active)} vs A, ${regressed(c)}`)).join('\n')}
 </dl>
 <p class="source">${kafka.total} routing decisions recorded in Apache Kafka’s public Jira, answers of <code>${esc(kafka.model)}</code> recorded once and replayed offline. No model runs on this page.</p>
+<nav class="contents" aria-label="On this page"><ol>
+<li><a href="#regressions">Changed tickets</a></li>
+<li><a href="#verdict">What stops a version</a></li>
+<li><a href="#exercise">Try it</a></li>
+<li><a href="#method">How far it holds</a></li>
+<li><a href="#limits">Limits</a></li>
+</ol></nav>
 </section>`;
 }
 
@@ -91,9 +98,10 @@ function missed(kafka, tickets, protect) {
       ? `The test on ${test} blocks ${esc(r.id)}. The replay reveals ${n} more ${plural(n, 'regression', 'regressions')} outside that test.`
       : `${esc(r.id)} passes the test on ${test}. Approval still requires a written reason.`;
     return `<div class="missed" data-missed="${esc(r.id)}">
-<p>In version ${esc(r.id)}, the test on ${test} catches <span class="num">${of(counts.caughtByTests, counts.regressions)}</span> ${plural(counts.regressions, 'regression', 'regressions')}. It does not run on ${plural(n, 'this one', `these ${n}`)}:</p>
+<p>In version ${esc(r.id)}, the test on ${test} catches <span class="num">${of(counts.caughtByTests, counts.regressions)}</span> ${plural(counts.regressions, 'regression', 'regressions')}. ${after}</p>
+<details><summary>The ${plural(n, 'regression', `${n} regressions`)} it does not run on</summary>
 <ul class="facts">${items.join('\n')}</ul>
-<p>${after}</p>
+</details>
 </div>`;
   }).join('\n');
 }
@@ -113,9 +121,12 @@ ${cell('Approval', r.blocked ? '<strong class="mark">Blocked</strong>' : 'Allowe
 </tr>`));
   return `<section id="verdict" aria-labelledby="verdict-h">
 <h2 id="verdict-h">A shared test on <span class="key">${esc(protect.tests[0])}</span> ${esc(outcome)}</h2>
-<p>A shared test confirms one Jira decision. The server refuses a version that routes a protected ticket differently, even with a written reason; other regressions can be approved with one. Once the team confirms ${keys(protect.tests)}, the server ${verb(protect, 'B')} B. A test on the original incident ${keys(onTarget.tests)} catches ${of(incidentB.caughtByTests, incidentB.regressions)} ${incidentB.regressions === 1 ? 'regression' : 'regressions'} in B. With that test alone, the server ${verb(onTarget, 'B')} B.</p>
-${table('Approval of B and C under each shared test', ['Shared test on', 'Version', 'Regressions caught by the test', 'Approval'], rows)}
+<p>A shared test confirms one Jira decision. The server refuses a version that routes a protected ticket differently, even with a written reason; other regressions can be approved with one.</p>
 ${missed(kafka, tickets, protect)}
+<details><summary>Approval under each shared test</summary>
+<p>Once the team confirms ${keys(protect.tests)}, the server ${verb(protect, 'B')} B. A test on the original incident ${keys(onTarget.tests)} catches ${of(incidentB.caughtByTests, incidentB.regressions)} ${incidentB.regressions === 1 ? 'regression' : 'regressions'} in B. With that test alone, the server ${verb(onTarget, 'B')} B.</p>
+${table('Approval of B and C under each shared test', ['Shared test on', 'Version', 'Regressions caught by the test', 'Approval'], rows)}
+</details>
 </section>`;
 }
 
@@ -127,10 +138,13 @@ ${cell('Change', `<span class="num">${signed(h.after - h.before)}</span>`)}
 ${cell('Fixed', keys(h.gained))}
 ${cell('Broke', keys(h.lost), 'broke')}
 </tr>`);
+  const scores = kafka.candidates.map(({ id, heldOut: h }) => `${esc(id)} <span class="num">${h.before} → ${of(h.after, h.total)}</span> (${signed(h.after - h.before)})`);
   return `<section id="held-out" aria-labelledby="held-out-h">
-<h2 id="held-out-h">Without ${esc(kafka.target)}, the incident</h2>
-<p>Each prompt line was written after reading ${keys([kafka.target])}, so scoring it there flatters the change. Without it:</p>
+<h3 id="held-out-h">Without ${esc(kafka.target)}, the incident</h3>
+<p>Each prompt line was written after reading ${keys([kafka.target])}, so scoring it there flatters the change. Without it: ${scores.join(', ')}.</p>
+<details><summary>Tickets fixed and broken without the incident</summary>
 ${table(`Scores without ${kafka.target}`, ['Version', 'Score without the incident', 'Change', 'Fixed', 'Broke'], rows)}
+</details>
 </section>`;
 }
 
@@ -172,7 +186,7 @@ ${results.map((r) => cell(`Version ${r.id}`, `${verdictOf(r)}, detects <span cla
   });
   return `<section id="exercise" aria-labelledby="exercise-h">
 <h2 id="exercise-h">Choose the tickets to protect</h2>
-<p>Each ticket you protect becomes a shared test that confirms its Jira decision. The server blocks a version as soon as it routes one protected ticket differently from Jira; otherwise the version can be approved with a written reason for its regressions. Outcomes come from the recorded replay; no model runs.</p>
+<p>Tick a ticket to make it a shared test. Each outcome comes from the recorded replay; no model runs.</p>
 <form class="exercise" data-exercise hidden>
 <fieldset><legend>Tickets to protect</legend>
 ${boxes.join('\n')}
@@ -190,7 +204,7 @@ ${table('Approval of B and C when one ticket is protected', ['Protected ticket',
 function leaks(kafka) {
   const l = kafka.leakage;
   return `<section id="leaks" aria-labelledby="leaks-h">
-<h2 id="leaks-h">What the model could see</h2>
+<h3 id="leaks-h">What the model could see</h3>
 <ul class="facts">
 <li>Only ${keys(l.inputFields)}, as of 1 ms before each decision: ${of(l.inputAtCutoff, kafka.total)} tickets.</li>
 <li>The reference is the component chosen at the decision. Since then ${l.referenceChangedSince.length} ${plural(l.referenceChangedSince.length, 'ticket', 'tickets')} changed component (${keys(l.referenceChangedSince)}) and ${l.titleEditedSince.length} ${plural(l.titleEditedSince.length, 'title was', 'titles were')} edited.</li>
@@ -210,7 +224,7 @@ ${cell('Incident', keys([p.incident]))}
 </tr>`);
   const names = and(list.map((p) => p.project));
   return `<section id="projects" aria-labelledby="projects-h">
-<h2 id="projects-h">The same measure on ${esc(names)}</h2>
+<h3 id="projects-h">The same measure on ${esc(names)}</h3>
 <p>Compare the overall score with the number of tickets that regressed in each public Jira project.</p>
 ${table(names, ['Project', 'Score', 'Fixed', 'Broke', 'Without the incident', 'Incident'], rows)}
 </section>`;
@@ -225,11 +239,15 @@ ${cell('Against a shared test', `<span class="num">${r.counts['breaks-test']}</s
 ${cell('Server', r.approved ? 'Approved' : `<strong class="mark">Refused</strong>: ${esc(r.error)}`)}
 </tr>`);
   const x = shop.counterExample;
+  const refused = shop.six.filter((r) => !r.approved).length;
   return `<section id="shopflow" aria-labelledby="shopflow-h">
-<h2 id="shopflow-h">ShopFlow, six fictional tickets</h2>
-<p>The project resolver checks the sample rules against three shared tests. “Fixed elsewhere” excludes the tickets used to suggest each rule.</p>
+<h3 id="shopflow-h">ShopFlow, six fictional tickets</h3>
+<p>The project resolver checks the sample rules against three shared tests: ${shop.six.length - refused} approved, ${refused} refused.</p>
+<details><summary>Each ShopFlow rule and a counter-example</summary>
+<p>“Fixed elsewhere” excludes the tickets used to suggest each rule.</p>
 ${table('ShopFlow rules', ['Rule', 'Fixed', 'Fixed elsewhere', 'Against a shared test', 'Server'], rows)}
 <p class="note">Synthetic counter-example ${keys([x.key])}, “${esc(x.title)}” (${esc(x.team)}): “transaction” breaks ${x.unprotected.counts.breaks}. Without a reason the server answers “${esc(x.unprotected.withoutReason)}” With a reason, the server ${x.unprotected.withReason ? 'approves it' : 'still refuses it'}. Once ${esc(x.key)} is a shared test: “${esc(x.protected.error)}”</p>
+</details>
 </section>`;
 }
 
@@ -299,12 +317,12 @@ tbody th{font-weight:600}
 tr:last-child > *{border-bottom:0}
 .mark{background:var(--accent);padding:0 4px;border-radius:4px;font-weight:600}
 .facts{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:12px;max-width:var(--measure)}
-.title{display:block;font-weight:400;color:var(--ink-soft);font-size:15px;max-width:40ch}
+.title{display:block;font-weight:400;color:var(--ink-soft);font-size:15px;max-width:40ch;overflow-wrap:anywhere}
 .lost{font-weight:600;text-decoration:underline 2px;text-underline-offset:4px}
 .gained{color:var(--ink-soft)}
 .comp{white-space:nowrap}
 .missed{margin-top:24px;max-width:var(--measure)}
-.missed .facts{margin-block:12px}
+.missed .facts{margin-block:0}
 .facts li{padding-left:16px;border-left:2px solid var(--line)}
 .exercise{display:grid;grid-template-columns:minmax(0,22rem) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}
 fieldset{margin:0;padding:8px 16px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--cotton);min-width:0}
@@ -319,6 +337,26 @@ legend{padding:0 6px;font-weight:600}
 .version h3{margin:0;font-size:17px}
 .version .state{font-size:19px}
 .version .note{margin-top:4px}
+.contents{margin-top:24px}
+.contents ol{display:flex;flex-wrap:wrap;gap:4px 8px;margin:0;padding:0;list-style:none;counter-reset:part}
+.contents li{counter-increment:part}
+.contents a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:999px;background:var(--cotton);color:var(--ink);text-decoration:none;font-size:15px}
+.contents a::before{content:counter(part);font:13px/1 var(--mono);color:var(--ink-soft)}
+.contents a:hover{border-color:var(--ink)}
+section[id]{scroll-margin-top:16px}
+.part{padding-block:clamp(36px,5vw,64px) 0;border-top:2px solid var(--ink)}
+.part p{margin-top:8px;max-width:var(--measure);color:var(--ink-soft)}
+.part + section{border-top:0}
+section > h3{margin:0 0 8px;font:400 clamp(24px,2.6vw,28px)/1.2 var(--hand)}
+details{margin-top:16px;max-width:100%}
+summary{display:flex;align-items:center;gap:8px;min-height:44px;width:max-content;max-width:100%;cursor:pointer;color:var(--link);text-decoration:underline;text-underline-offset:4px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border:1px solid currentColor;border-radius:6px;font:15px/1 var(--mono);text-decoration:none}
+details[open] > summary::before{content:"−"}
+summary:hover{text-decoration-thickness:2px}
+details > :not(summary){margin-top:12px}
+details > p{max-width:var(--measure)}
+.missed > p{max-width:var(--measure)}
 footer{border-top:1px solid var(--rule);background:var(--cotton)}
 footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;min-height:72px;font-size:15px;color:var(--ink-soft)}
 footer .back{margin-left:0}
@@ -374,8 +412,9 @@ export function renderImpactPage(impact, tickets = recordedTickets()) {
 ${hero(kafka)}
 ${regressions(kafka, tickets)}
 ${verdict(kafka, tickets)}
-${heldOut(kafka)}
 ${exercise(kafka)}
+<div class="part" id="method"><h2>How far the measure holds</h2><p>Checks on the figures above: the incident left out, what the model could see, the same measure on ${esc(and(impact.projects.map((p) => p.project)))}, and the ShopFlow sample.</p></div>
+${heldOut(kafka)}
 ${leaks(kafka)}
 ${projects(impact.projects)}
 ${shopflow(impact.shop)}
