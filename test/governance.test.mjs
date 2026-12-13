@@ -323,3 +323,65 @@ test('pausing writes the activation it re-read, never a stale or foreign record'
   assert.deepEqual(Object.keys(record).sort(), ['actor', 'at', 'id', 'pausedAt', 'pausedBy', 'team', 'term']);
   assert.deepEqual((await admin({ op: 'pauseRule', id })), { ok: false, error: 'This rule is no longer active. Reload to see the current rules.' });
 });
+
+test('CI export is read-only, scoped to the verified project and contains only protected decisions', async () => {
+  const { admin, store, keyRequests } = setup({
+    'test:100:ABC-2': { ...OLD_TEST, key: 'ABC-2', actor: 'Member 123456', team: 'Payments' },
+    'test:100:ABC-1': OLD_TEST,
+    'test:101:OTHER-1': { ...OLD_TEST, key: 'OTHER-1' },
+  });
+  const before = [...store.map];
+  const result = await admin({ op: 'exportTests', project: 'OTHER', tests: [] });
+  assert.deepEqual(result, { ok: true, data: {
+    schema: 'takeover-tests/v1', project: 'ABC',
+    tests: [{ key: 'ABC-1', expected: 'Ledger' }, { key: 'ABC-2', expected: 'Payments' }],
+  } });
+  assert.deepEqual([...store.map], before);
+  assert.deepEqual(keyRequests, []);
+});
+
+test('CI export rechecks administrator rights before reading any tests', async () => {
+  const { admin, member, anonymous, jira, store } = setup({ 'test:100:ABC-1': OLD_TEST });
+  const op = { op: 'exportTests', canManage: true, accountId: ADMIN };
+  assert.equal((await admin(op)).ok, true);
+  jira.state.admins.clear();
+  jira.paths.length = 0;
+  let queried = false;
+  store.query = async () => { queried = true; throw Error('Must not query'); };
+  for (const call of [admin, member, anonymous]) {
+    const result = await call(op);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /project administrator/);
+  }
+  assert.equal(queried, false);
+  assert.ok(!jira.paths.some(p => p.includes('/issue/')));
+});
+
+test('CI export refuses an empty, restricted, stale or malformed suite rather than exporting a subset', async () => {
+  const { admin, jira, store } = setup();
+  const run = () => admin({ op: 'exportTests' });
+  assert.match((await run()).error, /no shared tests/i);
+  store.map.set('test:100:ABC-1', OLD_TEST);
+  store.map.set('test:100:ABC-2', { ...OLD_TEST, key: 'ABC-2' });
+  assert.equal((await run()).ok, true);
+  jira.state.hidden.add('ABC-2');
+  const denied = await run();
+  assert.equal(denied.ok, false);
+  assert.doesNotMatch(stringify(denied), /ABC-|Ledger|Owns sync|SECRET/);
+  jira.state.hidden.clear();
+  for (const team of ['Removed', 'Ledger!', 'Ledger\n', null]) {
+    store.map.set('test:100:ABC-2', { ...OLD_TEST, key: 'ABC-2', team });
+    assert.deepEqual(await run(), denied);
+  }
+  store.query = async () => ({ results: [{ key: 'test:100:ABC-1', value: OLD_TEST }], nextCursor: 'tail' });
+  assert.equal((await run()).ok, false);
+});
+
+test('list exposes current export permissions on initial load and after revocation', async () => {
+  const { admin, member, anonymous, jira } = setup();
+  assert.equal((await admin({ op: 'list' })).canManage, true);
+  assert.equal((await member({ op: 'list' })).canManage, false);
+  assert.equal((await anonymous({ op: 'list' })).canManage, false);
+  jira.state.admins.clear();
+  assert.equal((await admin({ op: 'list' })).canManage, false);
+});

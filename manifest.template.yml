@@ -82,4 +82,11 @@ permissions:
 app:
   runtime:
     name: nodejs24.x
+  storage:
+    entities:
+      # One version per Jira project: governed writes commit only at the version they read (src/kvs-store.mjs).
+      - name: project-fence
+        attributes:
+          version:
+            type: integer
   id: '__FORGE_APP_ID__'

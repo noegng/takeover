@@ -1,6 +1,6 @@
 # Architecture
 
-How Takeover answers "which decision of your team will this improvement break?", and which code does what. The ShopFlow project page asks it of a routing rule; the Kafka exercise asks it of a recorded agent version. For what has been checked on a live Jira site, see [VERIFICATION.md](VERIFICATION.md). The current version (commit `4a8f918`) runs on the public demo and was redeployed to Forge, as reported by the maintainer. Recommendations, pause and roles have not yet been seen inside Jira.
+How Takeover answers "which decision of your team will this improvement break?", and which code does what. The ShopFlow project page asks it of a routing rule; the Kafka exercise asks it of a recorded agent version. For what has been checked on a live Jira site, see [VERIFICATION.md](VERIFICATION.md).
 
 ## The loop
 
@@ -23,13 +23,18 @@ The measurement revision includes active rules, so an intervening change require
 
 ## Governance
 
-On the Jira development site, the same account first used Takeover as a member and then as a project administrator. Jira granted `ADMINISTER_PROJECTS` after the account joined the project’s Administrators role. [The two-account check](SHARING.md) is still pending. The public demo plays a single user who can approve and pause.
+[Two accounts on the Jira development site](SHARING.md) took turns saving a test, approving a rule and checking the effect of a pause. The public demo plays one user with administrator controls.
 
 | Action | Who can do it |
 |---|---|
 | Add a shared test on a ticket that has none, measure a proposed rule | Any user with project access |
 | Approve or reject a rule, pause an active rule | Jira administrator of the project |
 | Replace an existing shared test, retire one on a ticket the administrator can open | Jira administrator of the project |
+| Export all shared tests for CI | Project administrator who can open every tested ticket |
+
+**Export.** The list response supplies the current role for the button. On click, `exportTests` checks the role again and verifies the entire suite against the caller's Jira access and current project components. An unreadable test or incomplete listing stops the export. Only the schema, project key and pairs of ticket keys and expected components enter the file. The [offline check](ROUTING-CHECK.md) compares two independently supplied prediction sets.
+
+**Concurrent writes.** Before validating a save, retirement, decision or pause, Takeover reads a project version. A single KVS transaction writes the change, its audit entry and the next version, conditional on the old version. A conflict triggers a fresh validation, with a bounded number of attempts. Deploy the `project-fence` entity in the manifest with the code. The interleaving tests simulate Forge storage. They do not establish live query consistency or serialize edits made directly in Jira.
 
 The server asks Jira, as the caller, for `ADMINISTER_PROJECTS` on every governed call (`/rest/api/3/mypermissions`). Any unclear answer counts as no.
 

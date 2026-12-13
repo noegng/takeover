@@ -368,7 +368,7 @@ test('list ignores malformed store entries', async () => {
 
 test('list on an empty project returns no tests', async () => {
   const out = await setup().call({ payload: { op: 'list' }, context });
-  assert.deepEqual(out, { ok: true, tests: [] });
+  assert.deepEqual(out, { ok: true, tests: [], canManage: true });
 });
 
 // ---- check ----

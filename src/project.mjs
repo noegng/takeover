@@ -3,8 +3,9 @@
  *
  * Injected, so the module stays testable without the Forge runtime:
  * - `request(path)`: GET on a Jira REST path as the current user, resolving to `{ status, json() }`.
- * - `store`: `get(key)`, `set(key, value)` and `query({ prefix, cursor })` resolving to
- *   `{ results: [{ key, value }], nextCursor? }` (a thin wrapper over `@forge/kvs`).
+ * - `store`: `get(key)`, `query({ prefix, cursor })` resolving to `{ results: [{ key, value }], nextCursor? }`,
+ *   `version(projectId)` and `commit(sets, deletes, { project, version })` (`createKvsStore` over `@forge/kvs`).
+ *   Every save, retireTest, decide and pauseRule reads the version first and commits only at that version.
  *
  * Every call re-checks the project against Jira and every ticket against the user's Jira access,
  * so a stored test is never shown for a ticket the user cannot open. Nothing is written to Jira
@@ -19,6 +20,7 @@
 
 import { conflictingKeys, corrections, currentRules, matchingRules, recurringPatterns, routeTitle, ruleTerm, simulate } from './routing-loop.mjs';
 import { saferAlternative, supportOf } from './rule-alternative.mjs';
+import { guardInProcess, StoreConflict } from './kvs-store.mjs';
 
 const PROJECT_KEY = /^[A-Z][A-Z0-9_]{0,9}$/;
 const ISSUE_NUMBER = /^[1-9]\d{0,9}$/;
@@ -211,7 +213,7 @@ async function inspectView(deps, project, key, cloudId, accountId) {
   return { ...view, canManage: manage };
 }
 
-async function save(deps, project, key, payload, accountId) {
+async function save(deps, project, key, payload, accountId, commit) {
   const team = boundedText(payload.team, MAX_TEAM, 'Team');
   const reason = boundedText(payload.reason, MAX_REASON, 'Reason');
   if (!isString(payload.revision)) throw refuse('Reload the ticket before saving.');
@@ -224,12 +226,12 @@ async function save(deps, project, key, payload, accountId) {
   const at = deps.now().toISOString();
   const actor = await authorOf(deps, project, accountId);
   const test = { key, team, reason, at, actor };
-  await commit(deps.store, [[storeKey(project, key), test], audit(project, { action: 'save', actor, at, detail: TEST_HIDDEN.save }, { key, team })]);
+  await commit([[storeKey(project, key), test], audit(project, { action: 'save', actor, at, detail: TEST_HIDDEN.save }, { key, team })]);
   return inspectView(deps, project, key, undefined, accountId);
 }
 
 /** Removes the test of a ticket the admin can open, at the revision they inspected. Tickets nobody can open stay. */
-async function retireTest(deps, project, key, payload, accountId) {
+async function retireTest(deps, project, key, payload, accountId, commit) {
   await requireAdmin(deps, project, accountId, 'retire a shared test');
   const reason = boundedText(payload.reason, MAX_REASON, 'Reason');
   if (!isString(payload.revision)) throw refuse('Reload the ticket before retiring its test.');
@@ -240,21 +242,28 @@ async function retireTest(deps, project, key, payload, accountId) {
   // The ticket, component and motif stay server-side: the audit shows the component only to readers of the ticket.
   const actor = await authorOf(deps, project, accountId);
   const entry = audit(project, { action: 'retire', actor, at: deps.now().toISOString(), detail: TEST_HIDDEN.retire }, { key, team: test.team, reason });
-  await commit(deps.store, [entry], [storeKey(project, key)]);
+  await commit([entry], [storeKey(project, key)]);
   return { ok: true };
 }
 
 /** Shared tests of this project, split by whether the current user can open their ticket. */
-async function sharedTests(deps, project) {
+async function sharedTests(deps, project, { strict = false } = {}) {
   const prefix = `test:${project.id}:`;
   const candidates = [];
   let cursor;
   for (let page = 0; ; page += 1) {
     if (page === MAX_STORE_PAGES) throw refuse('Too many tests to list.');
-    const { results = [], nextCursor } = (await deps.store.query({ prefix, cursor })) ?? {};
+    const pageData = await deps.store.query({ prefix, cursor });
+    if (strict && !Array.isArray(pageData?.results)) throw refuse(EXPORT_INCOMPLETE);
+    const { results = [], nextCursor } = pageData ?? {};
     for (const { key, value } of results) {
       const ticketKey = key.slice(prefix.length);
-      if (isTest(value, ticketKey) && ticketKey.startsWith(`${project.key}-`)) candidates.push(asTest(value));
+      if (!key.startsWith(prefix) || !isTest(value, ticketKey) || !ticketKey.startsWith(`${project.key}-`)) {
+        if (strict) throw refuse(EXPORT_INCOMPLETE);
+        continue;
+      }
+      if (strict && !ISSUE_NUMBER.test(ticketKey.slice(project.key.length + 1))) throw refuse(EXPORT_INCOMPLETE);
+      candidates.push(asTest(value));
     }
     if (!nextCursor) break;
     cursor = nextCursor;
@@ -265,8 +274,25 @@ async function sharedTests(deps, project) {
   return { visible, hidden: candidates.length - visible.length };
 }
 
-async function list(deps, project) {
-  return { ok: true, tests: (await sharedTests(deps, project)).visible };
+const EXPORT_INCOMPLETE = 'Cannot export all shared tests. Check ticket access and project components.';
+
+async function exportTests(deps, project, accountId) {
+  await requireAdmin(deps, project, accountId, 'export shared tests');
+  const { visible, hidden } = await sharedTests(deps, project, { strict: true });
+  if (hidden) throw refuse(EXPORT_INCOMPLETE);
+  if (!visible.length) throw refuse('There are no shared tests to export.');
+  const teams = new Set(await projectTeams(deps.request, project));
+  const tests = visible.map(({ key, team }) => {
+    if (!teams.has(team) || !team || team !== team.trim() || /[\x00-\x1f]|[.!]$/.test(team)) throw refuse(EXPORT_INCOMPLETE);
+    return { key, expected: team };
+  }).sort((a, b) => a.key.localeCompare(b.key));
+  if (tests.some((t, i) => t.key === tests[i - 1]?.key)) throw refuse(EXPORT_INCOMPLETE);
+  return { ok: true, data: { schema: 'takeover-tests/v1', project: project.key, tests } };
+}
+
+async function list(deps, project, accountId) {
+  const [{ visible }, manage] = await Promise.all([sharedTests(deps, project), canManage(deps, project, accountId)]);
+  return { ok: true, tests: visible, canManage: manage };
 }
 
 /** Where a title goes for this project: the issue's test, else the active rules (see `routeTitle`). */
@@ -428,11 +454,26 @@ async function auditTrail(deps, project) {
   });
 }
 
-/** Writes and deletes together when the store offers a transaction (Forge KVS); in-memory stores apply them in order. */
-async function commit(store, sets, deletes = []) {
-  if (store.commit) return store.commit(sets, deletes);
-  for (const [key, value] of sets) await store.set(key, value);
-  for (const key of deletes) await store.delete(key);
+// ---- governed writes: validated and committed against one project version (see kvs-store.mjs) ----
+
+const MAX_ATTEMPTS = 3;
+const BUSY = 'Another change was saved at the same time. Reload and try again.';
+
+/**
+ * Runs `write(commit)` from a fresh project version, read before anything the write validates. `commit(sets, deletes)`
+ * lands only if no other governed write of the project landed since; otherwise the whole write runs again from a new
+ * version, so it revalidates what changed (a stale revision is then refused with its own message).
+ */
+async function governed(deps, project, write) {
+  for (let attempt = 1; ; attempt += 1) {
+    const version = await deps.store.version(project.id);
+    try {
+      return await write((sets, deletes = []) => deps.store.commit(sets, deletes, { project: project.id, version }));
+    } catch (error) {
+      if (!(error instanceof StoreConflict)) throw error;
+      if (attempt === MAX_ATTEMPTS) throw refuse(BUSY);
+    }
+  }
 }
 
 const ruleDetail = (rule) => `"${rule.term}" → ${rule.team}`;
@@ -458,7 +499,7 @@ async function activations(deps, project) {
 
 const activeRules = async (deps, project) => currentRules(await activations(deps, project));
 
-async function pauseRule(deps, project, payload, accountId) {
+async function pauseRule(deps, project, payload, accountId, commit) {
   await requireAdmin(deps, project, accountId, 'pause a rule');
   const id = isString(payload.id) && RULE_ID.test(payload.id) ? payload.id : null;
   const rule = id === null ? undefined : (await activeRules(deps, project)).find((r) => r.id === id);
@@ -469,7 +510,7 @@ async function pauseRule(deps, project, payload, accountId) {
   const at = deps.now().toISOString();
   const kept = { term: record.term, team: record.team, at: record.at, id, ...(isString(record.actor) ? { actor: record.actor } : {}) };
   const actor = await authorOf(deps, project, accountId);
-  await commit(deps.store, [
+  await commit([
     [`${rulePrefix(project)}${id}`, { ...kept, pausedAt: at, pausedBy: actor }],
     audit(project, { action: 'pause', actor, at, detail: ruleDetail(rule) }),
   ]);
@@ -527,7 +568,7 @@ async function measure(deps, project, payload) {
   return { ok: true, ...await evaluateRule(deps, project, payload) };
 }
 
-async function decide(deps, project, payload, accountId) {
+async function decide(deps, project, payload, accountId, commit) {
   await requireAdmin(deps, project, accountId, 'approve or reject a rule');
   if (payload.choice !== 'approve' && payload.choice !== 'reject') throw refuse('Choose approve or reject.');
   const reason = isString(payload.reason) ? payload.reason.trim() : '';
@@ -550,41 +591,47 @@ async function decide(deps, project, payload, accountId) {
     const id = await revision([project.id, report.rule, at, measured]);
     writes.push([`${rulePrefix(project)}${id}`, { ...report.rule, at, id, actor }]);
   }
-  await commit(deps.store, writes);
+  await commit(writes);
   return { ok: true, decision: entry, history: await ruleHistory(deps, project), activeRules: await activeRules(deps, project) };
 }
 
 const WRITES = ['save', 'decide', 'pauseRule', 'retireTest'];
-const OPS = ['inspect', 'list', 'check', 'routing', 'simulate', 'suggest', ...WRITES];
+const OPS = ['inspect', 'list', 'exportTests', 'check', 'routing', 'simulate', 'suggest', ...WRITES];
 
 async function run(deps, payload, context) {
   if (!isObject(payload) || !OPS.includes(payload.op)) throw refuse('Unknown request.');
   const project = await verifyProject(deps.request, context);
   const accountId = accountOf(context);
   if (WRITES.includes(payload.op) && accountId === null) throw refuse('Takeover could not confirm who you are. Reload the page.');
-  if (payload.op === 'list') return list(deps, project);
+  if (payload.op === 'exportTests') return exportTests(deps, project, accountId);
+  if (payload.op === 'list') return list(deps, project, accountId);
   if (payload.op === 'routing') return routing(deps, project, accountId);
   if (payload.op === 'simulate') return measure(deps, project, payload);
-  if (payload.op === 'decide') return decide(deps, project, payload, accountId);
+  if (payload.op === 'decide') return governed(deps, project, (commit) => decide(deps, project, payload, accountId, commit));
   if (payload.op === 'suggest') return suggest(deps, project, payload);
-  if (payload.op === 'pauseRule') return pauseRule(deps, project, payload, accountId);
+  if (payload.op === 'pauseRule') return governed(deps, project, (commit) => pauseRule(deps, project, payload, accountId, commit));
   const key = issueKey(project, payload.key);
   if (payload.op === 'inspect') return inspectView(deps, project, key, context.cloudId, accountId);
-  if (payload.op === 'save') return save(deps, project, key, payload, accountId);
-  if (payload.op === 'retireTest') return retireTest(deps, project, key, payload, accountId);
+  if (payload.op === 'save') return governed(deps, project, (commit) => save(deps, project, key, payload, accountId, commit));
+  if (payload.op === 'retireTest') return governed(deps, project, (commit) => retireTest(deps, project, key, payload, accountId, commit));
   return check(deps, project, key, payload);
 }
 
 /**
  * @param {{ request: (path: string) => Promise<{status: number, json(): Promise<unknown>}>,
- *   store: { get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void>, delete(key: string): Promise<void>,
+ *   store: { get(key: string): Promise<unknown>,
  *     query(q: {prefix: string, cursor?: string}): Promise<{results: {key: string, value: unknown}[], nextCursor?: string}>,
- *     commit?(sets: [string, unknown][], deletes: string[]): Promise<void> },
+ *     version(projectId: string): Promise<number>,
+ *     commit(sets: [string, unknown][], deletes: string[], guard: {project: string, version: number}): Promise<void> },
+ *   `commit` rejects with `StoreConflict` when the project left `guard.version`; nothing is written then.
+ *   A store with only `get`, `query`, `set`, `delete` (and optionally `commit(sets, deletes)`) is accepted for offline
+ *   use and guarded within the process (`guardInProcess`).
  *   now?: () => Date, pseudonymKey?: (projectId: string) => Promise<string> }} deps
  * `pseudonymKey` returns the project's secret for author names; the default fixed key is for tests only.
  */
 export function createProject({ request, store, graph, now = () => new Date(), pseudonymKey = async () => 'unkeyed' }) {
-  const deps = { request, store, graph, now, pseudonymKey };
+  // Forge passes `createKvsStore`; an in-memory store without `version` is guarded within this process only.
+  const deps = { request, store: typeof store.version === 'function' ? store : guardInProcess(store), graph, now, pseudonymKey };
   return async ({ payload, context } = {}) => {
     try {
       return await run(deps, payload, context);
