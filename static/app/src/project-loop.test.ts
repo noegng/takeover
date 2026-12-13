@@ -59,8 +59,12 @@ function backend(options: { components?: string[]; rules?: Active[]; admin?: boo
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/\s+/g, ' ');
 
 
-function mount(invoke: (p: Payload) => Promise<unknown>, options?: { sample?: boolean }) {
-  const calls: Payload[] = [];
+/** The invoke a mount passed to the page, with what it recorded. */
+type Connection = { calls: Payload[]; pending: Set<Promise<unknown>>; tracked: (p: Payload) => Promise<unknown> };
+
+/** `again`: mount a second time on the same invoke, as the app does after leaving the page and coming back. */
+function mount(invoke: (p: Payload) => Promise<unknown>, options?: { sample?: boolean; again?: Connection }) {
+  const calls: Payload[] = options?.again?.calls ?? [];
   const listeners: { type: string; fn: (e: Fake) => void }[] = [];
   const focused: string[] = [];
   const parts = new Map<string, string>();
@@ -84,13 +88,13 @@ function mount(invoke: (p: Payload) => Promise<unknown>, options?: { sample?: bo
   };
   let changed = 0;
   // Wait for the actual resolver, including Web Crypto and any follow-up checks.
-  const pending = new Set<Promise<unknown>>();
-  const tracked = (p: Payload) => {
+  const pending = options?.again?.pending ?? new Set<Promise<unknown>>();
+  const tracked = options?.again?.tracked ?? ((p: Payload) => {
     calls.push(p);
     const task = invoke(p);
     pending.add(task);
     return task.finally(() => pending.delete(task));
-  };
+  });
   async function settle() {
     do {
       await Promise.allSettled([...pending]);
@@ -99,11 +103,12 @@ function mount(invoke: (p: Payload) => Promise<unknown>, options?: { sample?: bo
   }
   mountLoop(region as unknown as HTMLElement, tracked, 'ABC', () => { changed += 1; }, options);
   return {
-    calls, focused, settle, changed: () => changed,
+    calls, pending, tracked, focused, settle, changed: () => changed,
     html: () => region.innerHTML,
     read: () => text(region.innerHTML),
     click: (act: string, data: Record<string, string> = {}) => fire({ type: 'click', target: el(['[data-act]'], { dataset: { act, ...data } }) }),
     type: (name: string, value: string) => fire({ type: 'input', target: el([], { name, value }) }),
+    toggle: (open: boolean) => fire({ type: 'toggle', target: el(['details.loop-activity'], { open }) }),
     submit: (form: string) => fire({ type: 'submit', target: el(['form[data-form]'], { dataset: { form } }), preventDefault: () => {} }),
   };
 }
@@ -450,7 +455,8 @@ test('pausing asks first, then stops the rule and offers the way back through a 
   assert.match(ui.read(), /Active rules changed\. Suggest again to see the current answer\./);
   assert.deepEqual(ui.calls.filter((c) => c.op === 'pauseRule'), [{ op: 'pauseRule', id: '77777777777777777777777777777777' }]);
   assert.match(ui.read(), /Paused “ledger sync” → Ledger\. It recommends nothing now\. To bring it back, measure it again and approve it\./);
-  assert.match(ui.read(), /No rule is active yet/);
+  assert.match(ui.read(), /No rule is active\. A project administrator/, 'after a pause, no “yet”');
+  assert.doesNotMatch(ui.read(), /No rule is active yet/);
   assert.deepEqual((await api.call({ op: 'routing' })).activeRules, []);
 
   ui.click('route-remeasure');
@@ -559,7 +565,7 @@ test('a save says it worked first, and a blocked line names the old destination 
   assert.match(ui.html(), /class="loop-check is-saved"/);
 });
 
-const { shopProject } = (await import(new URL('../scripts/shop.mjs', import.meta.url).href)) as { shopProject: (csv: string) => (p: Payload) => Promise<unknown> };
+import { shopProject, shopSite } from '../scripts/shop.mjs';
 const { readFile } = await import('node:fs/promises');
 const SHOP_CSV = await readFile(new URL('../fixtures/shop-demo.csv', import.meta.url), 'utf8');
 const guideStep = (ui: ReturnType<typeof mount>) => /<li class="loop-guide-step is-current" aria-current="step">([\s\S]*?)<\/li>/.exec(ui.html())?.[1] ?? '';
@@ -672,7 +678,10 @@ test('a malformed activity list or permission flag is never shown as data', asyn
 // ── JURY-V3: a safer alternative offered with a risky measure, measured on request, never approved for the person ──
 
 async function shopWithTests() {
-  const call = shopProject(SHOP_CSV) as (p: Payload) => Promise<Record<string, unknown>>;
+  // The approval, pause and replacement must have distinct times even on a fast test runner.
+  let clock = Date.UTC(2026, 11, 13, 12);
+  const site = shopSite(SHOP_CSV, { now: () => new Date(clock += 1000) });
+  const call = site.session('shopflow-demo-admin', { admin: true }) as (p: Payload) => Promise<Record<string, unknown>>;
   for (const [key, team] of [['SHOP-1', 'Notifications'], ['SHOP-2', 'Payments'], ['SHOP-3', 'Payments']] as const) {
     const { decisions } = await call({ op: 'routing' }) as { decisions: { key: string; revision: string }[] };
     await call({ op: 'save', key, team, reason: 'Team decision.', revision: decisions.find((x) => x.key === key)!.revision });
@@ -942,4 +951,154 @@ test('a pause that worked stays reported as done when the refresh after it fails
   assert.match(ui.read(), /Decisions could not be refreshed: Jira did not answer\./);
   assert.doesNotMatch(ui.read(), /The rule was not paused/);
   assert.equal(ui.focused.at(-1), '#route-paused');
+});
+
+// ── VALIDATION-JIRA-V4: N1, N2, N5, N7, N8, N10, N13 ────────────────────────────────────────────────────────────────
+
+/** Measures with the guide, approves “transaction”, then pauses it: the state N1 was found in. */
+async function shopPaused(ui: ReturnType<typeof mount>) {
+  for (const term of ['retry', 'transaction']) {
+    ui.click('loop-term', { term });
+    ui.submit('loop-rule');
+    await ui.settle();
+  }
+  ui.click('loop-decide', { choice: 'approve' });
+  await ui.settle();
+  const id = /data-act="route-pause" data-id="([^"]+)"/.exec(ui.html())?.[1] ?? '';
+  ui.click('route-pause', { id });
+  ui.click('route-pause-confirm');
+  await ui.settle();
+}
+
+test('N1: coming back to the sample keeps the walkthrough step and the proposed rule; a new sample starts at “retry”', async () => {
+  const call = await shopWithTests();
+  const ui = mount(call, { sample: true });
+  await ui.settle();
+  await shopPaused(ui);
+  assert.match(text(guideStep(ui)), /4 Measure “transaction” and approve it/);
+
+  const back = mount(call, { sample: true, again: ui });
+  await back.settle();
+  assert.match(text(guideStep(back)), /4 Measure “transaction” and approve it/, 'the measure of “retry” is remembered for this sample');
+  assert.match(back.html(), /class="loop-guide-step is-done"><span class="loop-guide-n">3</);
+  assert.match(back.html(), /name="loop-term" value="transaction"/, 'the draft is the one the person left');
+  assert.match(back.read(), /Paused "transaction" → Payments/, 'tests and activity come from the same sample');
+  assert.equal(back.calls.filter((c) => c.op === 'decide').length, 1, 'remounting writes nothing');
+
+  const fresh = mount(await shopWithTests(), { sample: true });
+  await fresh.settle();
+  assert.match(text(guideStep(fresh)), /3 Measure “retry”/, 'a new sample keeps the initial retry scenario');
+  assert.match(fresh.html(), /name="loop-term" value="retry"/);
+});
+
+test('N2: a reload does not propose a rule the team rejected, and a rejected draft says when it was rejected', async () => {
+  const call = await shopWithTests();
+  const ui = mount(call);
+  await ui.settle();
+  assert.match(ui.html(), /name="loop-term" value="retry"/, 'first proposal unchanged');
+  assert.doesNotMatch(ui.read(), /was rejected/);
+  ui.submit('loop-rule');
+  await ui.settle();
+  ui.type('loop-decision-reason', 'Too broad: SHOP-1 is a receipt retry.');
+  ui.click('loop-decide', { choice: 'reject' });
+  await ui.settle();
+  assert.match(ui.read(), /“retry” → Payments was rejected on \d{1,2} \w{3} \d{4}/);
+
+  const reload = mount(call);
+  await reload.settle();
+  assert.match(reload.html(), /name="loop-term" value="transaction"/, 'the next word of the pattern is proposed');
+  assert.doesNotMatch(reload.read(), /was rejected/);
+  reload.click('loop-term', { term: 'retry' });
+  assert.match(reload.read(), /“retry” → Payments was rejected on \d{1,2} \w{3} \d{4} ?\. You can still measure it again\./, 'chosen by hand, it is allowed and named');
+  assert.equal(reload.calls.filter((c) => c.op !== 'routing').length, 0, 'proposing writes nothing');
+});
+
+const historyItems = (ui: ReturnType<typeof mount>) => [...ui.html().matchAll(/<section class="loop-history"[\s\S]*?<\/section>/g)].map((m) => text(m[0]))[0] ?? '';
+
+test('N5: each approval in the history says whether it is active, paused, replaced, or only not active', async () => {
+  const call = await shopWithTests();
+  const ui = mount(call);
+  await ui.settle();
+  await shopPaused(ui);
+  ui.click('loop-term', { term: 'transaction' });
+  ui.submit('loop-rule');
+  await ui.settle();
+  ui.click('loop-decide', { choice: 'approve' });
+  await ui.settle();
+  ui.click('loop-term', { term: 'transaction' });
+  ui.submit('loop-rule');
+  await ui.settle();
+  ui.click('loop-decide', { choice: 'approve' });
+  await ui.settle();
+  const STATUS = /Approved · [^·]+ · by Member [0-9a-f]{6} · (Active now|Paused [^·]+? UTC|Replaced by a later approval|Not active now) Route/g;
+  const statuses = [...historyItems(ui).matchAll(STATUS)].map((m) => m[1]!);
+  assert.equal(statuses.length, 3);
+  assert.equal(statuses[0], 'Active now');
+  assert.equal(statuses[1], 'Replaced by a later approval', 'approved again with no pause in between');
+  assert.match(statuses[2]!, /^Paused \d{1,2} \w{3} \d{4}, \d{2}:\d{2} UTC$/, 'a pause recorded after this approval');
+
+  // Without the activity list, a pause cannot be proven: the line stays neutral.
+  const blind = mount(async (p) => { const r = await call(p) as Record<string, unknown>; return p.op === 'routing' ? { ...r, audit: [] } : r; });
+  await blind.settle();
+  const id = /data-act="route-pause" data-id="([^"]+)"/.exec(blind.html())?.[1] ?? '';
+  blind.click('route-pause', { id });
+  blind.click('route-pause-confirm');
+  await blind.settle();
+  const after = [...historyItems(blind).matchAll(STATUS)].map((m) => m[1]);
+  assert.deepEqual(after, ['Not active now', 'Replaced by a later approval', 'Replaced by a later approval'], 'a later approval is proof; a pause is not guessed');
+  assert.doesNotMatch(historyItems(blind), /Rejected · [^·]+ · by Member [0-9a-f]{6} · (Active|Paused|Replaced|Not active)/, 'a rejection carries no status');
+});
+
+test('N7: before any approval the empty list says “yet”', async () => {
+  const ui = mount(backend().call);
+  await ui.settle();
+  assert.match(ui.read(), /No rule is active yet\. A project administrator/);
+});
+
+test('N8: activity shows the time, and stays open after an action once the person opened it', async () => {
+  const ui = mount(await shopWithTests());
+  await ui.settle();
+  assert.match(ui.read(), /Saved Test → Payments · Member [0-9a-f]{6} · \d{1,2} \w{3} \d{4}, \d{2}:\d{2} UTC/);
+  assert.match(ui.html(), /<details class="loop-activity">/, 'folded by default');
+  ui.toggle(true);
+  await shopPaused(ui);
+  assert.match(ui.html(), /<details class="loop-activity" open>/);
+  ui.toggle(false);
+  ui.click('loop-refresh');
+  await ui.settle();
+  assert.match(ui.html(), /<details class="loop-activity">/);
+});
+
+test('N10: in the sample, the “Saved” card leaves once the next step measures', async () => {
+  const ui = mount(await shopWithTests(), { sample: true });
+  await ui.settle();
+  ui.click('loop-filter', { filter: 'all' });
+  ui.click('loop-correct', { key: 'SHOP-4' });
+  ui.type('loop-team', 'Payments');
+  ui.type('loop-reason', 'Payments owns exports.');
+  ui.submit('loop-save');
+  await ui.settle();
+  assert.match(ui.read(), /Saved\. SHOP-4 now belongs to Payments/);
+  ui.click('guide-next', { run: 'measure' });
+  await ui.settle();
+  assert.match(ui.read(), /Approval is blocked/);
+  assert.doesNotMatch(ui.read(), /Saved\. SHOP-4/);
+});
+
+test('N13: an empty reason marks the field invalid and points it at the message', async () => {
+  const ui = mount(backend().call);
+  await ui.settle();
+  ui.click('loop-correct', { key: 'ABC-1' });
+  ui.submit('loop-save');
+  await ui.settle();
+  assert.match(ui.read(), /Choose a component first/);
+  assert.doesNotMatch(ui.html(), /<textarea[^>]*aria-invalid/);
+  ui.type('loop-team', 'Ledger');
+  ui.submit('loop-save');
+  await ui.settle();
+  assert.match(ui.html(), /<textarea id="lp-reason" name="loop-reason"[^>]* aria-invalid="true" aria-describedby="lp-row-msg"/);
+  ui.type('loop-reason', 'Ledger owns the sync job');
+  ui.submit('loop-save');
+  await ui.settle();
+  assert.doesNotMatch(ui.html(), /aria-invalid/);
 });

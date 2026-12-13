@@ -20,7 +20,7 @@
 .loop-intro > p { max-width: 80ch; font-size: var(--text-sm); line-height: 1.55; color: var(--color-ink-2); }
 .loop-intro > .loop-scope { color: var(--color-muted); }
 
-.loop-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 480px); gap: var(--space-xl); align-items: start; }
+.loop-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(400px, 36vw, 620px); gap: var(--space-xl); align-items: start; }
 .loop-grid > div:empty { display: none; }
 .loop-list ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-md); margin: 0; padding: 0; list-style: none; }
 .loop-row { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; padding: var(--space-md) var(--space-lg) var(--space-lg); background: var(--color-cotton); border: 1px solid var(--color-rule-2); border-radius: 12px; }
@@ -47,10 +47,13 @@
 .loop-check .is-pass strong { color: var(--color-fixed); }
 
 .loop-rule blockquote { margin: var(--space-sm) 0 0; padding: var(--space-sm) var(--space-md); border-left: 4px solid var(--taste-ink); background: var(--wash); font: 600 var(--text-md)/1.4 var(--font-body); color: var(--color-ink); overflow-wrap: anywhere; }
-.loop-rule > p { margin: var(--space-xs) 0 0; font-size: var(--text-sm); line-height: 1.5; }
+.loop-rule > p, .loop-rule > [data-loop="preview"] > p { margin: var(--space-xs) 0 0; font-size: var(--text-sm); line-height: 1.5; }
 .loop-rule h2:focus { outline: none; }
-/* The rule and the title try share the sticky side column; it scrolls on its own when both are taller than the screen. */
-.loop-side { display: grid; gap: var(--space-md); position: sticky; top: var(--space-lg); max-height: calc(100dvh - 2 * var(--space-lg)); overflow: auto; }
+/* The rule and the title try share the side column. It reads in the page's own scroll; only a tall window pins it, and then it scrolls on its own if still taller than the screen (VALIDATION-JIRA-V4 N6). */
+.loop-side { display: grid; gap: var(--space-md); min-width: 0; }
+@media (min-width: 1101px) and (min-height: 900px) {
+  .loop-side { position: sticky; top: var(--space-lg); max-height: calc(100dvh - 2 * var(--space-lg)); overflow: auto; }
+}
 .loop-rule h2 { font-size: 30px; }
 .loop-rule form > label, .loop-choices legend { margin-top: var(--space-md); }
 .loop-rule input[type="text"] { display: block; width: 100%; margin-top: var(--space-2xs); padding: 0 var(--space-sm); }
@@ -92,7 +95,6 @@
 
 @media (max-width: 1100px) {
   .loop-grid { grid-template-columns: minmax(0, 1fr); }
-  .loop-side { position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 640px) {
   .loop-bar { padding-block: var(--space-md); }

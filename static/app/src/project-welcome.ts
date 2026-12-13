@@ -60,7 +60,9 @@ export function mountProjectEntry(host: HTMLElement, invoke: Invoke, projectKey:
   const setupView = () => {
     const components = teams.length
       ? `<p class="onboard-done"><strong>Done.</strong> ${key} already has ${teams.length} component${teams.length === 1 ? '' : 's'}: ${teams.map(esc).join(', ')}.</p>`
-      : `<p>In ${key}, open Project settings › Components and add one per team that owns work, for example Checkout or Payments. Jira components require a company-managed space. If this space is team-managed, try the sample or switch spaces.</p>`;
+      : `<p>In ${key}, open Project settings, then Components, and add one per team that owns work, for example Checkout or Payments.</p>
+      <p>Jira menu names follow your Jira language and version. In a French Jira, Project settings reads “Paramètres de l'espace”; look for the settings of this space, then its components page.</p>
+      <p>Jira components require a company-managed space. If this space is team-managed, try the sample or switch spaces.</p>`;
     return `<section class="onboard" aria-labelledby="wl-setup-title">
   <header class="onboard-head">
     <h1 id="wl-setup-title" tabindex="-1">Set up ${key}</h1>

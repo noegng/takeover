@@ -20,7 +20,7 @@ type Rule = { term: string; team: string };
 type Example = { key: string; title: string; jira: string | null; reference: string; source: 'test' | 'jira'; outcome: Outcome };
 type Counts = Record<Outcome, number>;
 type Report = { rule: Rule; text: string; measured: number; scanned: number; truncated: boolean; examples: Example[]; counts: Counts; unmeasuredTests: string[]; conflictingKeys: string[]; blockers: string[]; support: string[]; alternative: Alternative | null };
-type RuleDecision = { choice: 'approve' | 'reject'; text: string; reason: string; at: string; counts: Counts; measured: number; actor?: string };
+type RuleDecision = { choice: 'approve' | 'reject'; rule?: Rule; text: string; reason: string; at: string; counts: Counts; measured: number; actor?: string };
 type Routing = { teams: string[]; scanned: number; limit: number; truncated: boolean; excluded: number; decisions: Decision[]; patterns: Pattern[]; history: RuleDecision[]; canManage: boolean };
 type Action = 'approve' | 'reject' | 'pause' | 'retire' | 'save';
 type Activity = { action: Action; actor: string; at: string; detail: string };
@@ -54,6 +54,16 @@ function day(iso: string | null): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
+
+/** Day and UTC time: several decisions on one day stay distinct. */
+function moment(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? esc(iso) : `${day(iso)}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' })} UTC`;
+}
+/** The server's activity wording for a rule (`ruleDetail` in src/project.mjs). */
+const ruleDetail = (r: Rule) => `"${r.term}" → ${r.team}`;
+const reasonRequired = 'Write the reason. Your team will read it.';
+const sameRule = (a: Rule | undefined, b: Rule) => a !== undefined && a.term === b.term && a.team === b.team;
 
 // ── replies: parsed strictly, so a malformed answer never renders as data ──────────────────────────────────────
 function parseTest(v: unknown): SharedTest | null {
@@ -104,7 +114,10 @@ function parseRouting(body: Record<string, unknown>): Routing | null {
     const counts = parseCounts(r?.counts);
     const by = optionalActor(r?.actor);
     if (!r || !by || (r.choice !== 'approve' && r.choice !== 'reject') || !str(r.text) || !str(r.reason) || !str(r.at) || !counts || !Number.isInteger(r.measured)) return null;
-    hs.push({ choice: r.choice, text: r.text, reason: r.reason, at: r.at, counts, measured: r.measured as number, ...by });
+    // `rule` names what was decided; an entry without a readable one simply gets no status.
+    const rule = rec(r.rule);
+    const decided = rule && str(rule.term) && str(rule.team) ? { rule: { term: rule.term, team: rule.team } } : {};
+    hs.push({ choice: r.choice, ...decided, text: r.text, reason: r.reason, at: r.at, counts, measured: r.measured as number, ...by });
   }
   return { teams, scanned: scanned as number, limit: limit as number, truncated, excluded: excluded as number, decisions: ds, patterns: ps, history: hs, canManage };
 }
@@ -186,23 +199,34 @@ type State = {
   audit: Activity[] | null;
   /** Walkthrough progress that the server does not keep: terms measured and a new title the approved rule sent to Payments. */
   measured: Set<string>; paymentsSeen: boolean;
+  /** Recent activity unfolded by the person: kept across redraws. */
+  activityOpen: boolean;
 };
 
 const demoBuild = import.meta.env?.MODE === 'demo';
+
+/**
+ * The last page state per connection. Leaving the page and coming back on the same connection (the sample's tab
+ * memory) finds what the server does not keep: the terms measured, the title that reached Payments and the rule
+ * draft. A new connection (a reset sample, a reload) starts fresh. Nothing here is written anywhere.
+ */
+const lastStates = new WeakMap<Invoke, State>();
 
 /** `sample`: ShopFlow copy and ticket order (always on in the public demo build). */
 export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: string, onChanged: (kind?: 'rules') => void = () => {}, options: { sample?: boolean } = {}): { refresh: () => void } {
   const demo = options.sample ?? demoBuild;
   const project = esc(projectKey);
+  const last = demo ? lastStates.get(invoke) : undefined;
   const state: State = {
     data: null, loading: true, loadError: '', filter: 'todo',
     open: null, choice: '', reason: '', saving: false, rowError: '', saved: null,
-    term: '', ruleTeam: '', ruleSource: null, measuring: false, measureError: '', report: null, revision: '',
+    term: last?.term ?? '', ruleTeam: last?.ruleTeam ?? '', ruleSource: last?.ruleSource ?? null, measuring: false, measureError: '', report: null, revision: '',
     decisionReason: '', deciding: false, decisionError: '', decisionNotice: '', approved: null,
     activeRules: [], routeTitle: '', suggesting: false, suggested: false,
     confirmPause: null, pausing: false, pauseError: '', paused: null,
-    audit: [], measured: new Set(), paymentsSeen: false,
+    audit: [], measured: last?.measured ?? new Set(), paymentsSeen: last?.paymentsSeen ?? false, activityOpen: false,
   };
+  if (demo) lastStates.set(invoke, state);
   let loadSeq = 0;
   let measureSeq = 0;
   let suggestSeq = 0;
@@ -267,7 +291,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   </fieldset>
   ${reasons.length ? `<div class="loop-chips" role="group" aria-label="Quick reasons">${reasons.map((r) => `<button type="button" class="loop-chip" data-act="loop-reason" data-reason="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
   <label for="lp-reason">Reason <span class="project-hint">(your team reads it)</span></label>
-  <textarea id="lp-reason" name="loop-reason" rows="2" maxlength="${REASON_MAX}">${esc(state.reason)}</textarea>
+  <textarea id="lp-reason" name="loop-reason" rows="2" maxlength="${REASON_MAX}"${state.rowError === reasonRequired ? ' aria-invalid="true" aria-describedby="lp-row-msg"' : ''}>${esc(state.reason)}</textarea>
   <div class="project-actions">
     <button type="submit" class="btn btn-ink" id="lp-save"${state.saving ? ' aria-disabled="true"' : ''}>${state.saving ? 'Saving…' : 'Save as shared test'}</button>
     <button type="button" class="btn btn-card" data-act="loop-cancel">Cancel</button>
@@ -289,12 +313,11 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       : origins.length === 1 && origins[0] === 'by shared test'
         ? `<p class="loop-origin">${s.checks.length === 1 ? 'This verdict comes' : 'Both verdicts come'} from the shared test just saved: shared tests come before approved rules.</p>`
         : `<p class="loop-origin">${s.checks.map((c) => `${esc(c.team)}: ${esc(c.origin)}.`).join(' ')}</p>`;
-    const next = demo ? nextStep() : null;
     return `<div class="loop-check is-saved" id="lp-check" tabindex="-1" role="status">
   <p class="loop-saved"><strong>Saved.</strong> ${esc(s.key)} now belongs to ${esc(s.team)} in your shared tests.</p>
   <p>${demo ? 'Demo check results' : 'The existing check, used by “Test this proposal” and the Rovo action, now answers'}:</p>
   ${lines ? `<ul>${lines}</ul>` : ''}${origin}${s.checkError ? `<p class="project-error">${esc(s.checkError)}</p>` : ''}
-  ${next ? `<button type="button" class="btn btn-card" data-act="guide-next" data-run="measure">Next: ${esc(next.action)}</button>` : ''}
+  ${nextButton()}
 </div>`;
   };
 
@@ -400,16 +423,30 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   <button type="button" class="btn btn-card" data-act="loop-alternative"${state.measuring ? ' aria-disabled="true"' : ''}>Measure “${esc(a.rule.term)}”</button>
 </div>`;
   };
+  /**
+   * Where an approval stands now, only from what the server sent: the active rule it created, a later approval of
+   * the same words, or a pause recorded in the activity after it. Without such evidence: “Not active now”.
+   */
+  const approvalStatus = (h: RuleDecision, history: RuleDecision[]): string => {
+    const rule = h.rule;
+    if (h.choice !== 'approve' || !rule || state.activeRules === null) return '';
+    if (state.activeRules.some((a) => sameRule(a, rule) && a.at === h.at)) return 'Active now';
+    const next = history.filter((x) => x.choice === 'approve' && x.rule?.term === rule.term && x.at > h.at).map((x) => x.at).sort()[0];
+    const pause = (state.audit ?? []).filter((a) => a.action === 'pause' && a.detail === ruleDetail(rule) && a.at > h.at && (next === undefined || a.at < next))
+      .map((a) => a.at).sort()[0];
+    if (pause) return `Paused <time datetime="${esc(pause)}">${moment(pause)}</time>`;
+    return next ? 'Replaced by a later approval' : 'Not active now';
+  };
   const historyView = (history: RuleDecision[]) => history.length ? `<section class="loop-history" aria-labelledby="lp-h-history">
   <h3 id="lp-h-history">Rule decisions in ${project}</h3>
-  <ol>${history.map((h) => `<li><strong>${h.choice === 'approve' ? 'Approved' : 'Rejected'}</strong> · <time datetime="${esc(h.at)}">${day(h.at)}</time>${h.actor ? ` · by ${esc(h.actor)}` : ''}<br>${esc(h.text)}<br><span class="project-hint">Measured on ${h.measured}: fixes ${h.counts.fixes}, agrees ${h.counts.agrees}, changes ${h.counts.breaks} Jira decision${h.counts.breaks === 1 ? '' : 's'}, contradicts ${h.counts['breaks-test']} shared test${h.counts['breaks-test'] === 1 ? '' : 's'}.${h.reason ? ` Reason: ${esc(h.reason)}` : ''}</span></li>`).join('')}</ol>
+  <ol>${history.map((h) => { const status = approvalStatus(h, history); return `<li><strong>${h.choice === 'approve' ? 'Approved' : 'Rejected'}</strong> · <time datetime="${esc(h.at)}">${day(h.at)}</time>${h.actor ? ` · by ${esc(h.actor)}` : ''}${status ? ` · <span class="loop-status">${status}</span>` : ''}<br>${esc(h.text)}<br><span class="project-hint">Measured on ${h.measured}: fixes ${h.counts.fixes}, agrees ${h.counts.agrees}, changes ${h.counts.breaks} Jira decision${h.counts.breaks === 1 ? '' : 's'}, contradicts ${h.counts['breaks-test']} shared test${h.counts['breaks-test'] === 1 ? '' : 's'}.${h.reason ? ` Reason: ${esc(h.reason)}` : ''}</span></li>`; }).join('')}</ol>
 </section>` : '';
 
   /** Recent governed changes, folded by default: who did what, never a ticket's private detail. */
   const activityView = () => {
     const items = state.audit ?? [];
-    return items.length ? `<details class="loop-activity"><summary>Recent activity <span class="route-count">${items.length}</span></summary>
-  <ol>${items.map((a) => `<li><strong>${ACTION_WORDS[a.action]}</strong> ${esc(a.detail)} · ${esc(a.actor)} · <time datetime="${esc(a.at)}">${day(a.at)}</time></li>`).join('')}</ol>
+    return items.length ? `<details class="loop-activity"${state.activityOpen ? ' open' : ''}><summary>Recent activity <span class="route-count">${items.length}</span></summary>
+  <ol>${items.map((a) => `<li><strong>${ACTION_WORDS[a.action]}</strong> ${esc(a.detail)} · ${esc(a.actor)} · <time datetime="${esc(a.at)}">${moment(a.at)}</time></li>`).join('')}</ol>
 </details>` : '';
   };
 
@@ -455,6 +492,10 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     if (input) input.value = SHOP.example;
   };
   const nextStep = () => (state.data ? steps().find((x) => !x.done) ?? null : null);
+  const nextButton = () => {
+    const next = demo ? nextStep() : null;
+    return next ? `<button type="button" class="btn btn-card" data-act="guide-next" data-run="measure">Next: ${esc(next.action)}</button>` : '';
+  };
   const guideView = () => {
     if (!demo || !state.data) return '';
     const all = steps();
@@ -465,12 +506,20 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   <ol>${all.map((x, i) => x === current
     ? `<li class="loop-guide-step is-current" aria-current="step"><span class="loop-guide-n">${i + 1}</span> <span class="loop-guide-label">${x.label}</span> <button type="button" class="btn btn-ink loop-guide-go" data-act="guide-next">Show me</button></li>`
     : `<li class="loop-guide-step${x.done ? ' is-done' : ''}"><span class="loop-guide-n">${i + 1}</span> <span class="loop-guide-label">${x.label}</span>${x.done ? ' <span class="visually-hidden">(done)</span>' : ''}</li>`).join('')}</ol>
+  ${state.report && !state.saved && at === 4 ? `<div id="lp-check">${nextButton()}</div>` : ''}
 </nav>`;
   };
 
-  const ruleView = () => {
+  /** The team's last word on this exact rule, when it was a rejection. */
+  const rejection = (rule: Rule) => {
+    const latest = state.data?.history.find((h) => sameRule(h.rule, rule));
+    return latest?.choice === 'reject' ? latest : null;
+  };
+  const previewView = () => {
     const d = state.data;
     if (!d) return '';
+    const draft = { term: state.term.trim().toLowerCase(), team: state.ruleTeam };
+    const rejected = draft.term && draft.team ? rejection(draft) : null;
     const p = state.ruleSource;
     const lead = p
       ? `<p>You moved ${p.tickets.map(esc).join(', ')} from ${team(p.from)} to ${esc(p.to)}. Their titles share “${esc(p.terms.find((t) => t === state.term.trim().toLowerCase()) ?? p.terms[0]!)}”.</p>`
@@ -481,11 +530,18 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     const others = alternatives.length > 0
       ? `<p class="project-hint">${plural(alternatives.length, 'other pattern')}: ${alternatives.map((x, i) => `<button type="button" class="loop-link" data-act="loop-pattern" data-index="${d.patterns.indexOf(x)}">${team(x.from)} → ${esc(x.to)}</button>${i < alternatives.length - 1 ? ', ' : ''}`).join('')}</p>`
       : '';
-    return `<section class="project-card loop-rule" aria-labelledby="lp-h-rule"${state.measuring ? ' aria-busy="true"' : ''}>
-  <h2 id="lp-h-rule" tabindex="-1">Proposed rule</h2>
-  ${lead}${others}
+    return `${lead}${others}
   <blockquote class="loop-rule-text" aria-live="polite">${esc(rulePreview())}</blockquote>
   <p class="project-hint">${p ? 'Written from your corrections with a fixed template. No model wrote it.' : 'Written by you. No model wrote it.'}</p>
+  ${rejected ? `<p class="project-hint loop-rejected">“${esc(draft.term)}” → ${esc(draft.team)} was rejected on <time datetime="${esc(rejected.at)}">${day(rejected.at)}</time>. You can still measure it again. The reason is in the rule decisions below.</p>` : ''}`;
+  };
+  const ruleView = () => {
+    const d = state.data;
+    if (!d) return '';
+    const p = state.ruleSource;
+    return `<section class="project-card loop-rule" aria-labelledby="lp-h-rule"${state.measuring ? ' aria-busy="true"' : ''}>
+  <h2 id="lp-h-rule" tabindex="-1">Proposed rule</h2>
+  <div data-loop="preview">${previewView()}</div>
   <form data-form="loop-rule" novalidate>
     <label for="lp-term">Title word or pair</label>
     <input type="text" id="lp-term" name="loop-term" value="${esc(state.term)}" autocomplete="off" spellcheck="false">
@@ -513,6 +569,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     const error = state.pauseError ? `<p class="project-error" id="route-pause-msg" tabindex="-1" role="alert">${esc(state.pauseError)}</p>` : '';
     if (rules === null) return `<div class="route-active" aria-labelledby="lp-h-active">${heading}<p class="project-error">Active rules could not be read: ${esc(UNEXPECTED)}</p></div>`;
     const manage = state.data?.canManage ?? false;
+    const approved = state.data?.history.some((h) => h.choice === 'approve') ?? false;
     const items = rules.map((r) => {
       const gone = teams !== undefined && !teams.includes(r.team);
       const confirming = state.confirmPause === r.id;
@@ -526,7 +583,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
 </li>`;
     }).join('');
     return `<div class="route-active" aria-labelledby="lp-h-active">${heading}
-  ${rules.length ? `<p class="project-hint">Used for recommendations after shared tests. Each rule stays active until someone pauses it or approves another rule for the same words.</p> <ul class="route-rules">${items}</ul>${manage ? '' : '<p class="project-hint">Only a project administrator can pause a rule.</p>'}` : `<p class="project-hint">No rule is active yet. ${state.data?.history.some((h) => h.choice === 'approve') ? 'Past approvals stay in the history even when a rule was paused or approved before recommendations were available. ' : ''}A project administrator can measure and approve a rule to enable recommendations.</p>`}
+  ${rules.length ? `<p class="project-hint">Used for recommendations after shared tests. Each rule stays active until someone pauses it or approves another rule for the same words.</p> <ul class="route-rules">${items}</ul>${manage ? '' : '<p class="project-hint">Only a project administrator can pause a rule.</p>'}` : `<p class="project-hint">${approved ? 'No rule is active. Past approvals stay in the history even when a rule was paused or approved before recommendations were available. ' : state.paused || state.audit?.some((a) => a.action === 'pause') ? 'No rule is active. ' : 'No rule is active yet. '}A project administrator can measure and approve a rule to enable recommendations.</p>`}
   ${error}${paused}
 </div>`;
   };
@@ -557,8 +614,9 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     ) ?? null;
     const p = patterns[0];
     if (!p || state.term.trim() || state.ruleTeam) return;
+    // A word the team already rejected for this component is not offered again by itself; the person may still type it.
     state.ruleSource = p;
-    state.term = p.terms[0]!;
+    state.term = p.terms.find((t) => !rejection({ term: t, team: p.to })) ?? p.terms[0]!;
     state.ruleTeam = p.to;
   }
 
@@ -631,7 +689,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       return focus('#lp-row-msg');
     }
     if (!state.choice || !state.reason.trim()) {
-      state.rowError = !state.choice ? 'Choose a component first.' : 'Write the reason. Your team will read it.';
+      state.rowError = !state.choice ? 'Choose a component first.' : reasonRequired;
       drawList();
       return focus('#lp-row-msg');
     }
@@ -677,6 +735,8 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     state.measureError = '';
     state.decisionNotice = '';
     state.approved = null;
+    // In the sample, the “Saved” card has led here; once the next step runs it no longer describes the page.
+    if (demo && state.saved) { state.saved = null; drawList(); }
     drawRule();
     const reply = await call(invoke, { op: 'simulate', rule });
     if (seq !== measureSeq) return;
@@ -690,7 +750,6 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     } else state.measureError = reply.ok ? UNEXPECTED : reply.error;
     drawRule();
     drawGuide();
-    if (demo && state.saved) drawList();
     focus(state.report ? '#lp-verdict' : '#lp-measure-msg');
   }
 
@@ -884,9 +943,14 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       if (t.name === 'loop-term') state.term = value; else state.ruleTeam = value;
       if (before === [state.term, state.ruleTeam].join('\n')) return;
       if (state.report || state.measuring) { clearReport(); drawRule(); focus(t.name === 'loop-term' ? '#lp-term' : `#lp-rule-team-${state.data?.teams.indexOf(value) ?? 0}`); }
-      else { const el = region.querySelector<HTMLElement>('.loop-rule-text'); if (el) el.textContent = rulePreview(); }
+      else draw('preview', previewView());
     }
   };
+  // `toggle` does not bubble: listen while it is captured.
+  region.addEventListener('toggle', (event) => {
+    const el = target(event);
+    if (el?.closest?.('details.loop-activity') === el) state.activityOpen = (el as { open?: boolean }).open === true;
+  }, true);
   region.addEventListener('input', sync);
   region.addEventListener('change', sync);
 

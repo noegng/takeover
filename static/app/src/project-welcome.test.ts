@@ -188,12 +188,17 @@ test('setup guide: components already there are named, and a re-check stays, err
   assert.equal(s.jira.length, 4);
 });
 
-test('setup guide without components explains where to add them', async () => {
+test('setup guide without components explains where to add them, in English, with the menu names Jira shows in other languages', async () => {
   const s = setup([EMPTY]);
   await settle();
   s.click('welcome-setup');
-  assert.match(s.read(), /Project settings › Components/);
-  assert.match(s.read(), /company-managed/);
+  const guide = s.read();
+  assert.match(guide, /open Project settings, then Components/);
+  // Observed in a French Jira (VALIDATION-JIRA-V4 N9): the menu is not called Project settings there.
+  assert.match(guide, /Paramètres de l'espace/);
+  assert.match(guide, /menu names follow your Jira language/i);
+  assert.match(guide, /company-managed/);
+  assert.doesNotMatch(guide, /›/);
   s.click('welcome-home');
   assert.match(s.read(), /SHOP has no routed tickets yet/);
   assert.ok(s.focused.includes('#wl-title'));
