@@ -2,46 +2,39 @@
 
 [**Try Takeover without signing in**](https://takeover-shopflow.vercel.app/) · [Screenshots from Jira](https://takeover-shopflow.vercel.app/jira.html) · [Replay results](https://takeover-shopflow.vercel.app/impact.html) · [Verification](docs/VERIFICATION.md) · [Run locally](#run-it-locally)
 
-**Would you approve a rule that fixes two payment tickets but sends a receipt email to the wrong team?** Takeover lets Jira teams save a routing decision as a test. One contradiction blocks approval, even for a project administrator.
+**Which past routing decisions would this change break?**
 
-In the ShopFlow browser demo, sending every ticket that mentions `retry` to Payments fixes two mistakes. It also reroutes a duplicate receipt email that belongs to Notifications. Protect that decision once and Takeover blocks the rule.
+Takeover shows which tickets a routing change would fix and which it would send to the wrong team. Save a decision as a test in Jira and even a project administrator cannot approve a rule that breaks it.
 
 ![ShopFlow browser demo showing the blocked approval for SHOP-1 and offering to measure transaction instead](docs/images/shopflow-blocked.png)
 
-**The same problem shows up in agent evaluations.** On 49 recorded Apache Kafka decisions, version B scores 39/49 against 37/49 for A, yet it breaks KAFKA-21244.
-
-**[Choose which tickets to protect](https://takeover-shopflow.vercel.app/impact.html#exercise).** Select KAFKA-21298 alone, then add KAFKA-21244. Both versions are now blocked, but three regressions in C still go undetected by those tests.
-
-**Try your own routing change.** [Run the offline check](docs/ROUTING-CHECK.md) on two JSON files in CI. Run `node scripts/check-routing.mjs --kafka` to see why a better score still fails. The command lists the four changed recommendations and identifies KAFKA-21244 without preselecting a test.
-
-**Verified in Jira with two accounts.** A member saved a test for SHOP-5. The administrator saw it after reload and approved a rule for transaction tickets. The member then saw SHOP-4 recommended to Payments until the administrator paused the rule. [See both accounts in Jira](https://takeover-shopflow.vercel.app/jira.html#sharing).
-
 ## Try it in five steps
 
-Open the [demo](https://takeover-shopflow.vercel.app/). No account is needed. It uses six fictional ShopFlow tickets kept in your browser tab, with no connection to Jira or Rovo. Reload to start over. **See it in Jira** and **See replay results** open in new tabs, so your decisions stay in place.
+Open the [demo](https://takeover-shopflow.vercel.app/). No account is needed. Six fictional ShopFlow tickets stay in your browser tab, with no connection to Jira or Rovo. Reload to start over.
 
 1. **Confirm SHOP-1** (receipt email sent twice): choose **Jira is right**, keep Notifications, select **Save as shared test**.
-2. **Correct SHOP-2 and SHOP-3** to Payments. Both are payment problems filed under Checkout. The guide suggests an editable reason for each. Review it before saving.
-3. In **Proposed rule**, choose `retry` and select **Measure on past decisions**. The rule fixes SHOP-2 and SHOP-3 but also moves the receipt email to Payments. It contradicts the test from step 1: **"Approval is blocked."**
+2. **Correct SHOP-2 and SHOP-3** to Payments. Review the suggested reason before saving.
+3. In **Proposed rule**, choose `retry` and select **Measure on past decisions**. The replay lists two fixes and one changed decision, SHOP-1. Because SHOP-1 is a test: **"Approval is blocked."**
 4. Under the verdict, **Safer option** proposes `transaction`. Select **Measure “transaction”**, then **Approve rule**.
-5. **The next ticket.** Select **Try a new title** and type `Transaction export fails`: Takeover recommends Payments and names the word that matched. Type `Receipt email delayed`: no rule matches, so the choice stays with you.
+5. Select **Try a new title** and type `Transaction export fails`: Takeover recommends Payments and names the matching word. `Receipt email delayed` matches no rule, so the choice stays with you.
 
-**Why `transaction`.** Takeover looks for a word shared by the corrections behind the blocked rule, SHOP-2 and SHOP-3, that contradicts no shared test. `transaction` also matches SHOP-4 ("Transaction settlement report misses refunds"), which Jira already files under Payments, so the rule agrees with it and changes nothing there. Measuring the option never approves it, and a shared test that is hidden from you or not yet measured prevents any suggestion.
+**Why `transaction`.** It is shared by SHOP-2 and SHOP-3 and contradicts no test. It also matches SHOP-4, which Jira already files under Payments, so nothing changes there. Measuring an option never approves it. A test that is hidden from you or not yet measured prevents any suggestion.
 
-Two optional extensions:
+Optional: under **Active rules**, **Pause** the rule; SHOP-4 then gets no recommendation. Or open **Kafka demo →**, protect **KAFKA-21244** and return to **Proposal**: B fails your test.
 
-- **Pause.** Inspect **SHOP-4** and select **Get recommendation**: Payments, from the rule. Under **Active rules**, select **Pause** and confirm. SHOP-4 now gets no recommendation, while SHOP-2 still recommends Payments from its saved test.
-- **Kafka.** Open **Kafka demo →** (top right), then **Proposal**: B scores 39/49 against 37/49 for A. Open **KAFKA-21244**, keep *Group Coordinator*, write a reason, save and return to **Proposal**: B fails one of your tests.
+No model runs during the rule check or the recommendation. In Jira, approving a rule records a decision in Forge and turns on read-only recommendations in that project.
 
-No model runs during the rule check or the recommendation, and Takeover never writes to Jira. Approving a rule records a decision and turns on read-only recommendations in that project.
+[Recommendation screenshot](docs/images/shopflow-recommendation.png) · [Mobile view](docs/images/routing-advice-mobile.png) · [How recommendations and conflicts work](docs/ARCHITECTURE.md#recommendations)
 
-![ShopFlow browser demo recommending Payments for Transaction export fails, with the matching rule and its Pause button](docs/images/shopflow-recommendation.png)
+**Where Jira Automation fits.** Takeover reviews a proposed change before you put it to work. It neither reads nor controls Jira Automation rules. Applying an approved rule there is a separate manual step.
 
-[Mobile view](docs/images/routing-advice-mobile.png) · [How recommendations and conflicts work](docs/ARCHITECTURE.md#recommendations)
+**Verified in Jira with two accounts (V7).** A member saved a test for SHOP-5. The administrator saw it after reload and approved a rule for transaction tickets. The member then saw SHOP-4 recommended to Payments until the administrator paused the rule. [Both accounts in Jira](https://takeover-shopflow.vercel.app/jira.html#sharing) · [V7 record](docs/SHARING.md) · [Verification status](docs/VERIFICATION.md).
 
-## What a better score hides
+## Reproduce the Kafka result, locally or in CI
 
-Reproduced offline with `node scripts/measure-impact.mjs`, on recorded answers of a local Qwen2.5-7B-Instruct. The reference is the component a person chose in Jira.
+The same check works on recorded agent answers. Version B matches more decisions than A, yet it breaks KAFKA-21244. Version C breaks four decisions. Protecting KAFKA-21244 blocks both versions, but that test alone misses three of C’s regressions. [Try protecting KAFKA-21298 instead](https://takeover-shopflow.vercel.app/impact.html#exercise) to see both versions pass the test.
+
+`node scripts/measure-impact.mjs` recomputes the table from recorded answers of a local Qwen2.5-7B-Instruct. The reference is the component a person chose in Jira.
 
 | Kafka version | Matches Jira (of 49) | Fixed vs A | Broken vs A | Without the target incident (of 48) |
 |---|---:|---:|---:|---:|
@@ -49,59 +42,42 @@ Reproduced offline with `node scripts/measure-impact.mjs`, on recorded answers o
 | B | 39 | 3 | 1 | 38 |
 | C | 35 | 2 | 4 | 34 |
 
-A test on KAFKA-21298, the ticket the change was written for, lets both B and C through. A test on KAFKA-21244 blocks both, and catches one of C's four regressions; the full replay lists the other three. This shows that a regression is detected. It does not measure time saved or incidents avoided, and the cases were chosen after reading the data. [Method, two other projects and limits](docs/IMPACT.md).
+`node scripts/check-routing.mjs --kafka` lists the four changed recommendations and finds KAFKA-21244 without a preselected test. The same command compares two JSON files in a required CI check: [check your own routing change](docs/ROUTING-CHECK.md).
+
+This shows that a regression is detected. It does not measure time saved or incidents avoided, and the cases were chosen after reading the data. [Method, two other projects and limits](docs/IMPACT.md).
 
 ## Install the Forge app in Jira
 
-The installation link is shared with the judges through the Codegeist submission. It is not published in this repository. You need a Jira Cloud site where you are an admin.
+The installation link is shared with the judges through the Codegeist submission, not in this repository. You need a Jira Cloud site where you are an admin.
 
-1. Open the installation link, choose your site and approve the two permissions: read Jira work (`read:jira-work`) and app storage (`storage:app`).
-2. In any project, open the **Takeover** tab. A project with no routing decisions offers **Try with sample tickets** (the walkthrough above, in memory, nothing read or written) or **Set up my project** ([Jira components](https://support.atlassian.com/jira-software-cloud/docs/what-are-jira-components/) in a company-managed space).
-3. To use real tickets, create a company-managed project with the components **Checkout**, **Notifications** and **Payments**, then one ticket per row of the [example CSV](static/app/fixtures/shop-demo.csv):
+1. Open the link, choose your site and approve `read:jira-work` and `storage:app`.
+2. In any project, open the **Takeover** tab. An empty project offers **Try with sample tickets** (in memory, nothing read or written) or **Set up my project** ([Jira components](https://support.atlassian.com/jira-software-cloud/docs/what-are-jira-components/) in a company-managed space).
+3. For real tickets, create the components **Checkout**, **Notifications** and **Payments**, then one ticket per row of the [example CSV](static/app/fixtures/shop-demo.csv). Follow steps 1 to 4 with your own keys. The verdicts should match those observed on the development site; not yet replayed on a production install.
 
-   | Summary | Component |
-   |---|---|
-   | Receipt email retry sends two notifications | Notifications |
-   | Card transaction duplicated after retry | Checkout |
-   | Retry creates a pending transaction for a declined payment | Checkout |
-   | Transaction settlement report misses refunds | Payments |
-   | Promo code disappears when cart quantity changes | Checkout |
-   | Shipping confirmation shows the wrong delivery date | Notifications |
-
-4. Open **Takeover** and follow steps 1 to 4 with your own ticket keys. The verdicts should match those we observed with these six tickets on the development site. Not yet replayed with tickets on a production install.
-
-In the current version, project administrators approve, reject or pause rules and replace or retire tests. Other members can add a test on a ticket that has none and measure a rule. History shows each author as `Member` plus six characters, a per-project pseudonym, not anonymity. [Governance](docs/ARCHITECTURE.md#governance).
+Project administrators approve, reject or pause rules and replace or retire tests. Other members can add a test on a ticket that has none and measure a rule. History shows each author as `Member` plus six characters, a per-project pseudonym, not anonymity. [Governance](docs/ARCHITECTURE.md#governance).
 
 ## What is real, simulated or recorded
 
 | Surface | Data | Jira connection | Evidence |
 |---|---|---|---|
-| **Browser demo** | Six fictional ShopFlow tickets, in memory per tab, one simulated user who can approve and pause | None | ShopFlow, gallery and results replayed in Chromium on the public URL at 1440 and 390 px. [Record](docs/VERIFICATION.md#public-browser-demo) |
+| **Browser demo** | Six fictional ShopFlow tickets, in memory per tab, one simulated user who can approve and pause | None | Replayed in Chromium on the public URL at 1440 and 390 px. [Record](docs/VERIFICATION.md#public-browser-demo) |
 | **Kafka exercise** (demo and Jira app) | 49 real Apache Kafka decisions and **recorded** answers of three prompt versions | None. No model is called | Recorded 9–10 Dec 2026, [provenance](docs/PROVENANCE.md) |
-| **Forge, development** | Six real ShopFlow demo tickets | Reads Jira as the signed-in user | Administrator review, pause visible immediately, history retained after reload. [Record](docs/VERIFICATION.md#real-jira) |
+| **Forge, development** | Six real ShopFlow demo tickets | Reads Jira as the signed-in user | Administrator review, pause, history after reload. [Record](docs/VERIFICATION.md#real-jira) |
 | **Forge, production** | Empty project, sample mode and recorded Kafka exercise | Reads the empty project. Sample decisions stay in memory | Onboarding and guide tested. No live production routing decisions |
-| **Two accounts** | Six tickets in the same development project | Successive sessions in one browser | [Member test, administrator approval and pause](docs/SHARING.md). All three changes persisted in Forge. |
-| **Rovo action** | Same project service as the page | Simulated Jira | Offline tests and `node scripts/verify-rovo.mjs`. Rovo is not available on our sites, so it has never answered live. [Details](docs/ROVO.md) |
+| **Two accounts (V7)** | Six tickets in the same development project | Successive sessions in one browser | [Member test, administrator approval and pause](docs/SHARING.md), all three persisted in Forge |
+| **Rovo action** | Same project service as the page | Simulated Jira | Offline tests and `node scripts/verify-rovo.mjs`. Never answered live. [Details](docs/ROVO.md) |
 
-## Screenshots from Jira
-
-**Development site · six real Jira issues.** Follow the administrator’s review from the [project overview](static/app/public/jira/v4-01.png) through the [blocked rule](static/app/public/jira/v4-02.png), [safer alternative](static/app/public/jira/v4-03.png), [recommendation](static/app/public/jira/v4-06.png) and [pause in recent activity](static/app/public/jira/v4-08.png).
-
-**Production site · empty project.** The Jira tab below offers two ways to start. Try fictional tickets in memory or configure the project’s own components.
-
-![Takeover in Jira Cloud with the two setup choices visible on the empty SHOP project](static/app/public/jira/v4-10.png)
-
-[Screenshot archive](static/app/public/jira/) (V4 files start with `v4-`) · [What each environment demonstrated](docs/VERIFICATION.md#v4-review-13-december)
+Jira screenshots: development site [overview](static/app/public/jira/v4-01.png), [blocked rule](static/app/public/jira/v4-02.png), [safer alternative](static/app/public/jira/v4-03.png), [recommendation](static/app/public/jira/v4-06.png), [pause](static/app/public/jira/v4-08.png); production site [empty project](static/app/public/jira/v4-10.png). [Archive](static/app/public/jira/) · [What each environment demonstrated](docs/VERIFICATION.md#v4-review-13-december)
 
 ## Limits
 
-- **In Jira, one site with tickets.** The full review ran on the development site only. On the production site SHOP is empty, so administrator actions there were checked through Jira's API, not in the app.
-- **Concurrency.** The two accounts took turns. A refresh detects a changed ticket before saving an older draft. Two writes arriving at the same instant can still race. A shared test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app.
+- **In Jira, one site with tickets.** The full review ran on the development site only. On production SHOP is empty, so administrator actions there were checked through Jira's API, not in the app.
+- **Concurrency.** The two accounts took turns. A refresh detects a changed ticket before saving an older draft. Two writes arriving at the same instant can still race. A test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app.
 - **Rovo.** Tested offline only; no live answer exists.
 - **Literal words, routing only.** The rule check matches words in titles, not a model's behaviour. A synthetic seventh ticket shows `transaction` also matching a database deadlock that belongs to Checkout; protecting it blocks the rule.
 - **Small recorded samples.** 49 Kafka cases, one 7B model, temperature 0. The reference is one person's decision (15 accounts made the 49) and can be wrong.
 - **Storage differs by surface.** The ShopFlow demo resets on reload, the Kafka exercise keeps browser local storage, the Jira app uses Forge storage.
-- **Not tested:** screen reader, Safari, Firefox, a physical touch device, Jira dark mode, a real team.
+- **Not tested:** adoption by a real team, screen reader, Safari, Firefox, a physical touch device, Jira dark mode.
 
 ## Run it locally
 
@@ -116,7 +92,7 @@ npm run check           # typecheck, frontend tests, production build
 npm run dev -- --host 127.0.0.1  # open /?fake-jira#project for ShopFlow
 ```
 
-`npm run build:public` builds the standalone demo into `dist/public/`. With `CHROME_PATH` set, `npm run check:public` and `npm run check:project` run the browser checks. `node scripts/verify-rovo.mjs` prints the Rovo action's answers offline and `node scripts/measure-impact.mjs` recomputes the impact figures. More: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+`npm run build:public` builds the standalone demo into `dist/public/`. With `CHROME_PATH` set, `npm run check:public` and `npm run check:project` run the browser checks. More: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Documentation
 
@@ -124,6 +100,7 @@ npm run dev -- --host 127.0.0.1  # open /?fake-jira#project for ShopFlow
 |---|---|
 | [docs/VERIFICATION.md](docs/VERIFICATION.md) | What was checked, where, when, and what is still unverified |
 | [docs/IMPACT.md](docs/IMPACT.md) | What the demos show about value for a team, and what they do not |
+| [docs/ROUTING-CHECK.md](docs/ROUTING-CHECK.md) | The offline check for your own routing change, in CI |
 | [docs/ROVO.md](docs/ROVO.md) | The Rovo action, its inputs and answers, and its verification status |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, data flow, scopes, governance, how a rule is reviewed and recommended |
 | [docs/PROVENANCE.md](docs/PROVENANCE.md) | Where the recorded Kafka, ReactOS and MariaDB data comes from |

@@ -125,10 +125,10 @@ function skeleton(projectKey: string, sample: boolean, publicDemo: boolean): str
   <header class="project-head">
     ${demo ? '<p class="project-platform">Takeover for Jira Cloud · Built on Forge</p>' : ''}
     <h1 id="ws-title" tabindex="-1">${sample && !publicDemo ? 'ShopFlow sample review' : `Routing review for ${key}`}</h1>
-    <p class="project-promise">Which of your team’s decisions could a new routing rule break?</p>
+    <p class="project-promise">Which past routing decisions would this change break?</p>
+    <p>Saved decisions can block a routing rule here or a recorded agent version in Kafka. No live agent or Jira Automation runs here.</p>
     ${demo ? `
     <p><strong>ShopFlow demo · Sample tickets</strong> · Six fictitious tickets, not a Jira site. Only this tab sees your decisions. Reload to reset.</p>
-    <p>The walkthrough below takes you from one decision to a rule your team can trust.</p>
     <p class="project-proof"><a href="./jira.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See it in Jira</a><a href="./impact.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See replay results</a><span class="project-proof-note" id="pj-proof-note">Both open in a new tab, so your decisions stay here.</span></p>`
     : sample ? `
     <p>Six fictitious tickets. The walkthrough below takes you from one decision to a rule your team can trust.</p>`

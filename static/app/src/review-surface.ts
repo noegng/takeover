@@ -105,6 +105,7 @@ export const agentSketch = `<svg class="agent-sketch" aria-hidden="true" viewBox
 
 const recordedDay = new Date(recordedRouting.recordedOn).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const total = recordedRouting.cases.length;
+const regressions = recordedRouting.cases.filter(c => c.answers[0] === c.jira && c.answers[1] !== c.jira);
 const matched = (i: number) => recordedRouting.cases.filter(c => c.answers[i] === c.jira).length;
 
 /** First Kafka page: the promise shared with ShopFlow, then what is recorded, what is left and where decisions are kept. */
@@ -116,8 +117,8 @@ export function homePage(pending: number, started: boolean, local: boolean) {
     : `Recorded on ${recordedDay} with ${recordedRouting.model}: Skill A matched ${matched(0)}/${total} Jira decisions, Skill B ${matched(1)}/${total}. Compare recorded versions here; no AI runs on this page.`;
   return `<section class="welcome">
     <div class="welcome-copy">
-      <h1 id="ws-title" tabindex="-1">Your decision becomes <em>a test.</em></h1>
-      <p>Same promise as the ShopFlow demo. There, the test can block a routing rule. Here, it can block a new version of an AI that routes Kafka tickets.</p>
+      <h1 id="ws-title" tabindex="-1">Which decisions would <em>change?</em></h1>
+      <p>${regressions.length ? `Skill A matched Jira on ${regressions.map(c => escape(c.issueKey)).join(', ')}. Skill B disagrees. ` : ''}A test can block a routing rule in ShopFlow or a recorded agent version here.</p>
       <dl class="welcome-facts">
         <div><dt>To review</dt><dd>${pending ? `<strong>${pending} of ${total}</strong> past tickets: the AI and the person who routed them disagree.` : `All ${total} past tickets reviewed.`}</dd></div>
         <div><dt>Results</dt><dd>${results}</dd></div>

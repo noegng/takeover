@@ -61,6 +61,8 @@ try {
   await page.click('a.project-switch');
   await page.waitForSelector('.welcome');
   assert.equal(await page.$eval('.brand', el => el.getAttribute('aria-label')), 'Kafka demo home');
+  assert.match(await page.$eval('.welcome-copy', el => el.innerText), /Skill A matched Jira on KAFKA-21244/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.click('.welcome-start a');
   await page.waitForSelector('.swipe-card');
   assert.deepEqual(errors, []);
@@ -135,6 +137,8 @@ async function checkGuidedChoices(page) {
     await page.click('#lp-save');
   }
   await page.waitForFunction(() => document.querySelector('.loop-guide-step.is-current')?.innerText.includes('retry'));
+  assert.match(await page.$eval('.loop-rule', el => el.innerText), /Shared tests for SHOP-2, SHOP-3 specify Payments instead of Checkout/);
+  assert.match(await page.$eval('.route-active', el => el.innerText), /Anyone in the project can measure a rule/);
   for (const [term, verdict] of [['retry', 'Approval is blocked'], ['transaction', 'Ready for a decision']]) {
     const next = '#lp-check [data-act="guide-next"]';
     assert.equal(await page.$eval(next, el => el.innerText), `Next: measure “${term}”`);
@@ -146,8 +150,14 @@ async function checkGuidedChoices(page) {
   assert.equal(await page.$('.loop-check.is-saved'), null, 'the ticket confirmation retires after measurement');
   const approveNext = '#lp-check [data-act="guide-next"]';
   assert.equal(await page.$eval(approveNext, el => el.innerText), 'Next: approve “transaction”');
+  await page.focus('.loop-guide-go');
+  await page.keyboard.down('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'lp-approve');
+  await page.keyboard.down('Enter'); // Holding the shortcut must not approve after focus moves.
+  await page.keyboard.up('Enter');
+  assert.equal(await page.$('.loop-history li'), null, 'Show me must never approve a rule');
   await page.click(approveNext);
-  assert.equal(await page.evaluate(() => document.activeElement?.id), 'lp-decision-reason');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'lp-approve');
   assert.equal(await page.$('.loop-history li'), null, 'Next must never approve a rule');
   await page.type('#lp-decision-reason', 'Keeps receipt emails with Notifications.');
   await page.click('#lp-approve');
@@ -196,6 +206,10 @@ async function checkViewer(tab) {
 }
 
 async function checkProtection(tab) {
+  const replay = await tab.$eval('#regressions', el => el.innerText);
+  for (const key of ['KAFKA-21244', 'KAFKA-20843', 'KAFKA-20875', 'KAFKA-20876']) {
+    assert.ok(replay.includes(key), key + ' visible before selecting tests');
+  }
   const verdicts = () => tab.$$eval('[data-outcome] .state', nodes => nodes.map(el => el.innerText));
   await tab.click('input[value="KAFKA-21298"]');
   assert.deepEqual(await verdicts(), ['Allowed with a reason', 'Allowed with a reason']);

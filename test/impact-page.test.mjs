@@ -10,11 +10,20 @@ import './helpers.mjs'; // blocks network access
 import { formatImpact, measureImpact } from '../scripts/measure-impact.mjs';
 import { renderImpactPage, writeImpactPage } from '../scripts/impact-page.mjs';
 import { protectionChoices, protectionOutcome, selections } from '../scripts/coverage.mjs';
+import { recordedRouting } from '../static/app/src/routing-data.ts';
+import { recordedVersion } from '../static/app/src/decision.ts';
 
 const impact = await measureImpact();
 const html = renderImpactPage(impact);
 const text = html.replace(/<style>[\s\S]*?<\/style>|<script\b[^>]*>[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const candidate = (id) => impact.kafka.candidates.find((c) => c.id === id);
+const flat = (h) => h.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+const visible = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const sectionOf = (id) => html.slice(html.indexOf(`<section id="${id}"`), html.indexOf('</section>', html.indexOf(`<section id="${id}"`)));
+// The recorded replay, read independently of the page: title the model saw, Jira decision, answer of each version.
+const tickets = Object.fromEntries(recordedRouting.cases.map((c) => [c.issueKey, {
+  title: c.input.summary.trim(), jira: c.jira, answers: Object.fromEntries(['A', 'B', 'C'].map((id) => [id, recordedVersion(id).answers[c.issueKey]])),
+}]));
 const clone = () => structuredClone(impact);
 
 test('the page is a standalone English document with one title and a way back to the demo', () => {
@@ -48,7 +57,7 @@ test('protecting KAFKA-21244 blocks B and C; a test on the incident blocks neith
   }
   assert.equal((section.match(/>Blocked</g) ?? []).length, 2);
   assert.equal((section.match(/>Allowed with a reason</g) ?? []).length, 2);
-  assert.match(html, /<h1[^>]*>One test on <span class="key">KAFKA-21244<\/span> blocks version B\.<\/h1>/);
+  assert.match(section, /<h2 id="verdict-h">A shared test on <span class="key">KAFKA-21244<\/span> blocks B and C<\/h2>/);
 });
 
 test('leak checks, ReactOS, MariaDB and ShopFlow figures are on the page', () => {
@@ -72,10 +81,11 @@ test('non-drift: changing the measure changes the page, so no figure is typed in
   b.lost = ['KAFKA-99999'];
   changed.kafka.protection[0].tests = ['KAFKA-12345'];
   changed.projects[0].after = 99;
-  const page = renderImpactPage(changed);
+  const page = renderImpactPage(changed, { ...tickets, 'KAFKA-99999': { title: 'Invented ticket', jira: 'core', answers: { A: 'core', B: 'clients', C: 'core' } } });
   assert.ok(page.includes('41 of 49'));
   assert.ok(page.includes('KAFKA-99999'));
-  assert.ok(page.includes('One test on <span class="key">KAFKA-12345</span>'));
+  assert.ok(page.includes('Invented ticket'));
+  assert.ok(page.includes('A shared test on <span class="key">KAFKA-12345</span>'));
   assert.ok(page.includes('99 of 101'));
   assert.ok(!page.includes('KAFKA-21244</span> blocks'));
 });
@@ -84,15 +94,20 @@ test('the hero figures say what they count: Jira decisions matched, change from 
   const { kafka } = impact;
   const hero = text.slice(0, text.indexOf('routing decisions recorded'));
   assert.ok(hero.includes(`${kafka.active} of ${kafka.total} Jira decisions matched, recorded baseline`), 'A counts decisions');
-  assert.ok(hero.includes(`39 of 49 Jira decisions matched, +2 vs A, 1 ticket regressed`), 'B');
+  assert.ok(hero.includes(`39 of 49 Jira decisions matched, +2 vs A, 1 ticket regressed: KAFKA-21244`), 'B');
   assert.ok(hero.includes(`35 of 49 Jira decisions matched, −2 vs A, 4 tickets regressed`), 'C');
+  assert.ok(flat(html.slice(0, html.indexOf('<p class="source">'))).includes('4 tickets regressed: KAFKA-20843, KAFKA-20875, KAFKA-20876, KAFKA-21244'), 'C keys');
+  assert.equal(html.match(/<div class="figure">/g).length, 3, 'check-public counts three .figure .num');
+  assert.equal(html.match(/<div class="figure">[^]*?<span class="num">/g).length, 3);
   assert.doesNotMatch(hero, /broken/);
 });
 
 test('the verdict title follows the protection result instead of assuming it', () => {
   const changed = clone();
   for (const r of changed.kafka.protection[0].results) r.blocked = false;
-  assert.match(renderImpactPage(changed), /<h1[^>]*>One test on <span class="key">KAFKA-21244<\/span> does not block version B\.<\/h1>/);
+  assert.match(renderImpactPage(changed), /<h2 id="verdict-h">A shared test on <span class="key">KAFKA-21244<\/span> allows B and C<\/h2>/);
+  changed.kafka.protection[0].results[0].blocked = true;
+  assert.match(renderImpactPage(changed), /<h2 id="verdict-h">A shared test on <span class="key">KAFKA-21244<\/span> blocks B and allows C<\/h2>/);
 });
 
 test('limits are the measure\'s own, and no benefit is claimed beyond it', () => {
@@ -226,4 +241,84 @@ test('counts and labels follow the data: plurals, project names and the C regres
   assert.match(page, /Zephyr and MariaDB/);
   assert.match(page, /catches <span class="num">1 of 1<\/span> regression\./);
   assert.match(text, /With a reason, the server approves it\./);
+});
+
+// ---- opening: the question, then the full replay, then what blocks approval ----
+
+test('the page opens on the question every change answers, rule or agent version', () => {
+  const question = 'Which past routing decisions would this change break?';
+  assert.match(html, new RegExp(`<h1 id="title">${question.replace('?', '\\?')}</h1>`));
+  assert.match(html, new RegExp(`<title>${question.replace('?', '\\?')} · Takeover</title>`));
+  const lead = visible(html.slice(html.indexOf('<p class="lead">'), html.indexOf('</p>', html.indexOf('<p class="lead">'))));
+  assert.match(lead, /rule/);
+  assert.match(lead, /version/);
+});
+
+test('every B and C regression, with its ticket key, comes before any word on shared tests or approval', () => {
+  const opening = visible(html.slice(html.indexOf('<main'), html.indexOf('<section id="verdict"')));
+  for (const c of impact.kafka.candidates) for (const key of c.lost) assert.ok(opening.includes(key), `${c.id} ${key}`);
+  assert.doesNotMatch(opening, /shared test|block|approv/i);
+  assert.ok(html.indexOf('<section id="regressions"') < html.indexOf('<section id="verdict"'));
+});
+
+test('the full replay shows once each ticket B or C changed: title, Jira decision and each version’s answer', () => {
+  const section = sectionOf('regressions');
+  assert.doesNotMatch(html, /id="compare"/, 'no second table repeating the same tickets');
+  const changed = [...new Set(impact.kafka.candidates.flatMap((c) => [...c.gained, ...c.lost]))];
+  assert.equal(section.match(/<tr data-ticket=/g).length, changed.length);
+  for (const key of changed) {
+    assert.equal(section.split(`<tr data-ticket="${key}"`).length, 2, `${key} once`);
+    const row = visible(section.slice(section.indexOf(`<tr data-ticket="${key}"`), section.indexOf('</tr>', section.indexOf(`<tr data-ticket="${key}"`))));
+    const t = tickets[key];
+    assert.ok(row.includes(t.title), `${key} title`);
+    assert.ok(row.includes(t.jira), `${key} Jira`);
+    for (const id of ['A', 'B', 'C']) assert.ok(row.includes(t.answers[id]), `${key} ${id}`);
+    for (const c of impact.kafka.candidates) {
+      const state = c.lost.includes(key) ? 'Regressed' : c.gained.includes(key) ? 'Fixed' : null;
+      const html = section.slice(section.indexOf(`<tr data-ticket="${key}"`));
+      const cellOf = flat(html.slice(html.indexOf(`data-label="Version ${c.id}"`), html.indexOf('</td>', html.indexOf(`data-label="Version ${c.id}"`))));
+      assert.ok(cellOf.includes(state ? `${t.answers[c.id]} ${state}` : t.answers[c.id]), `${key} ${c.id}: ${cellOf}`);
+    }
+  }
+});
+
+test('one ShopFlow story: the opening points to its single section instead of retelling it', () => {
+  const opening = html.slice(html.indexOf('<main'), html.indexOf('<section id="regressions"'));
+  assert.equal(opening.match(/ShopFlow/g).length, 1);
+  assert.match(opening, /<a href="#shopflow">/);
+  assert.equal(html.match(/<section id="shopflow"/g).length, 1);
+});
+
+test('the regressions a shared test misses are explained ticket by ticket, from the data', () => {
+  const [protect] = impact.kafka.protection;
+  const section = sectionOf('verdict');
+  const check = (page, kafka, data) => {
+    const verdict = page.slice(page.indexOf('<section id="verdict"'), page.indexOf('<section id="held-out"'));
+    for (const r of protectionOutcome(kafka, kafka.protection[0].tests).results) {
+      const start = verdict.indexOf(`data-missed="${r.id}"`);
+      if (!r.missed.length) { assert.equal(start, -1, `${r.id} has nothing missed`); continue; }
+      const block = visible(verdict.slice(start, verdict.indexOf('</div>', start)));
+      for (const key of r.missed) {
+        const t = data[key];
+        assert.ok(block.includes(`${key} “${t.title}”: people chose ${t.jira}, A routed it to ${t.answers.A}, ${r.id} routes it to ${t.answers[r.id]}`), `${r.id} ${key}: ${block}`);
+      }
+      for (const key of r.caught) assert.ok(!block.includes(`${key} “`), `${key} is caught, not missed`);
+    }
+  };
+  check(html, impact.kafka, tickets);
+  assert.match(visible(section), /C .*catches 1 of 4 regressions/);
+  assert.ok(section.includes('data-missed="C"') && !section.includes('data-missed="B"'));
+  assert.ok(visible(section).includes(`The test on ${protect.tests[0]} blocks C. The replay reveals 3 more regressions outside that test.`));
+  assert.doesNotMatch(visible(section), /would pass the test/);
+  const changed = clone();
+  const c = changed.kafka.candidates.find((x) => x.id === 'C');
+  c.lost = ['KAFKA-20875', 'KAFKA-21244'];
+  check(renderImpactPage(changed), changed.kafka, tickets);
+  assert.ok(!renderImpactPage(changed).includes('KAFKA-20843 “'));
+});
+
+test('a ticket missing from the recorded replay stops the build instead of showing a blank row', () => {
+  const changed = clone();
+  changed.kafka.candidates[0].lost = ['KAFKA-99999'];
+  assert.throws(() => renderImpactPage(changed), /KAFKA-99999/);
 });

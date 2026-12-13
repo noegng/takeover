@@ -74,8 +74,9 @@ test('home explains the human decision and adapts to progress and replay availab
 
 test('home shares the ShopFlow promise and states what is recorded, left and kept apart', () => {
   const fresh = homePage(12, false, false);
-  assert.match(fresh, /Your decision becomes <em>a test/);
-  assert.match(fresh, /ShopFlow demo\. There, the test can block a routing rule\. Here, it can block a new version of an AI/);
+  assert.match(fresh, /Which decisions would <em>change/);
+  assert.match(fresh, /Skill A matched Jira on KAFKA-21244\. Skill B disagrees\. A test can block a routing rule in ShopFlow or a recorded agent version here/);
+  assert.ok(fresh.indexOf('KAFKA-21244') < fresh.indexOf('A test can block'));
   assert.match(fresh, /<strong>12 of 49<\/strong> past tickets/);
   assert.match(fresh, /12 of 49 tickets to review/);
   assert.match(fresh, /Skill A matched 37\/49 Jira decisions, Skill B 39\/49/);

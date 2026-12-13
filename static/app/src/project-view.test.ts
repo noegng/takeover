@@ -455,7 +455,7 @@ test('sample mode shows the ShopFlow walkthrough, without the public demo reload
   assert.match(text(s.host.innerHTML), /ShopFlow sample review/);
   await tick();
   // The steps themselves are the loop's walkthrough (project-loop.test.ts); the header only introduces them.
-  assert.match(text(s.host.innerHTML), /Which of your team’s decisions could a new routing rule break\? Six fictitious tickets\. The walkthrough below/);
+  assert.match(text(s.host.innerHTML), /Which past routing decisions would this change break\? .*Six fictitious tickets\. The walkthrough below/);
   assert.doesNotMatch(text(s.host.innerHTML), /Reload to reset|Each choice becomes a shared test/);
   assert.deepEqual(seen, [{ sample: true }]);
 });
@@ -593,15 +593,15 @@ test('the team list names who saved a test when the server says so', async () =>
 
 test('the page states its promise before the walkthrough', () => {
   const sample = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true });
-  assert.match(text(sample.host.innerHTML), /ShopFlow sample review Which of your team’s decisions could a new routing rule break\?/);
+  assert.match(text(sample.host.innerHTML), /ShopFlow sample review Which past routing decisions would this change break\?/);
   const real = setup(() => ({ ok: true, tests: [] }), 'PAY');
-  assert.match(text(real.host.innerHTML), /Routing review for PAY Which of your team’s decisions could a new routing rule break\?/);
+  assert.match(text(real.host.innerHTML), /Routing review for PAY Which past routing decisions would this change break\?/);
 });
 
 test('the public demo says on its first screen that it is a Jira Cloud app on Forge, with links to Jira screenshots and replay results', () => {
   const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: true });
   const page = text(s.host.innerHTML);
-  assert.match(page, /^ ?Takeover for Jira Cloud · Built on Forge Routing review for SHOP Which of your team’s decisions/);
+  assert.match(page, /^ ?Takeover for Jira Cloud · Built on Forge Routing review for SHOP Which past routing decisions would this change break\?/);
   assert.match(page, /ShopFlow demo · Sample tickets · Six fictitious tickets/);
   assert.match(s.host.innerHTML, /<a [^>]*href="\.\/jira\.html"[^>]*>See it in Jira<\/a>/);
   assert.match(s.host.innerHTML, /<a [^>]*href="\.\/impact\.html"[^>]*>See replay results<\/a>/);
@@ -626,4 +626,30 @@ test('inside Jira and in a sample review outside the public demo, the page links
     const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, options);
     assert.doesNotMatch(s.host.innerHTML, /jira\.html|impact\.html|Built on Forge/);
   }
+});
+
+test('the first screen presents one check, with a routing rule and a recorded agent replay as two examples of it', () => {
+  const pages = [
+    setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: true }),
+    setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: false }),
+    setup(() => ({ ok: true, tests: [] }), 'PAY', undefined, { publicDemo: false }),
+  ].map((s) => text(/<header class="project-head">([\s\S]*?)<\/header>/.exec(s.host.innerHTML)?.[1] ?? ''));
+  for (const head of pages) {
+    assert.match(head, /Which past routing decisions would this change break\? Saved decisions can block/);
+    assert.match(head, /a routing rule here or a recorded agent version in Kafka/, 'both are examples of the same check');
+    assert.match(head, /No live agent or Jira Automation runs here\./);
+    assert.doesNotMatch(head, /your routing agent|agent goes live/);
+  }
+  assert.match(pages[0]!, /ShopFlow demo · Sample tickets · Six fictitious tickets, not a Jira site\./, 'the demo still says it is not Jira');
+});
+
+test('the tab title and description ask the same question as the page', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.equal(/<title>([^<]*)<\/title>/.exec(html)?.[1], 'Takeover: which past routing decisions would this change break?');
+  const description = /<meta name="description" content="([^"]*)">/.exec(html)?.[1] ?? '';
+  assert.match(description, /routing rule/);
+  assert.match(description, /recorded agent answers/);
+  assert.match(description, /past Jira decisions/);
+  assert.doesNotMatch(description, /goes live/);
 });

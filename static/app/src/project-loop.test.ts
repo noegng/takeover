@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mountLoop, quickReasons } from './project-loop.ts';
 
 type Payload = Record<string, unknown>;
-type Fake = { type: string; target?: unknown; preventDefault?: () => void };
+type Fake = { type: string; target?: unknown; preventDefault?: () => void; repeat?: boolean; key?: string };
 type Project = (req: { payload: unknown; context: unknown }) => Promise<Record<string, unknown>>;
 
 const { createProject } = (await import(new URL('../../../src/project.mjs', import.meta.url).href)) as {
@@ -109,6 +109,11 @@ function mount(invoke: (p: Payload) => Promise<unknown>, options?: { sample?: bo
     click: (act: string, data: Record<string, string> = {}) => fire({ type: 'click', target: el(['[data-act]'], { dataset: { act, ...data } }) }),
     type: (name: string, value: string) => fire({ type: 'input', target: el([], { name, value }) }),
     toggle: (open: boolean) => fire({ type: 'toggle', target: el(['details.loop-activity'], { open }) }),
+    keydown: (act: string, repeat: boolean) => {
+      let prevented = false;
+      fire({ type: 'keydown', repeat, key: 'Enter', target: el(['[data-act]'], { dataset: { act } }), preventDefault: () => { prevented = true; } });
+      return prevented;
+    },
     submit: (form: string) => fire({ type: 'submit', target: el(['form[data-form]'], { dataset: { form } }), preventDefault: () => {} }),
   };
 }
@@ -605,8 +610,12 @@ test('the ShopFlow walkthrough shows its steps, the current one, and a button th
   assert.match(ui.html(), /name="loop-term" value="transaction"/);
   ui.submit('loop-rule');
   await ui.settle();
+  const before = ui.calls.length;
   ui.click('guide-next');
-  assert.equal(ui.focused.at(-1), '#lp-decision-reason', 'with a ready measure, the next control is the reason');
+  assert.equal(ui.focused.at(-1), '#lp-approve', 'the reason is optional here, so the next control is the approval itself');
+  await ui.settle();
+  assert.equal(ui.calls.length, before, 'Show me / Next never decides');
+  assert.match(ui.read(), /Reason \(optional\)/);
   ui.type('loop-decision-reason', 'Transactions are Payments.');
   ui.click('loop-decide', { choice: 'approve' });
   await ui.settle();
@@ -677,10 +686,10 @@ test('a malformed activity list or permission flag is never shown as data', asyn
 
 // ── JURY-V3: a safer alternative offered with a risky measure, measured on request, never approved for the person ──
 
-async function shopWithTests() {
+async function shopWithTests(csv = SHOP_CSV) {
   // The approval, pause and replacement must have distinct times even on a fast test runner.
   let clock = Date.UTC(2026, 11, 13, 12);
-  const site = shopSite(SHOP_CSV, { now: () => new Date(clock += 1000) });
+  const site = shopSite(csv, { now: () => new Date(clock += 1000) });
   const call = site.session('shopflow-demo-admin', { admin: true }) as (p: Payload) => Promise<Record<string, unknown>>;
   for (const [key, team] of [['SHOP-1', 'Notifications'], ['SHOP-2', 'Payments'], ['SHOP-3', 'Payments']] as const) {
     const { decisions } = await call({ op: 'routing' }) as { decisions: { key: string; revision: string }[] };
@@ -1124,4 +1133,58 @@ test('N13: an empty reason marks the field invalid and points it at the message'
   ui.submit('loop-save');
   await ui.settle();
   assert.doesNotMatch(ui.html(), /aria-invalid/);
+});
+
+// ── Step 4 of the guide: it leads to the decision, never takes it ─────────────────────────────────────────────────
+
+/** ShopFlow plus a Checkout ticket about a transaction: approving “transaction” → Payments changes a Jira decision. */
+const SHOP_CSV_BREAKS = `${SHOP_CSV.trimEnd()}\nTransaction fee shown twice at checkout,Checkout,The basket shows the card fee on two lines.\n`;
+
+async function shopMeasured(csv: string) {
+  const ui = mount(await shopWithTests(csv), { sample: true });
+  await ui.settle();
+  ui.click('loop-term', { term: 'retry' });
+  ui.submit('loop-rule');
+  await ui.settle();
+  ui.click('loop-term', { term: 'transaction' });
+  ui.submit('loop-rule');
+  await ui.settle();
+  assert.match(text(guideStep(ui)), /4 Measure “transaction” and approve it/);
+  return ui;
+}
+
+test('when the measure makes the reason required, step 4 leads to the reason field and nothing is decided', async () => {
+  const ui = await shopMeasured(SHOP_CSV_BREAKS);
+  assert.match(ui.read(), /Ready for a decision\..*approving needs a reason/);
+  assert.match(ui.html(), /id="lp-check"[\s\S]*data-act="guide-next"[^>]*>Next: approve “transaction”/);
+  for (const act of ['guide-next', 'guide-next']) {
+    ui.click(act);
+    assert.equal(ui.focused.at(-1), '#lp-decision-reason');
+  }
+  await ui.settle();
+  assert.equal(ui.calls.filter((c) => c.op === 'decide').length, 0, 'the guide never decides');
+
+  ui.click('loop-decide', { choice: 'approve' });
+  await ui.settle();
+  assert.equal(ui.calls.filter((c) => c.op === 'decide').length, 0, 'an empty reason stops a required approval in the page');
+  assert.match(ui.read(), /Explain why changing 1 decision recorded in Jira is acceptable\./);
+});
+
+test('the server still refuses a required approval without a reason, whatever the page did', async () => {
+  const call = await shopWithTests(SHOP_CSV_BREAKS);
+  const sim = await call({ op: 'simulate', rule: { term: 'transaction', team: 'Payments' } }) as { revision: string };
+  const reply = await call({ op: 'decide', rule: { term: 'transaction', team: 'Payments' }, choice: 'approve', reason: '', revision: sim.revision });
+  assert.equal(reply.ok, false);
+  assert.match(String(reply.error), /Explain why changing 1 decision recorded in Jira is acceptable/);
+});
+
+test('a held Enter key cannot carry from Show me onto Approve rule', async () => {
+  const ui = await shopMeasured(SHOP_CSV);
+  ui.click('guide-next');
+  assert.equal(ui.focused.at(-1), '#lp-approve');
+  assert.equal(ui.keydown('loop-decide', true), true, 'an auto-repeated key on a decision button is ignored');
+  assert.equal(ui.keydown('loop-decide', false), false, 'a fresh key press still works');
+  assert.equal(ui.keydown('guide-next', true), false, 'other buttons keep their behaviour');
+  await ui.settle();
+  assert.equal(ui.calls.filter((c) => c.op === 'decide').length, 0);
 });

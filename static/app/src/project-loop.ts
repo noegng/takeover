@@ -474,13 +474,15 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     const confirmed = testOf(SHOP.confirm);
     const toFix = SHOP.correct.filter((k) => testOf(k)?.team !== SHOP.team);
     const ready = state.report?.rule.term === SHOP.narrow && state.report.rule.team === SHOP.team && !state.report.blockers.length;
+    // The guide leads to the decision and never takes it: the reason when the measure requires one, otherwise the button.
+    const decision = state.report?.counts.breaks ? '#lp-decision-reason' : '#lp-approve';
     // A paused rule keeps its approval in the history: only the active list says it routes titles now.
     const active = state.activeRules?.some((r) => r.term === SHOP.narrow && r.team === SHOP.team) ?? false;
     return [
       { label: `Confirm ${SHOP.confirm}`, action: `confirm ${SHOP.confirm}`, done: !!confirmed && confirmed.team === state.data?.decisions.find((x) => x.key === SHOP.confirm)?.jira, go: () => reveal(SHOP.confirm, true) },
       { label: `Correct ${SHOP.correct.join(' and ')} to ${SHOP.team}`, action: `correct ${toFix[0] ?? SHOP.correct[0]}`, done: !toFix.length, go: () => reveal(toFix[0] ?? SHOP.correct[0]!, false, SHOP.team) },
       { label: `Measure “${SHOP.broad}”`, action: `measure “${SHOP.broad}”`, done: state.measured.has(SHOP.broad) || decided(SHOP.broad), go: (run) => setRule(SHOP.broad, run) },
-      { label: `Measure “${SHOP.narrow}” and approve it`, action: ready ? `approve “${SHOP.narrow}”` : `measure “${SHOP.narrow}”`, done: active, go: (run) => (ready ? focus('#lp-decision-reason') : setRule(SHOP.narrow, run)) },
+      { label: `Measure “${SHOP.narrow}” and approve it`, action: ready ? `approve “${SHOP.narrow}”` : `measure “${SHOP.narrow}”`, done: active, go: (run) => (ready ? focus(decision) : setRule(SHOP.narrow, run)) },
       { label: 'Try a new title', action: 'try a new title', done: state.paymentsSeen, go: () => { offerExample(); focus('#route-title'); } },
     ];
   };
@@ -911,6 +913,10 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
         break;
       }
     }
+  });
+  // The guide may move the focus onto Approve rule: a held key repeating from Show me must not press it.
+  region.addEventListener('keydown', (event) => {
+    if (event.repeat && event.key === 'Enter' && target(event)?.closest?.('[data-act]')?.dataset?.act === 'loop-decide') event.preventDefault();
   });
   region.addEventListener('submit', (event) => {
     const form = target(event)?.closest?.('form[data-form]')?.dataset?.form;
