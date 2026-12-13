@@ -96,6 +96,8 @@ export async function checkShopFlow(page, capture) {
   await page.click('[data-act="route-pause"]');
   await page.click('[data-act="route-pause-confirm"]');
   await page.waitForSelector('#route-paused');
+  assert.match(await page.$eval('.loop-activity', el => el.textContent), /Paused "transaction" → Payments/);
+  assert.match(await page.$eval('.route-active', el => el.innerText), /Past approvals stay in the history/);
   assert.equal(await page.$('#lp-decision-done [data-act="route-try"]'), null, 'paused rule cannot still say Active now');
   assert.equal(await page.$('.project-verdict.is-blocked'), null, 'clear the old ticket verdict after pause');
   await page.click('[data-act="route-suggest"]');

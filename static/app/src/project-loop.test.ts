@@ -793,6 +793,8 @@ test('after pausing “transaction”, the old approval no longer shows the appr
   ui.click('route-pause-confirm');
   await ui.settle();
   assert.match(ui.read(), /Paused “transaction” → Payments/);
+  assert.match(ui.read(), /Recent activity .*Paused "transaction" → Payments/);
+  assert.match(ui.read(), /Past approvals stay in the history/);
   assert.doesNotMatch(ui.read(), /Walkthrough done/);
   assert.match(text(guideStep(ui)), /4 Measure “transaction” and approve it/);
   assert.doesNotMatch(ui.html(), /class="loop-guide-step is-done"><span class="loop-guide-n">4</);
@@ -844,4 +846,18 @@ test('a change in scan coverage invalidates a report even when the visible rows 
   ui.click('loop-refresh');
   await ui.settle();
   assert.match(ui.read(), /Measure the rule again/);
+});
+
+test('Next measures both sample rules with one click and never decides for the reviewer', async () => {
+  const ui = mount(await shopWithTests(), { sample: true });
+  await ui.settle();
+  for (const [term, verdict] of [['retry', 'Approval is blocked'], ['transaction', 'Ready for a decision']] as const) {
+    ui.click('guide-next', { run: 'measure' });
+    await ui.settle();
+    assert.equal(ui.calls.at(-1)?.op, 'simulate');
+    assert.deepEqual(ui.calls.at(-1)?.rule, { term, team: 'Payments' });
+    assert.ok(ui.read().includes(verdict));
+    assert.equal(ui.focused.at(-1), '#lp-verdict');
+    assert.ok(!ui.calls.some((c) => c.op === 'decide'));
+  }
 });

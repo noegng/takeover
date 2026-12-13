@@ -106,5 +106,12 @@ async function checkGuidedChoices(page) {
     await page.click('#lp-save');
   }
   await page.waitForFunction(() => document.querySelector('.loop-guide-step.is-current')?.innerText.includes('retry'));
+  for (const [term, verdict] of [['retry', 'Approval is blocked'], ['transaction', 'Ready for a decision']]) {
+    const next = '#lp-check [data-act="guide-next"]';
+    assert.equal(await page.$eval(next, el => el.innerText), `Next: measure “${term}”`);
+    await page.click(next);
+    await page.waitForFunction(text => document.querySelector('#lp-verdict')?.innerText.includes(text), {}, verdict);
+    assert.equal(await page.$('.loop-history li'), null);
+  }
   await page.reload();
 }

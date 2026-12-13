@@ -294,7 +294,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   <p class="loop-saved"><strong>Saved.</strong> ${esc(s.key)} now belongs to ${esc(s.team)} in your shared tests.</p>
   <p>${demo ? 'Demo check results' : 'The existing check, used by “Test this proposal” and the Rovo action, now answers'}:</p>
   ${lines ? `<ul>${lines}</ul>` : ''}${origin}${s.checkError ? `<p class="project-error">${esc(s.checkError)}</p>` : ''}
-  ${next ? `<button type="button" class="btn btn-card" data-act="guide-next">Next: ${esc(next.action)}</button>` : ''}
+  ${next ? `<button type="button" class="btn btn-card" data-act="guide-next" data-run="measure">Next: ${esc(next.action)}</button>` : ''}
 </div>`;
   };
 
@@ -414,7 +414,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   };
 
   // ── ShopFlow walkthrough (sample mode only): progress from the data, one button to the next control ──────────
-  type Step = { label: string; action: string; done: boolean; go: () => void };
+  type Step = { label: string; action: string; done: boolean; go: (run: boolean) => void };
   const testOf = (key: string) => state.data?.decisions.find((x) => x.key === key)?.test ?? null;
   const decided = (term: string) => state.data?.history.some((h) => h.text.includes(`“${term}”`)) ?? false;
   /** Shows a row whatever the filter and opens its form, as its own button would, `pick` already chosen. Never saves. */
@@ -423,25 +423,27 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     if (x && state.filter !== 'all' && statusOf(x) !== state.filter) { state.filter = 'all'; drawHead(); }
     openRow(key, keep, pick);
   };
-  const setRule = (term: string) => {
+  const setRule = (term: string, run: boolean) => {
+    if (state.measuring || state.deciding) return;
     state.term = term;
     state.ruleTeam = SHOP.team;
     clearReport();
     state.decisionNotice = '';
+    if (run) return void measure();
     drawRule();
     focus('#lp-measure');
   };
   const steps = (): Step[] => {
     const confirmed = testOf(SHOP.confirm);
     const toFix = SHOP.correct.filter((k) => testOf(k)?.team !== SHOP.team);
-    const ready = state.report?.rule.term === SHOP.narrow && !state.report.blockers.length;
+    const ready = state.report?.rule.term === SHOP.narrow && state.report.rule.team === SHOP.team && !state.report.blockers.length;
     // A paused rule keeps its approval in the history: only the active list says it routes titles now.
     const active = state.activeRules?.some((r) => r.term === SHOP.narrow && r.team === SHOP.team) ?? false;
     return [
       { label: `Confirm ${SHOP.confirm}`, action: `confirm ${SHOP.confirm}`, done: !!confirmed && confirmed.team === state.data?.decisions.find((x) => x.key === SHOP.confirm)?.jira, go: () => reveal(SHOP.confirm, true) },
       { label: `Correct ${SHOP.correct.join(' and ')} to ${SHOP.team}`, action: `correct ${toFix[0] ?? SHOP.correct[0]}`, done: !toFix.length, go: () => reveal(toFix[0] ?? SHOP.correct[0]!, false, SHOP.team) },
-      { label: `Measure “${SHOP.broad}”`, action: `measure “${SHOP.broad}”`, done: state.measured.has(SHOP.broad) || decided(SHOP.broad), go: () => setRule(SHOP.broad) },
-      { label: `Measure “${SHOP.narrow}” and approve it`, action: ready ? `approve “${SHOP.narrow}”` : `measure “${SHOP.narrow}”`, done: active, go: () => (ready ? focus('#lp-decision-reason') : setRule(SHOP.narrow)) },
+      { label: `Measure “${SHOP.broad}”`, action: `measure “${SHOP.broad}”`, done: state.measured.has(SHOP.broad) || decided(SHOP.broad), go: (run) => setRule(SHOP.broad, run) },
+      { label: `Measure “${SHOP.narrow}” and approve it`, action: ready ? `approve “${SHOP.narrow}”` : `measure “${SHOP.narrow}”`, done: active, go: (run) => (ready ? focus('#lp-decision-reason') : setRule(SHOP.narrow, run)) },
       { label: 'Try a new title', action: 'try a new title', done: state.paymentsSeen, go: () => focus('#route-title') },
     ];
   };
@@ -517,7 +519,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
 </li>`;
     }).join('');
     return `<div class="route-active" aria-labelledby="lp-h-active">${heading}
-  ${rules.length ? `<p class="project-hint">Used for recommendations after shared tests. Each rule stays active until someone pauses it or approves another rule for the same words.</p> <ul class="route-rules">${items}</ul>${manage ? '' : '<p class="project-hint">Only a project administrator can pause a rule.</p>'}` : `<p class="project-hint">No rule is active yet. Measure a rule on past decisions and approve it to recommend a component for new titles.</p>`}
+  ${rules.length ? `<p class="project-hint">Used for recommendations after shared tests. Each rule stays active until someone pauses it or approves another rule for the same words.</p> <ul class="route-rules">${items}</ul>${manage ? '' : '<p class="project-hint">Only a project administrator can pause a rule.</p>'}` : `<p class="project-hint">No rule is active yet. ${state.data?.history.some((h) => h.choice === 'approve') ? 'Past approvals stay in the history even when a rule was paused or approved before recommendations were available. ' : ''}A project administrator can measure and approve a rule to enable recommendations.</p>`}
   ${error}${paused}
 </div>`;
   };
@@ -680,6 +682,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     } else state.measureError = reply.ok ? UNEXPECTED : reply.error;
     drawRule();
     drawGuide();
+    if (demo && state.saved) drawList();
     focus(state.report ? '#lp-verdict' : '#lp-measure-msg');
   }
 
@@ -775,6 +778,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     rulesChanged();
     drawActive();
     drawGuide();
+    await load();
     focus('#route-paused');
   }
 
@@ -818,7 +822,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
         break;
       }
       case 'route-try': focus('#route-title'); break;
-      case 'guide-next': nextStep()?.go(); break;
+      case 'guide-next': nextStep()?.go(data.run === 'measure'); break;
       case 'route-pause': state.confirmPause = data.id ?? null; state.pauseError = ''; state.paused = null; drawActive(); focus('[data-act="route-pause-confirm"]'); break;
       case 'route-pause-cancel': {
         const id = state.confirmPause;
