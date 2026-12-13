@@ -19,11 +19,11 @@ Each new approval records a decision and activates a rule in the same Forge KVS 
 - **Ask Rovo** which component should handle a ticket by key, or provide a proposed component for a verdict. The action invokes the same resolver as the page. Supplying an empty or invalid component gives a refusal. Omit it to request advice.
 - **Review a conflict** when matching terms point to different teams or a rule targets a removed component. Takeover recommends no team. Before approval the report lists unprotected historical tickets where the proposed term and another active term disagree. This warning only covers the measured titles. A saved test that the proposal contradicts still blocks approval.
 
-The measurement revision includes active rules, so an intervening change requires a new measurement. Concurrent approvals for a term are ordered by server timestamp and then activation ID. Reads of the active list use KVS queries. Visibility immediately after a write remains to be verified on Forge. Pausing, like approving, is reserved to project administrators.
+The measurement revision includes active rules, so an intervening change requires a new measurement. Concurrent approvals for a term are ordered by server timestamp and then activation ID. Reads of the active list use KVS queries. The development run confirmed that approval and pause persisted across reloads. On that build, the activity list showed the pause after a reload. Pausing, like approving, is reserved to project administrators.
 
 ## Governance
 
-The current version adds roles on top of the loop. It is redeployed to Forge (reported by the maintainer) but has been checked with simulated Jira rights only. Earlier Forge versions, the ones seen in Jira, let anyone with project access approve or pause. The public demo plays a single user who can approve and pause.
+On the Jira development site, the same account first used Takeover as a member and then as a project administrator. Jira granted `ADMINISTER_PROJECTS` after the account joined the project’s Administrators role. [The two-account check](SHARING.md) is still pending. The public demo plays a single user who can approve and pause.
 
 | Action | Who can do it |
 |---|---|

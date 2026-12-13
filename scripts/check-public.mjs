@@ -56,7 +56,7 @@ async function checkProofTabs(browser, page) {
   const [before, at] = [await loop(), page.url()];
   assert.match(before, /Approved.*transaction.*Payments/s);
   for (const [href, ready] of [
-    ['./jira.html', () => document.querySelectorAll('main img').length === 3 && [...document.images].every(img => img.complete && img.naturalWidth > 0)],
+    ['./jira.html', () => document.querySelectorAll('main img').length === 17 && [...document.images].every(img => img.complete && img.naturalWidth > 0)],
     ['./impact.html', () => document.querySelectorAll('.figure .num').length === 3],
   ]) {
     const opened = new Promise((resolve, reject) => {
@@ -73,8 +73,13 @@ async function checkProofTabs(browser, page) {
     assert.equal(url, new URL(href, base).href);
     // Puppeteer attaches interception after the popup's first request: load it again, served from dist/public.
     await tab.goto(url);
-    // The last gallery image loads lazily on some versions of Chrome.
-    if (href === './jira.html') await tab.evaluate(() => document.querySelector('main img[loading="lazy"]')?.scrollIntoView());
+    // Gallery images below the first load lazily: bring each into view so every one must load.
+    if (href === './jira.html') await tab.evaluate(async () => {
+      for (const img of document.querySelectorAll('main img[loading="lazy"]')) {
+        img.scrollIntoView();
+        await new Promise(requestAnimationFrame);
+      }
+    });
     await tab.waitForFunction(ready);
     assert.equal(await tab.evaluate(() => window.opener), null);
     for (const width of [1440, 390, 320]) {

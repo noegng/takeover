@@ -2,7 +2,7 @@
 
 What has been checked, by whom and when, and what has not. Dates are 2026.
 
-**In short.** The public demo and Forge deployments were checked separately on 13 Dec. We have yet to observe the new walkthrough inside Jira. On real Jira, only earlier versions have been seen: the blocked rule on a development site and the Kafka exercise on a production install. Roles were rehearsed offline with simulated Jira, never with two real accounts. Rovo is not available on our sites, so no Rovo answer exists. No team measurement exists.
+**In short.** On 13 Dec, on the development site, the Forge app built from commit `e10ed9c` passed all 16 steps of the administrator review on six real demo tickets: blocked rule, rejection, safer option, approval, recommendation, pause, history and recent activity, read back after reloads, Jira tickets unchanged. One account did it, first as a project member, then as a project administrator, so sharing between two people is not proven. On the production site SHOP is empty: the first-visit screen, sample mode and the Kafka exercise were seen there. The fixes B1–B3 made after `e10ed9c` are tested locally only. Rovo is not available on our sites, so no Rovo answer exists. No team measurement exists.
 
 "Reported" means the maintainer told us and the repository holds no log of it. Screenshots are in `docs/images/` or described where they come from.
 
@@ -33,11 +33,42 @@ The gallery holds two real Jira captures from earlier versions (12 Dec) and one 
 | Forge deployment of `a608f34` | Development 2.7.0 and production 2.4.0 deployed successfully. Both installations up to date in `forge install list` | 13 Dec |
 | Forge deployment of `7d75a28` with development 2.6.0, production 2.3.0, both installs up to date | `forge deploy` and `forge install list`. No observation inside Jira yet | 13 Dec |
 
-The Jira runs above use versions before recommendations, pause and roles.
+The Jira runs above, before 13 Dec, use versions before recommendations, pause and roles.
+
+### Commit `e10ed9c` in Jira, 13 Dec, one account
+
+One account, using Claude in Chrome. Full screenshots: `design/validation/jira/v3/` in the hackathon folder; selected ones below and in the [gallery](https://takeover-shopflow.vercel.app/jira.html).
+
+**As a member.** At first the account lacked *Administer Projects* on SHOP (Jira `mypermissions`): the project's permission scheme grants it only to the project role Administrators, which was empty on both sites. Takeover therefore treated the account as a member.
+
+| Claim | Evidence |
+|---|---|
+| Development site (Forge 2.8.0): the page reads 6 SHOP tickets and 3 shared tests saved on 12 Dec | Screenshot; counters 3 to review, 2 corrected, 1 confirmed |
+| `retry` → Payments: fixes SHOP-2 and SHOP-3, contradicts the SHOP-1 test, "Approval is blocked", safer option `transaction` | [Screenshot](images/jira-v3-05-blocked-rule.jpg) |
+| Measuring the safer option from the verdict: fixes 2, agrees with SHOP-4, contradicts 0, approves nothing | [Screenshot](images/jira-v3-06-safer-alternative.jpg) |
+| A member sees no Approve or Reject button, cannot replace the SHOP-2 test, and the history lists the 12 Dec rejection and approval with reasons | [Screenshot](images/jira-v3-09-governance.jpg) |
+| A member saves a first test on SHOP-6; after a reload it is read back as `Member aadeee`; recent activity shows neither ticket key nor reason | Screenshots; Jira `updated` dates of the six tickets unchanged |
+| Production site (Forge 2.5.0): empty SHOP shows the first-visit screen; sample mode replays the ShopFlow scenario including approval, recommendation and pause; Kafka shows B 39/49 against A 37/49, blocked by KAFKA-21244 | Screenshots, including [sample mode](images/jira-v3-08-recommendation.jpg) and [Kafka](images/jira-v3-12-kafka-regression.jpg). Sample mode is fictitious data in the tab's memory |
+
+**As a project administrator.** The same account was then added to the SHOP role Administrators on both sites, without any code change. `ADMINISTER_PROJECTS` became true and Takeover showed the administrator controls after a reload. On the development site, all 16 steps passed:
+
+| # | Step | Observed |
+|---|---|---|
+| 1–2 | SHOP-1 protected by Notifications, SHOP-2 and SHOP-3 by Payments | "from a shared test"; "Retire this test" visible |
+| 3–5 | `retry` → Payments measured and blocked even for an administrator, then rejected with a reason | Approve disabled, Reject active; "Rejected … No rule was activated or paused." [Screenshot](images/jira-admin-02-real-blocked-rule.jpg) |
+| 6–7 | `transaction` → Payments measured | Fixes SHOP-2 and SHOP-3, SHOP-4 already agrees, 0 contradictions. [Screenshot](images/jira-admin-03-real-safer-alternative.jpg) |
+| 8–10 | Approved with a reason; listed under Active rules; still there after a full reload | "Active now … Nothing was written to Jira." |
+| 11–12 | "Transaction failed" and SHOP-4 | "Payments · from an approved rule". [Screenshot](images/jira-admin-06-real-recommendation.jpg) |
+| 13–15 | Rule paused; after a reload SHOP-4 gets no recommendation; SHOP-2 keeps Payments from its test | "It recommends nothing now." |
+| 16 | History and recent activity | 4 decisions with measures and reasons ([screenshot](images/jira-admin-08-real-history.jpg)); 4 activity entries, Paused, Approved, Rejected, Saved, without ticket keys or reasons ([screenshot](images/jira-admin-09-real-audit.jpg)) |
+
+After the session the six tickets kept their components and their last-update dates of 12 Dec. No console errors. On the production site the right was confirmed through Jira's API only, because SHOP is empty there.
+
+Not observed in Jira: two distinct accounts, the fixes B1–B3, Rovo.
 
 ## Offline and local
 
-Run on the `7d75a28` build: 244 backend and 311 interface tests pass, with TypeScript, both builds, `check:public`, `check:project`, `verify-sharing`, `verify-rovo` and `measure-impact`. Counts change with the build; rerun the commands for current figures.
+Run on the `7d75a28` build: 244 backend and 311 interface tests pass, with TypeScript, both builds, `check:public`, `check:project`, `verify-sharing`, `verify-rovo` and `measure-impact`. After the B1–B3 fixes, 247 backend and 319 interface tests, TypeScript, both builds and two Chromium runs pass. Counts change with the build; rerun the commands for current figures.
 
 | Claim | Evidence |
 |---|---|
@@ -51,10 +82,11 @@ Run on the `7d75a28` build: 244 backend and 311 interface tests pass, with TypeS
 | The Rovo handler gives the page's verdicts | `node scripts/verify-rovo.mjs` and the Rovo tests, against the same project service with simulated Jira and storage |
 | The registered manifest matches the template without the LLM module | `test/manifest.test.mjs` |
 | The impact figures | `node scripts/measure-impact.mjs` and `test/impact.test.mjs` |
+| B1–B3, after `e10ed9c`: a pause appears in recent activity without a reload; the history explains an approval whose rule is no longer active; **Next: measure …** runs the measure without approving | Tests against doubles and Chromium on the local build. Not yet reviewed in Jira |
 
 ### Governance: what the tests pin, and what they do not
 
-Project administrators alone approve, reject or pause rules and replace or retire tests; contributors can add a first test and measure a rule; governed changes are listed under a pseudonym. Checked offline only, with simulated Jira rights and storage.
+Project administrators alone approve, reject or pause rules and replace or retire tests; contributors can add a first test and measure a rule; governed changes are listed under a pseudonym. The full permission matrix was tested with simulated Jira rights and storage. The Jira runs above covered one account in two successive roles.
 
 - **Retiring a test** requires a ticket the administrator can open. A test on a ticket nobody can open is refused (`Ticket not found or not accessible.`), stays stored and keeps blocking approvals. There is no way to remove it from the app.
 - **Pseudonyms are shared, not anonymous.** The recent-activity list and rule history show `Member` plus six hexadecimal characters to everyone with project access. The value is the start of a SHA-256 of the project id, a random per-project key and the Atlassian account ID. The tests inject a fake key: they check stability within a project, difference across projects, that the account id and project id alone do not give the name, and that a missing key refuses the write. They do not exercise resistance to re-identification by colleagues.
@@ -63,10 +95,9 @@ Project administrators alone approve, reject or pause rules and replace or retir
 
 ## Not seen, or not checked
 
-- **The current version inside Jira.** Recommendations, pause and roles have not been observed on the development site or the production install. Forge KVS transactions, read-after-write behaviour and the secret storage that keeps one pseudonym key per project are unverified on Forge.
-- **Two real Jira accounts**: an administrator and a member on the same project, sharing tests and rule decisions, the pseudonym after reload, and one account refused a test on a ticket it cannot open. Simulated only.
-- **SHOP with tickets on the second site.** SHOP is empty there.
-- **Empty-project screen on the installed app.** Checked locally only.
+- **The fixes B1–B3 inside Jira.** Tested locally only. Forge KVS transactions and the secret storage that keeps one pseudonym key per project are exercised in Jira by one account only, never under concurrent writes.
+- **Two real Jira accounts**: an administrator and a member on the same project, sharing tests and rule decisions, and one account refused a test on a ticket it cannot open. Simulated only; in Jira one account was a member, then an administrator.
+- **SHOP with tickets on the production site.** SHOP is empty there.
 - **Rovo.** The action `check-team-decision` and its agent are shipped and tested offline. Rovo is not available on our sites, so no live answer has been seen. See [ROVO.md](ROVO.md).
 - **Teamwork Graph.** Written, off by default, never run on a site.
 - **Billed model calls in Forge.** Never made. The installed app shows recorded runs and refuses billed ones.

@@ -9,7 +9,7 @@
 
 ![Browser demo: the retry rule fixes SHOP-2 and SHOP-3, contradicts the shared test on SHOP-1 and "Approval is blocked"](docs/images/browser-demo-retry-blocked.png)
 
-**What has been verified?** You can try the full ShopFlow review in the public demo. Takeover is also deployed to Forge. The Jira screenshots show earlier releases. We have tested the two roles in simulation only and have yet to observe a live Rovo response. [Deployment and test record](docs/VERIFICATION.md).
+**What has been verified?** You can try the full ShopFlow review in the public demo. Inside Jira, the Forge app built from commit `e10ed9c` passed all 16 steps of the administrator review on six real demo tickets of a development site: blocked rule, rejection, safer option, approval, recommendation, pause, history and recent activity, each read back after a reload, with the Jira tickets left unchanged. One account did this, first as a project member, then as a project administrator, so sharing between two people is not proven. On the production site the project is empty: only the first-visit screen, sample mode and the Kafka exercise were seen there. Rovo has never answered live. [Test record](docs/VERIFICATION.md).
 
 ## Try it in five steps
 
@@ -63,7 +63,7 @@ The installation link is shared with the judges through the Codegeist submission
    | Promo code disappears when cart quantity changes | Checkout |
    | Shipping confirmation shows the wrong delivery date | Notifications |
 
-4. Open **Takeover** and follow steps 1 to 4 with your own ticket keys. The verdicts should match. This was seen on a development site with an earlier version, not yet with the current version or on a production install.
+4. Open **Takeover** and follow steps 1 to 4 with your own ticket keys. The verdicts should match those we observed with these six tickets on the development site. Not yet replayed with tickets on a production install.
 
 In the current version, project administrators approve, reject or pause rules and replace or retire tests. Other members can add a test on a ticket that has none and measure a rule. History shows each author as `Member` plus six characters, a per-project pseudonym, not anonymity. [Governance](docs/ARCHITECTURE.md#governance).
 
@@ -71,33 +71,47 @@ In the current version, project administrators approve, reject or pause rules an
 
 | Surface | Data | Jira connection | Evidence |
 |---|---|---|---|
-| **Browser demo** | Six fictional ShopFlow tickets, in memory per tab, one simulated user who can approve and pause | None | Commit `7d75a28` on the public URL: ShopFlow, gallery and results replayed in Chromium at 1440 and 390 px, 13 Dec |
+| **Browser demo** | Six fictional ShopFlow tickets, in memory per tab, one simulated user who can approve and pause | None | ShopFlow, gallery and results replayed in Chromium on the public URL at 1440 and 390 px. [Record](docs/VERIFICATION.md#public-browser-demo) |
 | **Kafka exercise** (demo and Jira app) | 49 real Apache Kafka decisions and **recorded** answers of three prompt versions | None. No model is called | Recorded 9–10 Dec 2026, [provenance](docs/PROVENANCE.md) |
-| **Forge app, earlier version** | Six ShopFlow tickets read from Jira on a development site; empty SHOP project and the Kafka exercise on a second, production site | Reads Jira as the signed-in user | Screen recording and screenshots, 12 Dec. No recommendations, pause or roles in that version |
-| **Forge app with project roles** | Same as above | Same | [Deployment verified](docs/VERIFICATION.md). In-app checks still pending |
+| **Forge app `e10ed9c`, development site** | Six real ShopFlow demo tickets read from Jira | Reads Jira as the signed-in user | 16 of 16 steps passed with one account, first a member, then a project administrator. Screenshots below. [Record](docs/VERIFICATION.md#real-jira) |
+| **Forge app, production site** | Empty SHOP project; sample mode (six fictitious tickets in memory) and the Kafka exercise | Reads Jira as the signed-in user | Screenshots. Administrator rights confirmed through Jira's API only: there is nothing to administer |
+| **Fixes after `e10ed9c`** (B1–B3) | Pause listed in recent activity without a reload, an inactive approval explained, **Next** runs the measure | Simulated Jira | Offline tests and Chromium on the local build. Not yet reviewed in Jira |
 | **Two roles** | The six ShopFlow tickets, one member and one administrator | Simulated Jira and storage, real resolver | Nine steps replayed offline by `node scripts/verify-sharing.mjs`. [Checklist for two real accounts](docs/SHARING.md) |
 | **Rovo action** | Same project service as the page | Simulated Jira | Offline tests and `node scripts/verify-rovo.mjs`. Rovo is not available on our sites, so it has never answered live. [Details](docs/ROVO.md) |
 
 ## Screenshots from Jira
 
-These captures are real but come from **earlier versions**, before recommendations and roles. They show Jira in French and Takeover in English. The [online gallery](https://takeover-shopflow.vercel.app/jira.html) adds a third image of the current version's rule history; it is a **simulation** (the app's server code against simulated Jira and storage) and is labelled as such.
+Development site, Forge app built from `e10ed9c`, six real demo tickets, the same account after it became project administrator. Jira is in French, Takeover in English. The [online gallery](https://takeover-shopflow.vercel.app/jira.html) adds the approval, the pause, the member view, the production site and earlier versions.
 
-![Takeover as a Jira project page: the retry rule contradicts one shared test, approval is blocked](docs/images/jira-dev-retry-blocked.png)
+![Takeover tab in the ShopFlow Jira project: even for an administrator, retry to Payments contradicts the SHOP-1 shared test, approval is blocked and transaction is offered as a safer option](docs/images/jira-admin-02-real-blocked-rule.jpg)
 
-Development site, ShopFlow project ("Dév" badge next to the tab). The six tickets and their components were read from Jira.
+Even for an administrator, `retry` → Payments is blocked: it would move SHOP-1 against its shared test. Takeover offers `transaction` instead.
 
-![Takeover opened on the SHOP project of a second Jira site, with all counters at zero](docs/images/second-site-installed.png)
+![Measure of transaction to Payments: SHOP-2 and SHOP-3 fixed, SHOP-4 already agrees, and a note on what approval would change](docs/images/jira-admin-03-real-safer-alternative.jpg)
 
-Second site, installed from the distribution link, no "Dev" badge. SHOP has no tickets there.
+`transaction` fixes SHOP-2 and SHOP-3, agrees with SHOP-4 and contradicts no test. Measuring approves nothing; the note says what approval would change.
 
-![Kafka exercise inside Jira on the second site: Skill B scores 39/49 against 37/49 but fails one saved test, KAFKA-21244](docs/images/second-site-kafka-blocked.png)
+![After approval, the title "Transaction failed" gets Payments from an approved rule](docs/images/jira-admin-06-real-recommendation.jpg)
 
-The Kafka exercise inside Jira on that site. B is blocked because it breaks KAFKA-21244, the one ticket the reviewer protected.
+Once approved, the rule recommends Payments for a new title, "Transaction failed". Jira itself is not changed.
+
+![Rule history in Jira: approval of transaction and rejection of retry by Member aadeee, with measures and reasons, above two earlier decisions](docs/images/jira-admin-08-real-history.jpg)
+
+The rule history keeps each decision with its measure and reason, under a per-project pseudonym. The two entries without an author come from an earlier version.
+
+![Recent activity after a reload: Paused, Approved, Rejected and Saved entries, with no ticket keys or reasons, and no active rule left](docs/images/jira-admin-09-real-audit.jpg)
+
+After the pause and a full reload, recent activity lists the pause, approval, rejection and saved test, without ticket keys or reasons. No rule is active anymore.
+
+![Kafka exercise inside Jira on the production site: Skill B scores 39/49 against 37/49 but fails one saved test, KAFKA-21244](docs/images/jira-v3-12-kafka-regression.jpg)
+
+The Kafka exercise on the production site. B is blocked because it breaks KAFKA-21244, the ticket the reviewer protected. Recorded answers; no model is called.
 
 ## Limits
 
-- **In Jira, earlier versions only.** The public demo includes recommendations, pause and the safer option. The two roles have been tested offline. All four checks inside Jira are still pending. SHOP with tickets has not been replayed on the production install.
-- **Two accounts.** Sharing and roles are tested with simulated users only, never with two real Jira accounts. A shared test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app. A refresh detects a changed ticket before saving an older draft. Two writes arriving at the same instant can still race.
+- **In Jira, one site with tickets.** The full review ran on the development site only. On the production site SHOP is empty, so administrator actions there were checked through Jira's API, not in the app.
+- **Fixes not yet seen in Jira.** B1–B3 pass offline and in Chromium on the local build only.
+- **Two accounts.** In Jira, one account was a member, then an administrator. Sharing between two people is tested with simulated users only. A shared test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app. A refresh detects a changed ticket before saving an older draft. Two writes arriving at the same instant can still race.
 - **Rovo.** Tested offline only; no live answer exists.
 - **Literal words, routing only.** The rule check matches words in titles, not a model's behaviour. A synthetic seventh ticket shows `transaction` also matching a database deadlock that belongs to Checkout; protecting it blocks the rule.
 - **Small recorded samples.** 49 Kafka cases, one 7B model, temperature 0. The reference is one person's decision (15 accounts made the 49) and can be wrong.

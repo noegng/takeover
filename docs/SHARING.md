@@ -1,6 +1,6 @@
 # Two people on one project: rehearse offline, then prove on Jira
 
-**Status, 12 Dec 2026.** The two-person path below passes **offline only**: the real `project` resolver (`src/project.mjs`) runs against simulated Jira and simulated app storage, with one member session and one administrator session. No Jira site, Forge runtime or second account was involved. Nothing on this page has been observed on a Jira site yet. The on-site check is section 2, to be run by Noé with two real accounts.
+**Status, 13 Dec 2026.** A reviewer used one account on the Jira development site, first as a member and then as a project administrator. The [on-site checks](VERIFICATION.md) covered the two roles in sequence, including approval, advice, pause and persistence. **Sharing between two distinct accounts has only been tested offline.** Section 2 describes how to verify it on Jira.
 
 Reproduce the offline result:
 
@@ -33,7 +33,7 @@ Limits of this rehearsal: it does not exercise the Forge bridge, the real `myper
 
 **Who:** Noé, with two accounts on the same Jira site where Takeover V3 is installed. Account A is a **member** of the SHOP project without the *Administer projects* permission. Account B is a **project administrator**. Use two browser profiles (or one private window), never the same session.
 
-**Before:** the SHOP project holds the six ShopFlow tickets (same titles and components as `static/app/fixtures/shop-demo.csv`), with no shared test and no rule yet. If the project already has tests or rules from earlier checks, use a fresh project or retire them first; otherwise the observations differ from the table above. Reasons must be the fictitious ones below.
+**Before:** the SHOP project holds the six ShopFlow tickets (same titles and components as `static/app/fixtures/shop-demo.csv`), with no shared test and no rule yet. Use a fresh demonstration project for the full rehearsal. Leave existing tests and rules intact. On the existing development project, both users can instead compare the saved Notifications test on SHOP-6 and its author after reloading. Record that narrower check separately. Reasons must be the fictitious ones below.
 
 Run the table of section 1 in the Takeover project page, in order, switching profile when the *Who* column changes and **reloading the page** at each switch:
 
