@@ -103,7 +103,11 @@ The Kafka exercise inside Jira on that site. B is blocked because it breaks KAFK
 
 ## Local changes, not yet published
 
-In progress in the local build only, on no public surface: a gallery of Jira captures, a standalone impact page (`./impact.html`) and an automatic comparison of variants. They will be described once deployed and checked.
+The local build opens the Jira gallery and replay results in separate tabs so the current review stays open. Run `npm run build:public` to generate both pages. The gallery labels two earlier Jira captures and a simulated V3 view.
+
+After protecting SHOP-1 and correcting SHOP-2 and SHOP-3, measure `retry`. Takeover offers `transaction` for a separate measurement. Both corrections informed the suggestion. The remaining match, SHOP-4, already agreed. Selecting the alternative never approves it. A hidden or unmeasured shared test prevents suggestions.
+
+Run `node scripts/verify-sharing.mjs` to rehearse both roles offline. The [two-account checklist](docs/SHARING.md) explains how to verify the result in Jira.
 
 ## Run it locally
 

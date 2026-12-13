@@ -163,3 +163,12 @@ export function routeTitle({ title, test, rules, teams, matches = matchingRules(
   const [team] = targets;
   return teams.includes(team) ? { source: 'rule', team, matches } : { source: 'unavailable', team: null, matches };
 }
+
+/**
+ * Tickets the rule mentions where an active rule on other words would send them elsewhere, with no shared test to
+ * settle it. Replacing the same term is not a conflict: the approval supersedes it.
+ */
+export function conflictingKeys(report, active) {
+  const competing = active.filter((r) => r.term !== report.rule.term && r.team !== report.rule.team);
+  return report.examples.filter((e) => e.source !== 'test' && matchingRules(e.title, competing).length > 0).map((e) => e.key);
+}

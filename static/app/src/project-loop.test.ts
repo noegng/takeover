@@ -641,3 +641,53 @@ test('a malformed activity list or permission flag is never shown as data', asyn
   await bad.settle();
   assert.match(bad.read(), /Decisions could not be read/);
 });
+
+// ── JURY-V3: a safer alternative offered with a risky measure, measured on request, never approved for the person ──
+
+async function shopWithTests() {
+  const call = shopProject(SHOP_CSV) as (p: Payload) => Promise<Record<string, unknown>>;
+  for (const [key, team] of [['SHOP-1', 'Notifications'], ['SHOP-2', 'Payments'], ['SHOP-3', 'Payments']] as const) {
+    const { decisions } = await call({ op: 'routing' }) as { decisions: { key: string; revision: string }[] };
+    await call({ op: 'save', key, team, reason: 'Team decision.', revision: decisions.find((x) => x.key === key)!.revision });
+  }
+  return call;
+}
+
+test('a blocked retry measure keeps its verdict first and offers transaction, measured without approving', async () => {
+  const ui = mount(await shopWithTests(), { sample: true });
+  await ui.settle();
+  ui.click('loop-term', { term: 'retry' });
+  ui.submit('loop-rule');
+  await ui.settle();
+  const html = ui.html();
+  assert.ok(html.indexOf('id="lp-verdict"') < html.indexOf('id="lp-alternative"'), 'the blocked verdict comes before the alternative');
+  assert.match(ui.read(), /Approval is blocked\./);
+  assert.match(ui.read(), /Corrections behind this rule: SHOP-2, SHOP-3\./);
+  assert.match(ui.read(), /Safer option: “transaction” → Payments keeps the corrections behind this rule \(SHOP-2, SHOP-3\) and contradicts no shared test\./);
+  assert.match(ui.read(), /Other tickets it mentions: SHOP-4 already agrees\. It fixes no ticket beyond those corrections\./);
+  assert.match(ui.read(), /Not evidence that it holds on new tickets/);
+  assert.match(html, /data-act="loop-alternative"[^>]*>Measure “transaction”<\/button>/);
+  ui.click('loop-alternative');
+  await ui.settle();
+  const measures = ui.calls.filter((c) => c.op === 'simulate');
+  assert.deepEqual(measures.at(-1), { op: 'simulate', rule: { term: 'transaction', team: 'Payments' } });
+  assert.equal(ui.calls.filter((c) => c.op === 'decide').length, 0, 'measuring never approves');
+  assert.match(ui.read(), /Ready for a decision\. It fixes 2 and contradicts no shared test\./);
+  assert.doesNotMatch(ui.html(), /id="lp-alternative"/);
+  assert.ok(ui.focused.includes('#lp-verdict'));
+});
+
+test('a malformed alternative is dropped and the blocked verdict stays', async () => {
+  const real = await shopWithTests();
+  const ui = mount(async (p) => {
+    const out = await real(p);
+    if (p.op === 'simulate') (out.report as Record<string, unknown>).alternative = { rule: { term: 'transaction', team: 'Checkout' } };
+    return out;
+  }, { sample: true });
+  await ui.settle();
+  ui.click('loop-term', { term: 'retry' });
+  ui.submit('loop-rule');
+  await ui.settle();
+  assert.match(ui.read(), /Approval is blocked\./);
+  assert.doesNotMatch(ui.html(), /lp-alternative|loop-alternative/);
+});

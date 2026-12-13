@@ -5,6 +5,7 @@
 // Regions are redrawn from state, so a late reply never wipes what the person is typing in another one.
 // Governance (JURY-V2): the server says whether this person can manage (`canManage`); only then are approve, reject,
 // pause and replacing a test offered. The server enforces it on every call; the page only avoids dead ends.
+import { describeAlternative, parseAlternative, parseSupport, type Alternative } from './rule-alternative.ts';
 import { checkOrigin, describeSuggestion, parseActiveRules, parseSuggestion, titleProblem, TITLE_MAX, type ActiveRule } from './routing-advice.ts';
 
 
@@ -18,7 +19,7 @@ type Pattern = { from: string | null; to: string; tickets: string[]; terms: stri
 type Rule = { term: string; team: string };
 type Example = { key: string; title: string; jira: string | null; reference: string; source: 'test' | 'jira'; outcome: Outcome };
 type Counts = Record<Outcome, number>;
-type Report = { rule: Rule; text: string; measured: number; scanned: number; truncated: boolean; examples: Example[]; counts: Counts; unmeasuredTests: string[]; conflictingKeys: string[]; blockers: string[] };
+type Report = { rule: Rule; text: string; measured: number; scanned: number; truncated: boolean; examples: Example[]; counts: Counts; unmeasuredTests: string[]; conflictingKeys: string[]; blockers: string[]; support: string[]; alternative: Alternative | null };
 type RuleDecision = { choice: 'approve' | 'reject'; text: string; reason: string; at: string; counts: Counts; measured: number; actor?: string };
 type Routing = { teams: string[]; scanned: number; limit: number; truncated: boolean; excluded: number; decisions: Decision[]; patterns: Pattern[]; history: RuleDecision[]; canManage: boolean };
 type Action = 'approve' | 'reject' | 'pause' | 'retire' | 'save';
@@ -121,7 +122,11 @@ function parseReport(v: unknown): Report | null {
     if (!e || !str(e.key) || !str(e.title) || !(e.jira === null || str(e.jira)) || !str(e.reference) || (e.source !== 'test' && e.source !== 'jira') || !OUTCOMES.includes(e.outcome as Outcome)) return null;
     examples.push({ key: e.key, title: e.title, jira: e.jira as string | null, reference: e.reference, source: e.source, outcome: e.outcome as Outcome });
   }
-  return { rule: { term: rule.term, team: rule.team }, text: r.text, measured: r.measured as number, scanned: r.scanned as number, truncated: r.truncated, examples, counts, conflictingKeys, unmeasuredTests: r.unmeasuredTests, blockers: r.blockers };
+  const measuredRule = { term: rule.term, team: rule.team };
+  // Optional additions (JURY-V3): anything malformed is dropped, never the verdict.
+  const support = parseSupport(r.support);
+  const alternative = support ? parseAlternative(r.alternative, measuredRule, support) : null;
+  return { rule: measuredRule, text: r.text, measured: r.measured as number, scanned: r.scanned as number, truncated: r.truncated, examples, counts, conflictingKeys, unmeasuredTests: r.unmeasuredTests, blockers: r.blockers, support: support ?? [], alternative };
 }
 
 type Reply = { ok: true; body: Record<string, unknown> } | { ok: false; error: string };
@@ -368,11 +373,31 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   </form>`;
     return `<div class="loop-report" id="lp-report" tabindex="-1">
   ${verdict}
+  ${alternativeView(r)}
   <p class="loop-provenance">Deterministic simulation · the rule’s words applied to ${plural(r.measured, 'title')} as Jira knew them. Not an agent’s answer: no model ran.</p>
   <p class="loop-sum">The rule mentions <strong>${mentioned} of ${r.measured}</strong> decisions. It fixes <strong>${c.fixes}</strong>, already agrees with <strong>${c.agrees}</strong>, changes <strong>${c.breaks}</strong> decision${c.breaks === 1 ? '' : 's'} recorded in Jira and contradicts <strong>${c['breaks-test']}</strong> shared test${c['breaks-test'] === 1 ? '' : 's'}. The ${r.measured - mentioned} other decisions do not mention “${esc(r.rule.term)}” and are not measured.</p>
+  ${supportView(r)}
   ${mentioned ? `<div class="loop-table"><table><caption class="visually-hidden">Decisions the rule mentions</caption><thead><tr><th scope="col">Ticket</th><th scope="col">Jira</th><th scope="col">Reference</th><th scope="col">With the rule (${esc(r.rule.team)})</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
   ${r.truncated ? `<p class="project-hint">The search covered the ${r.scanned} most recently updated tickets. Older tickets may also appear if they have shared tests.</p>` : ''}
   ${decision}
+</div>`;
+  };
+  /** The corrections the rule agrees with, kept apart from the other tickets it mentions. */
+  const supportView = (r: Report) => {
+    if (!r.support.length) return '';
+    const others = r.examples.filter((e) => !r.support.includes(e.key)).map((e) => e.key);
+    return `<p class="loop-support">Corrections behind this rule: ${r.support.map(esc).join(', ')}. ${others.length ? `Other tickets it mentions: ${others.map(esc).join(', ')}.` : 'It mentions no other ticket.'}</p>`;
+  };
+  /** A safer wording found by the server; measuring it is a new measure, and approving it still needs a decision. */
+  const alternativeView = (r: Report) => {
+    const a = r.alternative;
+    if (!a) return '';
+    const words = describeAlternative(a, r.support);
+    return `<div class="loop-alternative" id="lp-alternative">
+  <p><strong>Safer option:</strong> ${esc(words.lead)}</p>
+  <p>${esc(words.outside)}</p>
+  <p class="project-hint">${esc(words.caution)}</p>
+  <button type="button" class="btn btn-card" data-act="loop-alternative"${state.measuring ? ' aria-disabled="true"' : ''}>Measure “${esc(a.rule.term)}”</button>
 </div>`;
   };
   const historyView = (history: RuleDecision[]) => history.length ? `<section class="loop-history" aria-labelledby="lp-h-history">
@@ -764,6 +789,14 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
         break;
       }
       case 'loop-decide': if (data.choice === 'approve' || data.choice === 'reject') void decide(data.choice); break;
+      case 'loop-alternative': {
+        const a = state.report?.alternative;
+        if (!a || state.measuring) break;
+        state.term = a.rule.term;
+        state.ruleTeam = a.rule.team;
+        void measure();
+        break;
+      }
       case 'route-try': focus('#route-title'); break;
       case 'guide-next': nextStep()?.go(); break;
       case 'route-pause': state.confirmPause = data.id ?? null; state.pauseError = ''; state.paused = null; drawActive(); focus('[data-act="route-pause-confirm"]'); break;

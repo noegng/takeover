@@ -17,7 +17,8 @@
  * the payload never names the author and no raw account id is stored.
  */
 
-import { corrections, currentRules, matchingRules, recurringPatterns, routeTitle, ruleTerm, simulate } from './routing-loop.mjs';
+import { conflictingKeys, corrections, currentRules, matchingRules, recurringPatterns, routeTitle, ruleTerm, simulate } from './routing-loop.mjs';
+import { saferAlternative, supportOf } from './rule-alternative.mjs';
 
 const PROJECT_KEY = /^[A-Z][A-Z0-9_]{0,9}$/;
 const ISSUE_NUMBER = /^[1-9]\d{0,9}$/;
@@ -514,10 +515,10 @@ async function evaluateRule(deps, project, payload) {
   // A test on a ticket this user cannot open may contradict the rule. Never name it, never approve over it.
   if (data.hidden > 0) report.blockers = [...report.blockers, 'Some shared tests are on tickets you cannot open (restricted, moved or deleted), so someone who can open them must decide.'];
   // A replacement supersedes the same term. A different term can leave a ticket without advice.
-  const competing = active.filter(r => r.term !== rule.term && r.team !== rule.team);
-  report.conflictingKeys = report.examples
-    .filter(e => e.source !== 'test' && matchingRules(e.title, competing).length > 0)
-    .map(e => e.key);
+  report.conflictingKeys = conflictingKeys(report, active);
+  report.support = supportOf(report);
+  // Same data, same limits: never offered when a shared test is hidden or outside the measure.
+  report.alternative = saferAlternative(report, data.decisions, data.tests, { hidden: data.hidden, active });
   return { report, revision: await revision([report, active]) };
 }
 
