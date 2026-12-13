@@ -9,7 +9,7 @@
 
 ![Browser demo: the retry rule fixes SHOP-2 and SHOP-3, contradicts the shared test on SHOP-1 and "Approval is blocked"](docs/images/browser-demo-retry-blocked.png)
 
-**Status, 13 Dec 2026.** Commit `7d75a28` is live on the public demo and deployed to Forge (development 2.6.0, production 2.3.0; both installs up to date according to `forge install list`). On the public URL, the ShopFlow walkthrough, the [screenshot gallery](https://takeover-shopflow.vercel.app/jira.html) and the [replay results](https://takeover-shopflow.vercel.app/impact.html) were checked in Chromium at desktop and mobile widths. Inside Jira, only earlier versions have been seen: no screenshot of this version in Jira exists yet. Roles are verified offline only, and the Rovo action has never answered live. [Details](docs/VERIFICATION.md).
+**What has been verified?** You can try the full ShopFlow review in the public demo. Takeover is also deployed to Forge. The Jira screenshots show earlier releases. We have tested the two roles in simulation only and have yet to observe a live Rovo response. [Deployment and test record](docs/VERIFICATION.md).
 
 ## Try it in five steps
 
@@ -74,7 +74,7 @@ In the current version, project administrators approve, reject or pause rules an
 | **Browser demo** | Six fictional ShopFlow tickets, in memory per tab, one simulated user who can approve and pause | None | Commit `7d75a28` on the public URL: ShopFlow, gallery and results replayed in Chromium at 1440 and 390 px, 13 Dec |
 | **Kafka exercise** (demo and Jira app) | 49 real Apache Kafka decisions and **recorded** answers of three prompt versions | None. No model is called | Recorded 9–10 Dec 2026, [provenance](docs/PROVENANCE.md) |
 | **Forge app, earlier version** | Six ShopFlow tickets read from Jira on a development site; empty SHOP project and the Kafka exercise on a second, production site | Reads Jira as the signed-in user | Screen recording and screenshots, 12 Dec. No recommendations, pause or roles in that version |
-| **Forge app, current version** | Same as above | Same | Deployed 13 Dec (development 2.6.0, production 2.3.0). Not yet observed inside Jira |
+| **Forge app with project roles** | Same as above | Same | [Deployment verified](docs/VERIFICATION.md). In-app checks still pending |
 | **Two roles** | The six ShopFlow tickets, one member and one administrator | Simulated Jira and storage, real resolver | Nine steps replayed offline by `node scripts/verify-sharing.mjs`. [Checklist for two real accounts](docs/SHARING.md) |
 | **Rovo action** | Same project service as the page | Simulated Jira | Offline tests and `node scripts/verify-rovo.mjs`. Rovo is not available on our sites, so it has never answered live. [Details](docs/ROVO.md) |
 

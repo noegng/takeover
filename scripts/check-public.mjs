@@ -30,6 +30,7 @@ try {
   page.setDefaultTimeout(4000);
   await page.setViewport({ width: 1440, height: 900 });
   await page.goto(base);
+  await checkGuidedChoices(page);
   await checkShopFlow(page);
   await checkProofTabs(browser, page);
   await page.setViewport({ width: 390, height: 844 });
@@ -37,6 +38,7 @@ try {
   await page.waitForSelector('[data-key="SHOP-1"]');
   assert.equal(await page.$$eval('[data-act="loop-keep"]', list => list.length), 6);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await checkGuidedChoices(page);
   await checkShopFlow(page);
   await page.click('a.project-switch');
   await page.waitForSelector('.welcome');
@@ -79,4 +81,25 @@ async function checkProofTabs(browser, page) {
   }
   assert.equal(page.url(), at);
   assert.equal(await loop(), before);
+}
+
+// Exercise both walkthrough entry points before the independent manual review.
+async function checkGuidedChoices(page) {
+  await page.waitForSelector('.loop-guide-go');
+  await page.click('.loop-guide-go');
+  await page.click('#lp-save');
+  for (const key of ['SHOP-2', 'SHOP-3']) {
+    const next = '#lp-check [data-act="guide-next"]';
+    await page.waitForSelector(next);
+    await page.click(next);
+    const form = await page.waitForSelector(`[aria-label="Shared test for ${key}"]`);
+    const selected = await form.$('[name="loop-team"]:checked');
+    assert.ok(selected, key + ' should have a suggested component');
+    assert.equal(await selected.evaluate(el => el.value), 'Payments');
+    assert.equal(await selected.evaluate(el => el === document.activeElement), true);
+    await page.click('[data-act="loop-reason"]');
+    await page.click('#lp-save');
+  }
+  await page.waitForFunction(() => document.querySelector('.loop-guide-step.is-current')?.innerText.includes('retry'));
+  await page.reload();
 }

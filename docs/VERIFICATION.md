@@ -2,7 +2,7 @@
 
 What has been checked, by whom and when, and what has not. Dates are 2026.
 
-**In short.** Commit `7d75a28` runs on the public demo and was deployed to Forge on 13 Dec, but nobody has observed it inside Jira yet. On real Jira, only earlier versions have been seen: the blocked rule on a development site and the Kafka exercise on a production install. Roles were rehearsed offline with simulated Jira, never with two real accounts. Rovo is not available on our sites, so no Rovo answer exists. No team measurement exists.
+**In short.** The public demo and Forge deployments were checked separately on 13 Dec. We have yet to observe the new walkthrough inside Jira. On real Jira, only earlier versions have been seen: the blocked rule on a development site and the Kafka exercise on a production install. Roles were rehearsed offline with simulated Jira, never with two real accounts. Rovo is not available on our sites, so no Rovo answer exists. No team measurement exists.
 
 "Reported" means the maintainer told us and the repository holds no log of it. Screenshots are in `docs/images/` or described where they come from.
 
@@ -10,7 +10,8 @@ What has been checked, by whom and when, and what has not. Dates are 2026.
 
 | Claim | Evidence | Date |
 |---|---|---|
-| The demo at https://takeover-shopflow.vercel.app/ serves the `7d75a28` build | 11 served files compared with the local `dist/public/`, all identical | 13 Dec |
+| Public deployment of `a608f34` | All 17 HTML, CSS, JS, JPG and PNG files checked against the local build matched byte for byte | 13 Dec |
+| Public deployment of `7d75a28` | 11 served files compared with the local `dist/public/`, all identical | 13 Dec |
 | The five steps run without sign-in: three decisions, `retry` blocked, `transaction` measured and approved, a recommendation for a new title | Chromium replay of the public URL at 1440 and 390 px. Measuring the safer option from the blocked verdict approves nothing: Chromium on the local build | 13 Dec |
 | The [gallery](https://takeover-shopflow.vercel.app/jira.html) and [replay results](https://takeover-shopflow.vercel.app/impact.html) open in separate tabs without losing the decisions | Same replay: three images and three figures load, the decision is still in the history of the first tab | 13 Dec |
 | After the pause, SHOP-4 loses its recommendation while SHOP-2 keeps Payments from its shared test | Replay of the public URL after the deployment of `4a8f918`, and `npm run check:public` on the static build | 12 Dec |
@@ -29,7 +30,8 @@ The gallery holds two real Jira captures from earlier versions (12 Dec) and one 
 | Takeover 2.0.0 is deployed to Forge production | Forge CLI output, reported by the maintainer. The CLI also reported eligibility for Runs on Atlassian | 12 Dec |
 | Takeover is installed on a second Jira site through the distribution link and opens on its project page without a "Dev" badge | [Screenshot](images/second-site-installed.png); installation reported by the maintainer | 12 Dec, about 20:03 |
 | On that second site, the Kafka exercise runs inside Jira: 37/49 for A, 39/49 for B, B blocked by one saved test (KAFKA-21244) | [Screenshot](images/second-site-kafka-blocked.png) and two others | 12 Dec, 20:05–20:08 |
-| The current version (`7d75a28`) is deployed to Forge: development 2.6.0, production 2.3.0, both installs up to date | `forge deploy` and `forge install list`. No observation inside Jira yet | 13 Dec |
+| Forge deployment of `a608f34` | Development 2.7.0 and production 2.4.0 deployed successfully. Both installations up to date in `forge install list` | 13 Dec |
+| Forge deployment of `7d75a28` with development 2.6.0, production 2.3.0, both installs up to date | `forge deploy` and `forge install list`. No observation inside Jira yet | 13 Dec |
 
 The Jira runs above use versions before recommendations, pause and roles.
 
