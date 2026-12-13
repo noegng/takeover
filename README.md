@@ -9,14 +9,18 @@
 
 ![Browser demo: the retry rule fixes SHOP-2 and SHOP-3, contradicts the shared test on SHOP-1 and "Approval is blocked"](docs/images/browser-demo-retry-blocked.png)
 
-**What has been verified?** You can try the full ShopFlow review in the public demo. Inside Jira, the Forge app built from commit `e10ed9c` passed all 16 steps of the administrator review on six real demo tickets of a development site: blocked rule, rejection, safer option, approval, recommendation, pause, history and recent activity, each read back after a reload, with the Jira tickets left unchanged. One account did this, first as a project member, then as a project administrator, so sharing between two people is not proven. On the production site the project is empty: only the first-visit screen, sample mode and the Kafka exercise were seen there. Rovo has never answered live. [Test record](docs/VERIFICATION.md).
+**[Choose which tickets to protect](https://takeover-shopflow.vercel.app/impact.html#exercise).** Select KAFKA-21298 alone, then add KAFKA-21244. Both versions are now blocked, but three regressions in C still go undetected by those tests.
+
+**Try your own routing change.** [Run the offline check](docs/ROUTING-CHECK.md) on two JSON files in CI. Run `node scripts/check-routing.mjs --kafka` to see why a better score still fails. The command lists the four changed recommendations and identifies KAFKA-21244 without preselecting a test.
+
+**Verified in Jira.** A reviewer completed all 16 administrator steps on six development tickets after using the same account as a member. Production had an empty project. Sharing between two accounts and a live Rovo response remain unverified. [Test record](docs/VERIFICATION.md).
 
 ## Try it in five steps
 
 Open the [demo](https://takeover-shopflow.vercel.app/). No account is needed. It uses six fictional ShopFlow tickets kept in your browser tab, with no connection to Jira or Rovo. Reload to start over. **See it in Jira** and **See replay results** open in new tabs, so your decisions stay in place.
 
 1. **Confirm SHOP-1** (receipt email sent twice): choose **Jira is right**, keep Notifications, select **Save as shared test**.
-2. **Correct SHOP-2 and SHOP-3** to Payments. Both are payment problems filed under Checkout. Write a reason for each.
+2. **Correct SHOP-2 and SHOP-3** to Payments. Both are payment problems filed under Checkout. The guide suggests an editable reason for each. Review it before saving.
 3. In **Proposed rule**, choose `retry` and select **Measure on past decisions**. The rule fixes SHOP-2 and SHOP-3 but also moves the receipt email to Payments. It contradicts the test from step 1: **"Approval is blocked."**
 4. Under the verdict, **Safer option** proposes `transaction`. Select **Measure “transaction”**, then **Approve rule**.
 5. **The next ticket.** Select **Try a new title** and type `Transaction failed`: Takeover recommends Payments and names the word that matched. Type `Receipt email delayed`: no rule matches, so the choice stays with you.

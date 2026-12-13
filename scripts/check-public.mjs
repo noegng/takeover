@@ -42,6 +42,7 @@ try {
   await checkShopFlow(page);
   await page.click('a.project-switch');
   await page.waitForSelector('.welcome');
+  assert.equal(await page.$eval('.brand', el => el.getAttribute('aria-label')), 'Kafka demo home');
   await page.click('.welcome-start a');
   await page.waitForSelector('.swipe-card');
   assert.deepEqual(errors, []);
@@ -87,6 +88,8 @@ async function checkProofTabs(browser, page) {
       await tab.evaluate(() => document.fonts.ready.then(() => true));
       assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), href + ' overflows at ' + width);
     }
+    if (href === './jira.html') await checkViewer(tab);
+    else await checkProtection(tab);
     await tab.close();
   }
   assert.equal(page.url(), at);
@@ -96,6 +99,7 @@ async function checkProofTabs(browser, page) {
 // Exercise both walkthrough entry points before the independent manual review.
 async function checkGuidedChoices(page) {
   await page.waitForSelector('.loop-guide-go');
+  assert.equal(await page.$eval('.brand', el => el.hash), '#project');
   await page.click('.loop-guide-go');
   await page.click('#lp-save');
   for (const key of ['SHOP-2', 'SHOP-3']) {
@@ -107,7 +111,8 @@ async function checkGuidedChoices(page) {
     assert.ok(selected, key + ' should have a suggested component');
     assert.equal(await selected.evaluate(el => el.value), 'Payments');
     assert.equal(await selected.evaluate(el => el === document.activeElement), true);
-    await page.click('[data-act="loop-reason"]');
+    assert.match(await form.$eval('#lp-reason', el => el.value), /Payments/);
+    if (key === 'SHOP-3') await page.click('[data-act="loop-reason"]');
     await page.click('#lp-save');
   }
   await page.waitForFunction(() => document.querySelector('.loop-guide-step.is-current')?.innerText.includes('retry'));
@@ -118,5 +123,34 @@ async function checkGuidedChoices(page) {
     await page.waitForFunction(text => document.querySelector('#lp-verdict')?.innerText.includes(text), {}, verdict);
     assert.equal(await page.$('.loop-history li'), null);
   }
+  assert.match(await page.$eval('[data-region="loop"]', el => el.innerText), /Their titles share “transaction”/);
+  await page.type('#lp-decision-reason', 'Keeps receipt emails with Notifications.');
+  await page.click('#lp-approve');
+  await page.waitForSelector('.loop-history li');
+  await page.click('.loop-guide-go');
+  assert.match(await page.$eval('#route-title', el => el.value), /transaction/i);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#route-result')?.innerText.includes('Payments'));
   await page.reload();
+}
+
+async function checkViewer(tab) {
+  await tab.click('a.shot');
+  await tab.waitForSelector('#viewer[open]');
+  await tab.click('#viewer [data-act="zoom"]');
+  assert.ok(await tab.$eval('.viewer-pane', el => el.scrollWidth > el.clientWidth));
+  await tab.click('#viewer [data-act="next"]');
+  assert.match(await tab.$eval('#viewer-count', el => el.textContent), /2 of 17/);
+  await tab.keyboard.press('Escape');
+  await tab.waitForFunction(() => !document.querySelector('#viewer').open &&
+    document.activeElement === document.querySelectorAll('a.shot')[1]);
+}
+
+async function checkProtection(tab) {
+  const verdicts = () => tab.$$eval('[data-outcome] .state', nodes => nodes.map(el => el.innerText));
+  await tab.click('input[value="KAFKA-21298"]');
+  assert.deepEqual(await verdicts(), ['Allowed with a reason', 'Allowed with a reason']);
+  await tab.click('input[value="KAFKA-21244"]');
+  for (const verdict of await verdicts()) assert.match(verdict, /Blocked by KAFKA-21244/);
+  assert.match(await tab.$eval('[data-outcome] [data-version="C"]', el => el.innerText), /Detected 1 of 4/);
 }

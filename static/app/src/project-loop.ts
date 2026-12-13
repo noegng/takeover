@@ -38,7 +38,7 @@ const OUTCOME_WORDS: Record<Outcome, string> = {
 const UNEXPECTED = 'The app sent a reply this page does not understand.';
 const ACTION_WORDS: Record<Action, string> = { approve: 'Approved', reject: 'Rejected', pause: 'Paused', retire: 'Retired', save: 'Saved' };
 /** The ShopFlow walkthrough (sample mode): the tickets and words of the six fictitious tickets. */
-const SHOP = { confirm: 'SHOP-1', correct: ['SHOP-2', 'SHOP-3'], team: 'Payments', broad: 'retry', narrow: 'transaction' };
+const SHOP = { confirm: 'SHOP-1', correct: ['SHOP-2', 'SHOP-3'], team: 'Payments', broad: 'retry', narrow: 'transaction', example: 'Transaction export fails' };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 const rec = (v: unknown): Record<string, unknown> | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
@@ -444,8 +444,15 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
       { label: `Correct ${SHOP.correct.join(' and ')} to ${SHOP.team}`, action: `correct ${toFix[0] ?? SHOP.correct[0]}`, done: !toFix.length, go: () => reveal(toFix[0] ?? SHOP.correct[0]!, false, SHOP.team) },
       { label: `Measure “${SHOP.broad}”`, action: `measure “${SHOP.broad}”`, done: state.measured.has(SHOP.broad) || decided(SHOP.broad), go: (run) => setRule(SHOP.broad, run) },
       { label: `Measure “${SHOP.narrow}” and approve it`, action: ready ? `approve “${SHOP.narrow}”` : `measure “${SHOP.narrow}”`, done: active, go: (run) => (ready ? focus('#lp-decision-reason') : setRule(SHOP.narrow, run)) },
-      { label: 'Try a new title', action: 'try a new title', done: state.paymentsSeen, go: () => focus('#route-title') },
+      { label: 'Try a new title', action: 'try a new title', done: state.paymentsSeen, go: () => { offerExample(); focus('#route-title'); } },
     ];
+  };
+  /** Fills the title field with an example, only when the person has not typed one. Never submits. */
+  const offerExample = () => {
+    if (state.routeTitle.trim()) return;
+    state.routeTitle = SHOP.example;
+    const input = region.querySelector<HTMLInputElement>('#route-title');
+    if (input) input.value = SHOP.example;
   };
   const nextStep = () => (state.data ? steps().find((x) => !x.done) ?? null : null);
   const guideView = () => {
@@ -466,7 +473,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     if (!d) return '';
     const p = state.ruleSource;
     const lead = p
-      ? `<p>You moved ${p.tickets.map(esc).join(', ')} from ${team(p.from)} to ${esc(p.to)}. Their titles share “${esc(p.terms[0]!)}”.</p>`
+      ? `<p>You moved ${p.tickets.map(esc).join(', ')} from ${team(p.from)} to ${esc(p.to)}. Their titles share “${esc(p.terms.find((t) => t === state.term.trim().toLowerCase()) ?? p.terms[0]!)}”.</p>`
       : d.patterns.length === 0
         ? `<p>No recurring pattern yet. When two corrections move tickets from the same component to the same new one and their titles share a word, a rule is proposed here. You can also write one and measure it now.</p>`
         : '';
@@ -502,7 +509,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     const rules = state.activeRules;
     const teams = state.data?.teams;
     const heading = `<h3 id="lp-h-active">Active rules in ${project}${rules?.length ? ` <span class="route-count">${rules.length}</span>` : ''}</h3>`;
-    const paused = state.paused ? `<div class="project-notice route-paused" id="route-paused" tabindex="-1" role="status"><p>Paused “${esc(state.paused.term)}” → ${esc(state.paused.team)}. It recommends nothing now. To bring it back, measure it again and approve it.</p><button type="button" class="btn btn-card" data-act="route-remeasure">Measure it again</button></div>` : '';
+    const paused = state.paused ? `<div class="project-notice route-paused" id="route-paused" tabindex="-1" role="status"><p>Paused “${esc(state.paused.term)}” → ${esc(state.paused.team)}. It recommends nothing now. To bring it back, measure it again and approve it.${state.loadError ? ' The pause is saved. Only the refresh failed: select Refresh to update the decisions.' : ''}</p><button type="button" class="btn btn-card" data-act="route-remeasure">Measure it again</button></div>` : '';
     const error = state.pauseError ? `<p class="project-error" id="route-pause-msg" tabindex="-1" role="alert">${esc(state.pauseError)}</p>` : '';
     if (rules === null) return `<div class="route-active" aria-labelledby="lp-h-active">${heading}<p class="project-error">Active rules could not be read: ${esc(UNEXPECTED)}</p></div>`;
     const manage = state.data?.canManage ?? false;
@@ -605,7 +612,8 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     if (!d || state.saving) return;
     state.open = { key, revision: d.revision };
     state.choice = keep ? d.jira ?? '' : pick ?? d.test?.team ?? '';
-    state.reason = keep ? `Jira’s choice is right: ${d.jira} owns this work.` : d.test?.reason ?? '';
+    // The guide (`pick`) suggests an editable reason; a manual Correct leaves it to the person.
+    state.reason = keep ? `Jira’s choice is right: ${d.jira} owns this work.` : pick ? quickReasons(state.data!, d, pick)[0] ?? '' : d.test?.reason ?? '';
     state.rowError = '';
     state.saved = null;
     drawList();

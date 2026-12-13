@@ -34,13 +34,31 @@ figcaption p{margin:.4rem 0 0}
 .shot-label.is-sim{background:var(--sim)}
 .shot-label.is-sample{background:#6b4f00}
 .note{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);color:var(--muted);font-size:.95rem}
+html:has(#viewer[open]){overflow:hidden}
+#viewer{box-sizing:border-box;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--ink);color:#fff}
+#viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
+#viewer::backdrop{background:var(--ink)}
+#viewer button{flex-shrink:0;white-space:nowrap;min-width:44px;min-height:44px;padding:0 1rem;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;font:600 15px/1.2 var(--body);cursor:pointer}
+#viewer button:focus-visible,.viewer-pane:focus-visible{outline:3px solid #9fe3d3;outline-offset:2px}
+#viewer button[aria-pressed="true"]{background:#fff;color:var(--ink)}
+.viewer-bar,.viewer-tools{display:flex;align-items:center;gap:.5rem;padding:.5rem clamp(.5rem,3vw,1.5rem)}
+.viewer-bar{justify-content:space-between}
+.viewer-bar p{margin:0;font:14px/1.35 var(--mono)}
+.viewer-bar strong{display:block;font:600 1rem/1.3 var(--body)}
+.viewer-tools{justify-content:center;flex-wrap:wrap}
+.viewer-pane{display:grid;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y pinch-zoom;background:#111}
+.viewer-pane img{max-width:100%;max-height:100%;width:auto;height:auto;margin:auto;object-fit:contain;cursor:zoom-in;background:#fff}
+#viewer.is-zoomed .viewer-pane img{max-width:none;max-height:none;height:auto;margin:0;cursor:zoom-out}
+.viewer-caption{max-height:22vh;overflow:auto;padding:.5rem clamp(.75rem,3vw,1.5rem) 0;font-size:.95rem;line-height:1.45}
+.viewer-caption p{margin:.35rem 0 0;max-width:68ch}
+.viewer-hint{margin:0;width:100%;text-align:center;font:13px/1.4 var(--mono);color:#d9d2bf}
 </style>
 </head>
 <body><main>
 <header><strong>Takeover</strong><a href="./">Back to the ShopFlow demo</a></header>
 <p class="platform">Takeover for Jira Cloud · Built on Forge</p>
 <h1>Takeover inside Jira</h1>
-<p class="lead">Takeover opens as a tab on a Jira project. The screenshots below were taken on 13&nbsp;December 2026 on two Jira Cloud sites running the deployed version, commit e10ed9c: a development install (Forge 2.8.0, the “Dév” badge) with six real ShopFlow tickets, and a production install (Forge 2.5.0). These screenshots predate the fixes to pause activity, inactive approvals and guided measurements. All of them come from <strong>one account</strong>: first a project member, then the same account added to the project’s administrators. There is no second account, so sharing between two people is not shown here. Sample tickets and older screenshots have their own sections. Select a screenshot to open it at full size.</p>
+<p class="lead">Takeover opens as a tab on a Jira project. The screenshots below were taken on 13&nbsp;December 2026 on two Jira Cloud sites running the deployed version, commit e10ed9c: a development install (Forge 2.8.0, the “Dév” badge) with six real ShopFlow tickets, and a production install (Forge 2.5.0). These screenshots predate the fixes to pause activity, inactive approvals and guided measurements. All of them come from <strong>one account</strong>: first a project member, then the same account added to the project’s administrators. There is no second account, so sharing between two people is not shown here. Sample tickets and older screenshots have their own sections. Select a screenshot to open it full screen, then zoom in to read it.</p>
 
 <h2>As a project administrator, on real tickets</h2>
 <figure>
@@ -174,4 +192,20 @@ figcaption p{margin:.4rem 0 0}
 </figure>
 
 <p class="note">The public demo uses six fictitious ShopFlow tickets held in your browser tab. It never reads or writes Jira.</p>
-</main></body></html>
+</main>
+<dialog id="viewer" aria-labelledby="viewer-title" aria-describedby="viewer-count">
+  <div class="viewer-bar">
+    <p><strong id="viewer-title">Screenshot</strong><span id="viewer-count" aria-live="polite"></span></p>
+    <button type="button" data-act="close">Close</button>
+  </div>
+  <div class="viewer-pane" tabindex="0" aria-label="Screenshot. When zoomed, drag or use the arrow keys to move around."></div>
+  <div class="viewer-caption"></div>
+  <div class="viewer-tools">
+    <button type="button" data-act="prev">Previous</button>
+    <button type="button" data-act="zoom" aria-pressed="false">Zoom in</button>
+    <button type="button" data-act="next">Next</button>
+    <p class="viewer-hint">Tap the image or press + to zoom, then drag or use the arrow keys. Esc or Back closes.</p>
+  </div>
+</dialog>
+<script src="./jira-gallery.js" type="module"></script>
+</body></html>

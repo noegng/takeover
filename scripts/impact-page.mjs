@@ -5,11 +5,14 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { protectionChoices, protectionOutcome, selections } from './coverage.mjs';
 import { formatImpact, measureImpact } from './measure-impact.mjs';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 const of = (n, total) => `${n} of ${total}`;
+const plural = (n, one, many) => (n === 1 ? one : many);
+const and = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 const keys = (list) => (list.length ? list.map((k) => `<code>${esc(k)}</code>`).join(', ') : 'none');
 const cell = (label, html, cls = '') => `<td data-label="${esc(label)}"${cls ? ` class="${cls}"` : ''}><span>${html}</span></td>`;
 const table = (caption, heads, rows) => `<div class="table"><table>
@@ -55,14 +58,14 @@ function regressions(kafka) {
   const items = kafka.candidates.map((c) => `<li><span class="who">Version ${esc(c.id)}</span> <span class="count">${c.lost.length} regressed</span> ${keys(c.lost)}</li>`);
   return `<section id="regressions" aria-labelledby="regressions-h">
 <h2 id="regressions-h">Tickets that regressed</h2>
-<p>Each was routed like the person did with version A, and differently after the change. A higher score hides them.</p>
+<p>Each was routed like the person did with version A, and differently after the change. The overall score nets them against the fixes, so it does not show them.</p>
 <ul class="regressed">${items.join('\n')}</ul>
 </section>`;
 }
 
 function verdict(kafka) {
   const [protect, onTarget] = kafka.protection;
-  const c = kafka.candidates.find((x) => x.id === 'C');
+  const protectC = protect.results.find((r) => r.id === 'C');
   const b = kafka.candidates.find((x) => x.id === 'B');
   const incidentB = onTarget.results.find((r) => r.id === 'B');
   const verb = (p, id) => (p.results.find((r) => r.id === id).blocked ? 'refuses' : 'allows');
@@ -76,7 +79,7 @@ ${cell('Approval', r.blocked ? '<strong class="mark">Blocked</strong>' : 'Allowe
 <h2 id="verdict-h">Why protecting ${esc(protect.tests[0])} changes the verdict</h2>
 <p>Version B scores ${signed(b.after - kafka.active)} compared with A. Once the team confirms ${keys(protect.tests)} as a shared test, the server ${verb(protect, 'B')} B, even with a written reason. A test on the original incident ${keys(onTarget.tests)} catches ${of(incidentB.caughtByTests, incidentB.regressions)} ${incidentB.regressions === 1 ? 'regression' : 'regressions'} in B. With that test alone, the server ${verb(onTarget, 'B')} B.</p>
 ${table('Approval of B and C under each shared test', ['Shared test on', 'Version', 'Regressions caught by the test', 'Approval'], rows)}
-<p class="note">For version C, the test on ${keys(protect.tests)} catches ${of(protect.results.find((r) => r.id === 'C').caughtByTests, c.lost.length)} regressions. The full replay lists each affected ticket.</p>
+<p class="note">For version C, the test on ${keys(protect.tests)} catches <span class="num">${of(protectC.caughtByTests, protectC.regressions)}</span> ${plural(protectC.regressions, 'regression', 'regressions')}. The full replay lists each affected ticket.</p>
 </section>`;
 }
 
@@ -95,13 +98,66 @@ ${table(`Scores without ${kafka.target}`, ['Version', 'Score without the inciden
 </section>`;
 }
 
+// ---- protection exercise: every selection precomputed from the measure, swapped in by a few lines of script ----
+
+const verdictOf = (r) => (r.blocked ? '<strong class="mark">Blocked</strong>' : r.caught.length + r.missed.length ? 'Allowed with a reason' : 'Allowed');
+
+function outcome(kafka, keysOn) {
+  const { results } = protectionOutcome(kafka, keysOn);
+  const incident = keysOn.includes(kafka.target);
+  return results.map((r) => {
+    const total = r.caught.length + r.missed.length;
+    const matches = !r.conflicts.includes(kafka.target);
+    return `<div class="version" data-version="${esc(r.id)}"><h3>Version ${esc(r.id)}</h3>
+<p class="state">${verdictOf(r)}${r.blocked ? ` by ${keys(r.conflicts)}` : ''}</p>
+<p>Detected <span class="num">${of(r.caught.length, total)}</span> ${plural(total, 'regression', 'regressions')}: ${keys(r.caught)}</p>
+<p>Missed: ${keys(r.missed)}</p>${incident ? `
+<p class="note">The test on the incident ${keys([kafka.target])} ${matches ? `passes: ${esc(r.id)} routes it like Jira` : `fails: ${esc(r.id)} routes it differently from Jira`}.</p>` : ''}
+</div>`;
+  }).join('\n');
+}
+
+function exercise(kafka) {
+  const choices = protectionChoices(kafka);
+  const ids = kafka.candidates.map((c) => c.id);
+  const why = (c) => (c.incident
+    ? `<span class="why" data-incident>Incident the ${and(ids)} instructions were written from: ${ids.map((id) => `${esc(id)} ${c.matchesJira[id] ? 'routes it like Jira' : 'routes it differently from Jira'}`).join(', ')}</span>`
+    : `<span class="why">Regressed in ${and(c.regressedIn)}</span>`);
+  const boxes = choices.map((c) => `<label class="choice"><input type="checkbox" name="protect" value="${esc(c.key)}"><span><code>${esc(c.key)}</code> ${why(c)}</span></label>`);
+  const subsets = selections(choices.map((c) => c.key));
+  const outcomes = Object.fromEntries(subsets.map(sel => [sel.join(' '), outcome(kafka, sel)]));
+  const rows = choices.map((c) => {
+    const { results } = protectionOutcome(kafka, [c.key]);
+    return `<tr>
+<th scope="row"><code>${esc(c.key)}</code></th>
+${cell('Role', c.incident ? 'Incident' : `Regressed in ${and(c.regressedIn)}`)}
+${results.map((r) => cell(`Version ${r.id}`, `${verdictOf(r)}, detects <span class="num">${of(r.caught.length, r.caught.length + r.missed.length)}</span>`)).join('\n')}
+</tr>`;
+  });
+  return `<section id="exercise" aria-labelledby="exercise-h">
+<h2 id="exercise-h">Choose the tickets to protect</h2>
+<p>Each ticket you protect becomes a shared test that confirms its Jira decision. The server blocks a version as soon as it routes one protected ticket differently from Jira; otherwise the version can be approved with a written reason for its regressions. Outcomes come from the recorded replay; no model runs.</p>
+<form class="exercise" data-exercise hidden>
+<fieldset><legend>Tickets to protect</legend>
+${boxes.join('\n')}
+</fieldset>
+<div class="outcome" data-outcome aria-live="polite">${outcome(kafka, [])}</div>
+</form>
+<div data-exercise-static>
+<p>Each ticket protected on its own:</p>
+${table('Approval of B and C when one ticket is protected', ['Protected ticket', 'Role', ...kafka.candidates.map((c) => `Version ${c.id}`)], rows)}
+</div>
+<script type="application/json" id="exercise-data">${JSON.stringify(outcomes).replace(/</g, '\\u003c')}</script>
+</section>`;
+}
+
 function leaks(kafka) {
   const l = kafka.leakage;
   return `<section id="leaks" aria-labelledby="leaks-h">
 <h2 id="leaks-h">What the model could see</h2>
 <ul class="facts">
 <li>Only ${keys(l.inputFields)}, as of 1 ms before each decision: ${of(l.inputAtCutoff, kafka.total)} tickets.</li>
-<li>The reference is the component chosen at the decision. Since then ${l.referenceChangedSince.length} tickets changed component (${keys(l.referenceChangedSince)}) and ${l.titleEditedSince.length} titles were edited.</li>
+<li>The reference is the component chosen at the decision. Since then ${l.referenceChangedSince.length} ${plural(l.referenceChangedSince.length, 'ticket', 'tickets')} changed component (${keys(l.referenceChangedSince)}) and ${l.titleEditedSince.length} ${plural(l.titleEditedSince.length, 'title was', 'titles were')} edited.</li>
 <li>Scored on today’s components, A would get ${of(l.activeIfScoredOnToday.matches, kafka.total)}, credited for ${keys(l.activeIfScoredOnToday.credited)} it got wrong at the time.</li>
 </ul>
 </section>`;
@@ -116,10 +172,11 @@ ${cell('Broke', `<span class="num">${p.lost.length}</span>`, 'broke')}
 ${cell('Without the incident', `<span class="num">${p.heldOut.before} → ${of(p.heldOut.after, p.heldOut.total)}</span>, ${p.heldOut.lost.length} broken`)}
 ${cell('Incident', keys([p.incident]))}
 </tr>`);
+  const names = and(list.map((p) => p.project));
   return `<section id="projects" aria-labelledby="projects-h">
-<h2 id="projects-h">The same measure on two other projects</h2>
+<h2 id="projects-h">The same measure on ${esc(names)}</h2>
 <p>Compare the overall score with the number of tickets that regressed in each public Jira project.</p>
-${table('ReactOS and MariaDB', ['Project', 'Score', 'Fixed', 'Broke', 'Without the incident', 'Incident'], rows)}
+${table(names, ['Project', 'Score', 'Fixed', 'Broke', 'Without the incident', 'Incident'], rows)}
 </section>`;
 }
 
@@ -136,7 +193,7 @@ ${cell('Server', r.approved ? 'Approved' : `<strong class="mark">Refused</strong
 <h2 id="shopflow-h">ShopFlow, six fictional tickets</h2>
 <p>The project resolver checks the sample rules against three shared tests. “Fixed elsewhere” excludes the tickets used to suggest each rule.</p>
 ${table('ShopFlow rules', ['Rule', 'Fixed', 'Fixed elsewhere', 'Against a shared test', 'Server'], rows)}
-<p class="note">Synthetic counter-example ${keys([x.key])}, “${esc(x.title)}” (${esc(x.team)}): “transaction” breaks ${x.unprotected.counts.breaks}. Without a reason the server answers “${esc(x.unprotected.withoutReason)}” Once ${esc(x.key)} is a shared test: “${esc(x.protected.error)}”</p>
+<p class="note">Synthetic counter-example ${keys([x.key])}, “${esc(x.title)}” (${esc(x.team)}): “transaction” breaks ${x.unprotected.counts.breaks}. Without a reason the server answers “${esc(x.unprotected.withoutReason)}” With a reason, the server ${x.unprotected.withReason ? 'approves it' : 'still refuses it'}. Once ${esc(x.key)} is a shared test: “${esc(x.protected.error)}”</p>
 </section>`;
 }
 
@@ -172,6 +229,7 @@ p{margin:0;text-wrap:pretty}
 .key{white-space:nowrap}
 code{font-family:var(--mono);font-size:.88em;white-space:nowrap}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+[hidden]{display:none!important}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip{position:absolute;left:var(--pad);top:-100px;background:var(--cotton);padding:8px 12px;border:1px solid var(--ink);border-radius:8px}
 .skip:focus{top:8px}
@@ -208,6 +266,19 @@ tr:last-child > *{border-bottom:0}
 .regressed li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:12px 16px;background:var(--cotton);border:1px solid var(--rule);border-radius:10px}
 .who{font-weight:600}.count{color:var(--ink-soft)}
 .facts li{padding-left:16px;border-left:2px solid var(--line)}
+.exercise{display:grid;grid-template-columns:minmax(0,22rem) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}
+fieldset{margin:0;padding:8px 16px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--cotton);min-width:0}
+legend{padding:0 6px;font-weight:600}
+.choice{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:10px 0;cursor:pointer}
+.choice + .choice{border-top:1px solid var(--line)}
+.choice input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--ink)}
+.choice input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.why{display:block;font-size:15px;color:var(--ink-soft)}
+.outcome{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:16px}
+.version{display:grid;gap:6px;align-content:start;padding:16px;background:var(--cotton);border:1px solid var(--rule);border-radius:10px}
+.version h3{margin:0;font-size:17px}
+.version .state{font-size:19px}
+.version .note{margin-top:4px}
 footer{border-top:1px solid var(--rule);background:var(--cotton)}
 footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;min-height:72px;font-size:15px;color:var(--ink-soft)}
 footer .back{margin-left:0}
@@ -223,11 +294,23 @@ footer .back{margin-left:0}
  tbody th{background:var(--ground);border-bottom:1px solid var(--line)}
  td{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:12px;border-bottom:0;padding-block:8px}
  td::before{content:attr(data-label);color:var(--ink-soft);font-size:14px}
+ .exercise{grid-template-columns:minmax(0,1fr)}
 }`;
 
-// Back to the demo with history when the visitor came from it, so the in-memory ShopFlow tab state can come back from
+// The exercise form shows once script runs (its static table stays for visitors without it), with the outcome of the
+// boxes the browser restored. Back to the demo with history when the visitor came from it, so the in-memory ShopFlow tab state can come back from
 // the browser's back-forward cache; a direct visit falls back to the plain link.
-const back = `document.querySelectorAll('[data-back]').forEach((a) => a.addEventListener('click', (e) => {
+const back = `const form = document.querySelector('[data-exercise]');
+if (form) {
+  const outcomes = JSON.parse(document.getElementById('exercise-data').textContent);
+  const out = form.querySelector('[data-outcome]');
+  const show = () => { out.innerHTML = outcomes[[...form.querySelectorAll('input[name="protect"]:checked')].map((i) => i.value).join(' ')]; };
+  form.addEventListener('change', show);
+  show();
+  form.hidden = false;
+  document.querySelector('[data-exercise-static]').hidden = true;
+}
+document.querySelectorAll('[data-back]').forEach((a) => a.addEventListener('click', (e) => {
   try { if (history.length > 1 && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } } catch {}
 }));`;
 
@@ -253,6 +336,7 @@ ${compare(kafka)}
 ${regressions(kafka)}
 ${verdict(kafka)}
 ${heldOut(kafka)}
+${exercise(kafka)}
 ${leaks(kafka)}
 ${projects(impact.projects)}
 ${shopflow(impact.shop)}

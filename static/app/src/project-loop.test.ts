@@ -751,7 +751,7 @@ test('the guide preselects Payments for SHOP-2 and SHOP-3, saves nothing by itse
 
   ui.click('guide-next');
   assert.match(ui.html(), /aria-label="Shared test for SHOP-2"[\s\S]*id="lp-team-2" value="Payments" checked/);
-  assert.match(ui.html(), /<textarea id="lp-reason" name="loop-reason" rows="2" maxlength="\d+"><\/textarea>/, 'the reason stays the person’s to write');
+  assert.match(ui.html(), /<textarea id="lp-reason" name="loop-reason" rows="2" maxlength="\d+">Payments owns this work, not Checkout\.<\/textarea>/, 'the reason is a suggestion the person can edit');
   await ui.settle();
   assert.equal(ui.calls.filter((c) => c.op === 'save').length, 0, 'preselecting never saves');
 
@@ -860,4 +860,86 @@ test('Next measures both sample rules with one click and never decides for the r
     assert.equal(ui.focused.at(-1), '#lp-verdict');
     assert.ok(!ui.calls.some((c) => c.op === 'decide'));
   }
+});
+
+// ── JURY-1afccfa: the guide suggests what it can, the person still saves; wording follows the rule measured ───────
+
+test('the guide suggests an editable reason for SHOP-2 and SHOP-3 that the person still saves; a manual Correct suggests none', async () => {
+  const call = shopProject(SHOP_CSV) as (p: Payload) => Promise<Record<string, unknown>>;
+  const { decisions } = await call({ op: 'routing' }) as { decisions: { key: string; revision: string }[] };
+  await call({ op: 'save', key: 'SHOP-1', team: 'Notifications', reason: 'Team decision.', revision: decisions.find((x) => x.key === 'SHOP-1')!.revision });
+  const ui = mount(call, { sample: true });
+  await ui.settle();
+  ui.click('guide-next');
+  assert.match(ui.html(), /<textarea id="lp-reason"[^>]*>Payments owns this work, not Checkout\.<\/textarea>/, 'a reason is suggested');
+  await ui.settle();
+  assert.equal(ui.calls.filter((c) => c.op === 'save').length, 0, 'suggesting never saves');
+  ui.type('loop-reason', '  ');
+  ui.submit('loop-save');
+  await ui.settle();
+  assert.match(ui.read(), /Write the reason\. Your team will read it\./, 'the validation stays explicit');
+  ui.type('loop-reason', 'Payments owns captures, not Checkout.');
+  ui.submit('loop-save');
+  await ui.settle();
+  assert.match(ui.read(), /Saved\. SHOP-2 now belongs to Payments/);
+  assert.deepEqual(ui.calls.filter((c) => c.op === 'save').map((c) => c.reason), ['Payments owns captures, not Checkout.']);
+
+  ui.click('guide-next');
+  assert.match(ui.html(), /aria-label="Shared test for SHOP-3"[\s\S]*<textarea id="lp-reason"[^>]*>Payments owns captures, not Checkout\.<\/textarea>/, 'the team’s last reason comes first');
+  ui.submit('loop-save');
+  await ui.settle();
+  assert.match(ui.read(), /Saved\. SHOP-3 now belongs to Payments/, 'one click on Save accepts the suggestion');
+
+  ui.click('loop-filter', { filter: 'all' });
+  ui.click('loop-correct', { key: 'SHOP-4' });
+  assert.match(ui.html(), /<textarea id="lp-reason"[^>]*><\/textarea>/, 'a manual Correct leaves the reason empty');
+});
+
+test('step 5 offers an example title only when the field is empty, never over what the person typed', async () => {
+  const ui = await shopApproved();
+  ui.click('guide-next');
+  assert.equal(ui.focused.at(-1), '#route-title');
+  ui.submit('route-try');
+  await ui.settle();
+  assert.deepEqual(ui.calls.filter((c) => c.op === 'suggest').at(-1), { op: 'suggest', title: 'Transaction export fails' });
+  assert.match(ui.read(), /Walkthrough done/);
+
+  const typed = await shopApproved();
+  typed.type('route-title', 'Promo code lost');
+  typed.click('guide-next');
+  typed.submit('route-try');
+  await typed.settle();
+  assert.deepEqual(typed.calls.filter((c) => c.op === 'suggest').at(-1), { op: 'suggest', title: 'Promo code lost' });
+});
+
+test('after measuring “transaction”, the proposed rule no longer says the titles share “retry”', async () => {
+  const ui = mount(await shopWithTests(), { sample: true });
+  await ui.settle();
+  ui.click('guide-next', { run: 'measure' });
+  await ui.settle();
+  ui.click('loop-alternative');
+  await ui.settle();
+  assert.match(ui.read(), /Ready for a decision/);
+  assert.doesNotMatch(ui.read(), /share “retry”/);
+  assert.match(ui.read(), /Their titles share “transaction”/);
+});
+
+test('a pause that worked stays reported as done when the refresh after it fails', async () => {
+  const api = backend({ rules: [{ term: 'refund', team: 'Payments', at: '2026-12-03T00:00:00Z', id: '88888888888888888888888888888888' }] });
+  let paused = false;
+  const ui = mount(async (p) => {
+    if (p.op === 'routing' && paused) return { ok: false, error: 'Jira did not answer.' };
+    const r = await api.call(p);
+    if (p.op === 'pauseRule') paused = true;
+    return r;
+  });
+  await ui.settle();
+  ui.click('route-pause', { id: '88888888888888888888888888888888' });
+  ui.click('route-pause-confirm');
+  await ui.settle();
+  assert.match(ui.read(), /Paused “refund” → Payments\. It recommends nothing now\./);
+  assert.match(ui.read(), /The pause is saved\. Only the refresh failed: select Refresh to update the decisions\./);
+  assert.match(ui.read(), /Decisions could not be refreshed: Jira did not answer\./);
+  assert.doesNotMatch(ui.read(), /The rule was not paused/);
+  assert.equal(ui.focused.at(-1), '#route-paused');
 });

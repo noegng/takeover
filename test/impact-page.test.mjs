@@ -5,13 +5,15 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import vm from 'node:vm';
 import './helpers.mjs'; // blocks network access
 import { formatImpact, measureImpact } from '../scripts/measure-impact.mjs';
 import { renderImpactPage, writeImpactPage } from '../scripts/impact-page.mjs';
+import { protectionChoices, protectionOutcome, selections } from '../scripts/coverage.mjs';
 
 const impact = await measureImpact();
 const html = renderImpactPage(impact);
-const text = html.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const text = html.replace(/<style>[\s\S]*?<\/style>|<script\b[^>]*>[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const candidate = (id) => impact.kafka.candidates.find((c) => c.id === id);
 const clone = () => structuredClone(impact);
 
@@ -130,4 +132,98 @@ test('the replay describes recorded results and keeps the two versions’ regres
   const page = renderImpactPage(changed);
   assert.doesNotMatch(page, /catches 2 regressions/);
   assert.match(page, /catches 1 of 1 regression in B/);
+});
+
+// ---- protection exercise ----
+
+const exercise = html.slice(html.indexOf('<section id="exercise"'), html.indexOf('</section>', html.indexOf('<section id="exercise"')));
+const choices = protectionChoices(impact.kafka);
+const data = JSON.parse(html.match(/<script type="application\/json" id="exercise-data">([\s\S]*?)<\/script>/)?.[1] ?? '{}');
+const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+
+test('exercise: one checkbox per protectable ticket, the incident set apart from the regressions', () => {
+  const boxes = [...exercise.matchAll(/<input type="checkbox" name="protect" value="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(boxes, choices.map((c) => c.key));
+  for (const c of choices.filter((x) => !x.incident)) {
+    assert.match(exercise, new RegExp(`value="${c.key}"[^]*?Regressed in ${c.regressedIn.join(' and ')}`), c.key);
+  }
+  const incident = exercise.slice(exercise.indexOf(`value="${impact.kafka.target}"`));
+  assert.match(incident, /data-incident/);
+  assert.match(plain(incident), /Incident the B and C instructions were written from/);
+  assert.match(plain(incident), /B routes it like Jira, C routes it like Jira/);
+  assert.match(exercise, /<legend>/);
+});
+
+test('exercise: every selection is precomputed from the measure, each version reported on its own', () => {
+  const all = selections(choices.map((c) => c.key));
+  assert.deepEqual(Object.keys(data).sort(), all.map((k) => k.join(' ')).sort());
+  for (const keys of all) {
+    const entry = data[keys.join(' ')];
+    for (const r of protectionOutcome(impact.kafka, keys).results) {
+      const start = entry.indexOf(`<div class="version" data-version="${r.id}">`);
+      const part = entry.slice(start, entry.indexOf('</div>', start));
+      const t = plain(part);
+      assert.ok(t.startsWith(`Version ${r.id}`), `${keys} ${r.id} heading`);
+      assert.ok(t.includes(r.blocked ? `Blocked by ${r.conflicts.join(', ')}` : 'Allowed'), `${keys} ${r.id} verdict: ${t}`);
+      assert.ok(t.includes(`Detected ${r.caught.length} of ${r.caught.length + r.missed.length}`), `${keys} ${r.id} count: ${t}`);
+      for (const k of r.caught) assert.ok(t.split('Missed')[0].includes(k), `${keys} ${r.id} caught ${k}`);
+      for (const k of r.missed) assert.ok(t.split('Missed')[1].includes(k), `${keys} ${r.id} missed ${k}`);
+    }
+  }
+});
+
+test('exercise without JavaScript: the form stays hidden and a static table shows each ticket protected alone', () => {
+  assert.match(exercise, /<form class="exercise" data-exercise hidden/);
+  const table = exercise.slice(exercise.indexOf('data-exercise-static'));
+  for (const c of choices) {
+    const row = table.slice(table.indexOf(`<th scope="row"><code>${c.key}</code>`));
+    const end = row.indexOf('</tr>');
+    for (const r of protectionOutcome(impact.kafka, [c.key]).results) {
+      assert.ok(row.slice(0, end).includes(`data-label="Version ${r.id}"><span>${r.blocked ? '<strong class="mark">Blocked</strong>' : 'Allowed'}`), `${c.key} ${r.id}`);
+    }
+  }
+});
+
+test('exercise script: checking boxes swaps in the outcome of exactly that selection', () => {
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const listeners = {};
+  const boxes = choices.map((c) => ({ value: c.key, checked: false }));
+  const out = { innerHTML: data[''] };
+  const form = {
+    hidden: true,
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    querySelector: (s) => (s === '[data-outcome]' ? out : null),
+    querySelectorAll: (s) => (s === 'input[name="protect"]:checked' ? boxes.filter((b) => b.checked) : []),
+  };
+  const staticTable = { hidden: false };
+  const document = {
+    querySelector: (s) => ({ '[data-exercise]': form, '[data-exercise-static]': staticTable })[s] ?? null,
+    querySelectorAll: () => [],
+    getElementById: (id) => (id === 'exercise-data' ? { textContent: JSON.stringify(data) } : null),
+  };
+  vm.runInNewContext(script, { document, history: {}, location: {}, URL });
+  assert.equal(form.hidden, false);
+  assert.equal(staticTable.hidden, true);
+  boxes[0].checked = true;
+  boxes.at(-1).checked = true;
+  listeners.change();
+  assert.equal(out.innerHTML, data[`${boxes[0].value} ${boxes.at(-1).value}`]);
+  assert.match(exercise, /data-outcome aria-live="polite"/);
+  assert.ok(exercise.includes(data['']), 'the output starts on the empty selection');
+});
+
+test('counts and labels follow the data: plurals, project names and the C regressions', () => {
+  assert.doesNotMatch(text, /A higher score hides them/);
+  const changed = clone();
+  changed.kafka.leakage.referenceChangedSince = ['KAFKA-1'];
+  changed.kafka.leakage.titleEditedSince = ['KAFKA-2'];
+  changed.projects[0].project = 'Zephyr';
+  const c = changed.kafka.protection[0].results.find((r) => r.id === 'C');
+  c.regressions = 1;
+  const page = renderImpactPage(changed);
+  assert.match(page, /1 ticket changed component/);
+  assert.match(page, /1 title was edited/);
+  assert.match(page, /Zephyr and MariaDB/);
+  assert.match(page, /catches <span class="num">1 of 1<\/span> regression\./);
+  assert.match(text, /With a reason, the server approves it\./);
 });

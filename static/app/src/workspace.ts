@@ -510,9 +510,10 @@ function view(ui: Ui): string {
       <button class="btn btn-card" data-act="reset">${ui.confirmReset ? 'Confirm reset' : 'Reset workspace'}</button></section></div>`;
   }
   const demo = import.meta.env.MODE === 'demo';
+  const home = page === 'project' ? 'project' : 'home';
   return `<a class="skip-main" href="#main-content" data-act="skip-main">Skip to content</a>
   <header class="bar"><div class="container bar-row">
-    <div class="brand-group"><a class="brand" href="#home" aria-label="Takeover home"${page === 'home' ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
+    <div class="brand-group"><a class="brand" href="#${home}" aria-label="${home === 'project' ? 'Takeover project' : 'Kafka demo home'}"${page === home ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
       ${barContext(page === 'project', ui.project.key, demo)}
     </div>
     ${page === 'project' ? switchLink(true, ui.project.key, demo) : `<nav aria-label="Kafka demo">${nav('cards','Review')}${nav('inbox','Tickets')}${nav('review','Proposal')}${nav('history','History')}${nav('agent','Agent')}</nav>`}
