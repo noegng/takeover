@@ -53,7 +53,9 @@ What is real: the resolver code, its permission checks, the rule measure, the ps
 
 Limits of this rehearsal: it does not exercise the Forge bridge, the real `mypermissions` answer, Forge storage consistency between two invocations, the page rendering, or the browser of a second person. The member here is "not a project administrator"; on a site, Jira project roles and permission schemes decide that.
 
-## 2. Full write rehearsal on a fresh demo project (pending)
+## 2. Optional nine-step rehearsal on a fresh demo project
+
+The [V7 screenshots](https://takeover-shopflow.vercel.app/jira.html#sharing) show sharing on an existing project. V7 started with four tests and added SHOP-5. The separate procedure below starts with zero tests and adds SHOP-1 first. It has only been run offline in full.
 
 **Who:** Noé, with two accounts on the same Jira site where Takeover is installed. Account A is a **member** of the SHOP project without the *Administer projects* permission. Account B is a **project administrator**. Use two browser profiles (or one private window), never the same session.
 
@@ -73,4 +75,4 @@ Run the table of section 1 in the Takeover project page, in order, switching pro
 
 **Captures, minimal and anonymised.** Four screenshots, cropped to the Takeover panel: after step 2 (B sees A's test), step 4 (blocked), step 6 (A sees the advice), step 9 (A after the pause). Before saving, crop or blur the site URL, avatars, display names, email addresses and the account menu. Keep the `Member xxxxxx` pseudonym: it is the proof that both views show the same author. Store them outside this repository, next to the other Jira captures (`design/validation/jira/sharing-*.png` in the hackathon folder).
 
-**Record in `QA.md`:** date, site (anonymised, e.g. "second site"), Takeover version, role of each account, for each of the nine steps the text actually shown on screen, and any difference from section 1. If a step is not observed, write "not observed" and why. Only then may README or Devpost say that sharing was verified on Jira.
+**Record in `QA.md`:** date, site (anonymised, e.g. "second site"), Takeover version, role of each account, for each of the nine steps the text actually shown on screen, and any difference from section 1. If a step is not observed, write "not observed" and why. Only claim a complete fresh-project rehearsal if all nine steps were observed on site.
