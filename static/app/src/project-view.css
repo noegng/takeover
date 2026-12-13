@@ -185,3 +185,14 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
 @media (max-width: 640px) {
   .project-retire .btn { flex: 1 1 100%; }
 }
+
+/* CI export: administrators only. A quiet button under the list; its result opens in place, never on load. */
+.project-export { display: grid; justify-items: start; gap: var(--space-xs); margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px dashed var(--color-rule-2); }
+.project-export p { margin: 0; max-width: 62ch; font-size: var(--text-sm); line-height: 1.45; color: var(--color-ink-2); }
+.project-export .project-error { color: var(--color-broken); }
+.project-export-cmd { display: block; max-width: 100%; padding: var(--space-xs) var(--space-sm); font: 13px/1.5 var(--taste-mono); color: var(--color-ink); background: var(--taste-ground); border: 1px solid var(--color-rule-2); border-radius: 6px; overflow-wrap: anywhere; user-select: all; }
+.project-export details { justify-self: stretch; font-size: var(--text-sm); }
+.project-export summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--color-accent-2); text-decoration: underline; text-underline-offset: 4px; }
+.project-export summary:focus-visible, .project-export-cmd:focus-visible, #pj-export-msg:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.project-export label { display: block; font: 600 var(--text-sm)/1.4 var(--font-body); color: var(--color-ink); }
+.project-export textarea { width: 100%; font: 13px/1.5 var(--taste-mono); }

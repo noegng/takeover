@@ -5,6 +5,7 @@
 // replacing or retiring it is offered to administrators only. The server enforces it on every call.
 import { checkOrigin, describeSuggestion, parseSuggestion, type Advice } from './routing-advice.ts';
 import { teamName } from './teams.ts';
+import { CI_COMMAND, EXPORT_FILE, downloadJson, exportText, parseExport } from './test-export.ts';
 
 type Payload = Record<string, unknown>;
 type Invoke = (payload: Payload) => Promise<unknown>;
@@ -12,6 +13,9 @@ type Verdict = 'pass' | 'blocked' | 'untested';
 type Ticket = { key: string; title: string; at: string | null; from: string | null; to: string | null; teams: string[]; revision: string };
 type SharedTest = { key: string; team: string; reason: string; at: string; actor?: string };
 type Reply = { ok: true; body: Record<string, unknown> } | { ok: false; error: string };
+/** The CI export panel under the team tests. `started` is false when the download surely could not start. */
+type ExportState = { kind: 'closed' } | { kind: 'busy' } | { kind: 'empty' } | { kind: 'failed'; error: string }
+  | { kind: 'ready'; json: string; count: number; started: boolean };
 type Target = { closest?: (selector: string) => Target | null; dataset?: Record<string, string | undefined>; name?: string; value?: string };
 
 /** One live mount per host: mounting again releases the old listeners and the old replies. */
@@ -106,6 +110,8 @@ type State = {
   /** The ticket's shared test when it was inspected or saved here, and whether this person may replace or retire it. */
   existing: SharedTest | null; canManage: boolean;
   retireOpen: boolean; retireReason: string; retireError: string;
+  /** Only an explicit `canManage: true` from the server unlocks the CI export; an older server never does. */
+  admin: boolean; exported: ExportState;
 };
 
 function offlineView(): string {
@@ -172,9 +178,11 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     ticket: null, team: '', reason: '', fieldErrors: {}, advice: null, check: null,
     busy: null, busyKey: '', notice: '', actionError: '',
     existing: null, canManage: false, retireOpen: false, retireReason: '', retireError: '',
+    admin: false, exported: { kind: 'closed' },
   };
   let listSeq = 0;
   let adviceSeq = 0;
+  let exportSeq = 0;
 
   const draw = (name: string, html: string) => {
     const region = host.querySelector<HTMLElement>(`[data-region="${name}"]`);
@@ -310,8 +318,28 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     <h2 id="pj-h-tests">Team tests</h2>
     <button type="button" class="btn btn-card" id="pj-refresh" data-act="refresh"${state.listLoading ? ' aria-disabled="true"' : ''}>Refresh</button>
   </div>
-  ${lead}${body}
+  ${lead}${body}${exportView()}
 </section>`;
+  };
+
+  /** Administrators only, on request: a discreet button, then what the file holds and how CI uses it. */
+  const exportView = () => {
+    if (!state.admin) return '';
+    const x = state.exported;
+    const busy = x.kind === 'busy';
+    const button = `<button type="button" class="btn btn-card" id="pj-export" data-act="export-tests"${busy ? ' aria-disabled="true"' : ''}>${busy ? 'Exporting…' : 'Export tests for CI'}</button>`;
+    let panel = '';
+    if (x.kind === 'failed') panel = `<p class="project-error" id="pj-export-msg" tabindex="-1" role="alert">No file was exported: ${esc(x.error)}</p>`;
+    else if (x.kind === 'empty') panel = `<p id="pj-export-msg" tabindex="-1" role="status">No shared tests to export yet. Save one, then export again.</p>`;
+    else if (x.kind === 'ready') panel = `<p id="pj-export-msg" tabindex="-1" role="status"><strong>${EXPORT_FILE} · ${x.count} ${x.count === 1 ? 'test' : 'tests'}.</strong> Only ticket keys and expected components: no titles, reasons or names. Takeover uploads nothing; you choose where the file goes.</p>
+  <p>From your own agent, save its predictions for these tickets in active.json (version in use) and candidate.json (new version), then run:</p>
+  <code class="project-export-cmd">${esc(CI_COMMAND)}</code>
+  <details${x.started ? '' : ' open'}><summary>No file? Copy the JSON</summary>
+    <label for="pj-export-json">Paste it into ${EXPORT_FILE}</label>
+    <textarea id="pj-export-json" rows="6" readonly spellcheck="false">${esc(x.json)}</textarea>
+  </details>`;
+    const close = panel ? `<button type="button" class="btn btn-card" data-act="export-close">Close</button>` : '';
+    return `<div class="project-export${panel ? ' is-open' : ''}">${button}${panel}${close}</div>`;
   };
 
   const drawKeyForm = () => draw('ticket-form', keyFormView());
@@ -331,7 +359,8 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     const tests = reply.ok ? parseTests(reply.body.tests) : null;
     state.listLoading = false;
     if (tests) state.tests = tests;
-    else {
+    if (reply.ok) setAdmin(reply.body.canManage);
+    if (!tests) {
       const why = reply.ok ? UNEXPECTED : reply.error;
       state.listError = `The list could not be ${state.tests ? 'refreshed' : 'loaded'}: ${why}`;
     }
@@ -376,6 +405,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
       drawTicket();
       return focus('#pj-key');
     }
+    if (setAdmin(manage)) drawTests();
     state.links = reply.ok ? currentLinks(reply.body.graph) : '';
     const latest = reply.ok ? parseTests(reply.body.tests) : null;
     const existing = (latest ?? state.tests)?.find((t) => t.key === ticket.key);
@@ -433,6 +463,7 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     if (fresh && fresh.key === ticket.key) state.ticket = fresh;
     state.existing = parseTests(reply.body.tests)?.find((t) => t.key === ticket.key) ?? { key: ticket.key, team, reason: state.reason.trim(), at: new Date().toISOString() };
     if (typeof reply.body.canManage === 'boolean') state.canManage = reply.body.canManage;
+    if (setAdmin(reply.body.canManage)) drawTests();
     state.notice = `Saved. ${ticket.key} is now a shared test for ${teamName(team)}.`;
     drawTicket();
     focus('#pj-msg');
@@ -528,6 +559,38 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     focus(open ? '#pj-retire-reason' : '[data-act="retire-open"]');
   }
 
+  /** Follows the server's word on the role; true when it changed. Losing the role drops any export on screen. */
+  function setAdmin(manage: unknown): boolean {
+    if (typeof manage !== 'boolean' || manage === state.admin) return false;
+    state.admin = manage;
+    if (!manage) closeExport();
+    return true;
+  }
+
+  function closeExport() {
+    exportSeq += 1;
+    state.exported = { kind: 'closed' };
+  }
+
+  async function exportTests(): Promise<void> {
+    if (!state.admin || state.exported.kind === 'busy') return;
+    const seq = ++exportSeq;
+    state.exported = { kind: 'busy' };
+    drawTests();
+    focus('#pj-export');
+    const reply = await call(invoke, { op: 'exportTests' });
+    if (signal.aborted || seq !== exportSeq) return;
+    const data = reply.ok ? parseExport(reply.body.data, project) : null;
+    if (!data) state.exported = { kind: 'failed', error: reply.ok ? UNEXPECTED : reply.error };
+    else if (!data.tests.length) state.exported = { kind: 'empty' };
+    else {
+      const json = exportText(data);
+      state.exported = { kind: 'ready', json, count: data.tests.length, started: downloadJson(EXPORT_FILE, json) };
+    }
+    drawTests();
+    focus('#pj-export-msg');
+  }
+
   // ── wiring ───────────────────────────────────────────────────────────────
   host.innerHTML = skeleton(project, sample, publicDemo);
   drawKeyForm();
@@ -557,6 +620,8 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
     else if (act === 'retire-open' && !state.busy) toggleRetire(true);
     else if (act === 'retire-cancel') toggleRetire(false);
     else if (act === 'retire-confirm') void retire();
+    else if (act === 'export-tests') void exportTests();
+    else if (act === 'export-close') { closeExport(); drawTests(); focus('#pj-export'); }
   }, { signal });
   host.addEventListener('submit', (event) => {
     const form = target(event)?.closest?.('form[data-form]')?.dataset?.form;

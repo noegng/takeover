@@ -239,6 +239,7 @@ async function checkRetire(page, memberPage, memberActor) {
     {ok:false, error:'Only a project administrator can retire a shared test.'});
   await memberPage.reload();
   await memberPage.waitForSelector('.project-test');
+  assert.equal(await memberPage.$('#pj-export'), null);
   await memberPage.click('.project-test');
   await memberPage.waitForSelector('#pj-locked');
   assert.equal(await memberPage.$('[data-act="retire-open"]'), null);
@@ -246,6 +247,7 @@ async function checkRetire(page, memberPage, memberActor) {
 
   await page.reload();
   await page.waitForSelector('.project-test');
+  assert.ok(await page.$('#pj-export'), 'admin can export before inspecting a ticket');
   await page.click('.project-test');
   await page.waitForSelector('[data-act="retire-open"]');
   await page.click('[data-act="retire-open"]');

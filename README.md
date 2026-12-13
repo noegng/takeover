@@ -14,7 +14,7 @@ Open the [demo](https://takeover-shopflow.vercel.app/). No account is needed. Si
 
 1. **Confirm SHOP-1** (receipt email sent twice): choose **Jira is right**, keep Notifications, select **Save as shared test**.
 2. **Correct SHOP-2 and SHOP-3** to Payments. Review the suggested reason before saving.
-3. In **Proposed rule**, choose `retry` and select **Measure on past decisions**. The replay lists two fixes and one changed decision, SHOP-1. Because SHOP-1 is a test: **"Approval is blocked."**
+3. In **Proposed rule**, choose `retry` and select **Measure on past decisions**. The rule fixes two tickets and changes zero decisions on tickets without a test. It contradicts one shared test, SHOP-1. **Approval is blocked.**
 4. Under the verdict, **Safer option** proposes `transaction`. Select **Measure “transaction”**, then **Approve rule**.
 5. Select **Try a new title** and type `Transaction export fails`: Takeover recommends Payments and names the matching word. `Receipt email delayed` matches no rule, so the choice stays with you.
 
@@ -46,6 +46,18 @@ The same check works on recorded agent answers. Version B matches more decisions
 
 This shows that a regression is detected. It does not measure time saved or incidents avoided, and the cases were chosen after reading the data. [Method, two other projects and limits](docs/IMPACT.md).
 
+### Run your own router against shared tests
+
+In this build, project administrators can choose **Team tests → Export tests for CI**. Keep the download private. It contains project and ticket keys and expected components. A test the administrator cannot read blocks the entire export.
+
+Run each router separately on the same tickets to produce [active and candidate predictions](docs/ROUTING-CHECK.md). The expected components are the team's answers. The active predictions must come from the router in use.
+
+```sh
+node scripts/check-routing.mjs --shared takeover-tests.json active.json candidate.json
+```
+
+Try the [ShopFlow files](examples/routing/shared/) with `retry.json` as the candidate (blocked) or `transaction.json` (passes). The export is a snapshot. Refresh it after the team changes a test.
+
 ## Install the Forge app in Jira
 
 The installation link is shared with the judges through the Codegeist submission, not in this repository. You need a Jira Cloud site where you are an admin.
@@ -72,7 +84,7 @@ Jira screenshots: development site [overview](static/app/public/jira/v4-01.png),
 ## Limits
 
 - **In Jira, one site with tickets.** The full review ran on the development site only. On production SHOP is empty, so administrator actions there were checked through Jira's API, not in the app.
-- **Concurrency.** The two accounts took turns. A refresh detects a changed ticket before saving an older draft. Two writes arriving at the same instant can still race. A test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app.
+- **Concurrency.** The two accounts took turns. A refresh detects a changed ticket before saving an older draft. The project version check has been tested with overlapping writes against a simulated Forge store. Concurrent writes on a live site remain unverified. A test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app.
 - **Rovo.** Tested offline only; no live answer exists.
 - **Literal words, routing only.** The rule check matches words in titles, not a model's behaviour. A synthetic seventh ticket shows `transaction` also matching a database deadlock that belongs to Checkout; protecting it blocks the rule.
 - **Small recorded samples.** 49 Kafka cases, one 7B model, temperature 0. The reference is one person's decision (15 accounts made the 49) and can be wrong.

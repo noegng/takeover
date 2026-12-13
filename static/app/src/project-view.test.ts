@@ -653,3 +653,143 @@ test('the tab title and description ask the same question as the page', async ()
   assert.match(description, /past Jira decisions/);
   assert.doesNotMatch(description, /goes live/);
 });
+
+// ── Export for CI: administrators only, on request, ticket keys and expected components only ──
+const exported = (tests: unknown = [{ key: 'SHOP-1', expected: 'Notifications' }], extra: Record<string, unknown> = {}) =>
+  ({ ok: true, data: { schema: 'takeover-tests/v1', project: 'SHOP', tests, ...extra } });
+/** A SHOP page whose list says whether this person may manage, answering `exportTests` with `reply`. */
+async function exportPage(canManage: unknown, reply: Handler = () => exported(), options?: { sample?: boolean; publicDemo?: boolean }) {
+  const s = setup((p) => p.op === 'exportTests' ? reply(p) : { ok: true, tests: [saved('SHOP-1')], ...(canManage === undefined ? {} : { canManage }) }, 'SHOP', undefined, options);
+  await tick();
+  return s;
+}
+const exportBlock = (html: string) => /<div class="project-export[^"]*"[\s\S]*$/.exec(html)?.[0] ?? '';
+
+test('the CI export is offered only when the server says explicitly that this person can manage', async () => {
+  for (const canManage of [undefined, false, 'true', 1]) {
+    const s = await exportPage(canManage);
+    assert.doesNotMatch(s.host.innerHTML, /data-act="export-tests"/, `hidden for canManage=${String(canManage)}`);
+  }
+  for (const options of [undefined, { sample: true }, { sample: true, publicDemo: true }]) {
+    const s = await exportPage(true, undefined, options);
+    assert.match(s.host.innerHTML, /<button type="button" class="[^"]*" id="pj-export" data-act="export-tests">Export tests for CI<\/button>/);
+    assert.equal(s.calls.filter((c) => c.op === 'exportTests').length, 0, 'nothing is exported without a click');
+  }
+});
+
+test('an administrator seen on an inspected ticket gets the export; a later refusal of the role hides it', async () => {
+  let manage = true;
+  const s = setup((p) => p.op === 'inspect' ? { ok: true, ticket: ticket(), tests: [], canManage: true } : { ok: true, tests: [], canManage: manage });
+  await tick();
+  assert.match(s.host.innerHTML, /data-act="export-tests"/);
+  manage = false;
+  s.click('refresh');
+  await tick();
+  assert.doesNotMatch(s.host.innerHTML, /data-act="export-tests"/);
+  const old = setup((p) => p.op === 'inspect' ? { ok: true, ticket: ticket(), tests: [] } : { ok: true, tests: [] });
+  await open(old);
+  assert.doesNotMatch(old.host.innerHTML, /data-act="export-tests"/, 'an older server without governance does not unlock it');
+  const admin = setup((p) => p.op === 'inspect' ? { ok: true, ticket: ticket(), tests: [], canManage: true } : { ok: true, tests: [] });
+  await open(admin);
+  assert.match(admin.host.innerHTML, /data-act="export-tests"/);
+});
+
+test('exporting calls the resolver once and shows the file, what it holds, the manual copy and the CI command', async () => {
+  const gate = deferred<Reply>();
+  const s = await exportPage(true, () => gate.promise);
+  s.click('export-tests');
+  s.click('export-tests');
+  assert.deepEqual(s.calls.filter((c) => c.op === 'exportTests'), [{ op: 'exportTests' }]);
+  assert.match(s.host.innerHTML, /id="pj-export" data-act="export-tests" aria-disabled="true">Exporting…/);
+  gate.resolve(exported([{ key: 'SHOP-1', expected: 'Notifications' }, { key: 'SHOP-4', expected: 'Payments' }]));
+  await tick();
+  const block = exportBlock(s.host.innerHTML);
+  const words = text(block);
+  assert.match(words, /takeover-tests\.json · 2 tests/);
+  assert.match(words, /Only ticket keys and expected components/);
+  assert.match(words, /no titles, reasons or names/);
+  assert.match(words, /Takeover uploads nothing/);
+  assert.match(words, /active\.json/);
+  assert.match(words, /candidate\.json/);
+  assert.match(words, /your own agent/);
+  assert.match(block, /<code[^>]*>node scripts\/check-routing\.mjs --shared takeover-tests\.json active\.json candidate\.json<\/code>/);
+  assert.match(block, /<details[^>]*><summary>No file\? Copy the JSON<\/summary>/);
+  const area = /<textarea[^>]*id="pj-export-json"[^>]*readonly[^>]*>([\s\S]*?)<\/textarea>/.exec(block)?.[1] ?? '';
+  const json = JSON.parse(area.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))));
+  assert.deepEqual(json, { schema: 'takeover-tests/v1', project: 'SHOP', tests: [{ key: 'SHOP-1', expected: 'Notifications' }, { key: 'SHOP-4', expected: 'Payments' }] });
+  assert.match(block, /<label for="pj-export-json">/);
+  assert.equal(s.focused.at(-1), '#pj-export-msg');
+  assert.match(block, /id="pj-export-msg" tabindex="-1" role="status"/);
+});
+
+test('outside a browser the download cannot start, so the manual copy opens by itself', async () => {
+  const s = await exportPage(true);
+  s.click('export-tests');
+  await tick();
+  assert.match(exportBlock(s.host.innerHTML), /<details open/);
+});
+
+test('a reply outside the contract or a refusal exports nothing and says why', async () => {
+  const bad: Reply[] = [
+    { ok: false, error: 'Only a project administrator can export tests.' },
+    { ok: true, data: { schema: 'takeover-tests/v2', project: 'SHOP', tests: [] } },
+    exported(undefined, { project: 'PAY' }),
+    exported(undefined, { owner: 'someone' }),
+    exported([{ key: 'SHOP-1', expected: 'Notifications', reason: 'Owned by Alice' }]),
+    exported([{ key: 'shop-1', expected: 'Notifications' }]),
+    exported([{ key: 'PAY-1', expected: 'Notifications' }]),
+    exported([{ key: 'SHOP-1', expected: 'Notifications' }, { key: 'SHOP-1', expected: 'Payments' }]),
+    exported([{ key: 'SHOP-1', expected: '' }]),
+    exported([{ key: 'SHOP-1', expected: 42 }]),
+    exported('SHOP-1'),
+    { ok: true, tests: [] },
+  ];
+  for (const reply of bad) {
+    const s = await exportPage(true, () => reply);
+    s.click('export-tests');
+    await tick();
+    const block = exportBlock(s.host.innerHTML);
+    assert.match(block, /role="alert"/, JSON.stringify(reply));
+    assert.doesNotMatch(block, /<textarea|Owned by Alice|check-routing/, JSON.stringify(reply));
+    assert.equal(s.focused.at(-1), '#pj-export-msg');
+  }
+  const refused = await exportPage(true, () => bad[0]);
+  refused.click('export-tests');
+  await tick();
+  assert.match(text(refused.host.innerHTML), /No file was exported: Only a project administrator can export tests\./);
+});
+
+test('an empty export says there is nothing to check yet instead of offering an empty file', async () => {
+  const s = await exportPage(true, () => exported([]));
+  s.click('export-tests');
+  await tick();
+  const block = exportBlock(s.host.innerHTML);
+  assert.match(text(block), /No shared tests to export yet/);
+  assert.doesNotMatch(block, /<textarea|check-routing/);
+});
+
+test('closing the export gives the focus back to its button, and a late reply after closing is ignored', async () => {
+  const s = await exportPage(true);
+  s.click('export-tests');
+  await tick();
+  s.click('export-close');
+  assert.equal(s.focused.at(-1), '#pj-export');
+  assert.doesNotMatch(s.host.innerHTML, /pj-export-msg/);
+  const gate = deferred<Reply>();
+  const late = await exportPage(true, () => gate.promise);
+  late.click('export-tests');
+  late.click('export-close');
+  gate.resolve(exported());
+  await tick();
+  assert.doesNotMatch(late.host.innerHTML, /pj-export-msg/);
+  assert.match(late.host.innerHTML, /id="pj-export" data-act="export-tests">Export tests for CI/);
+});
+
+test('a list refresh keeps the export result on screen', async () => {
+  const s = await exportPage(true);
+  s.click('export-tests');
+  await tick();
+  s.click('refresh');
+  await tick();
+  assert.match(exportBlock(s.host.innerHTML), /pj-export-json/);
+});

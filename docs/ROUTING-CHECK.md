@@ -1,19 +1,22 @@
 # Check your own routing change before release
 
-Compare an approved baseline with the output of a new router, locally or in CI. The command needs Node.js 24 and the repository. It reads two JSON files and makes no network requests. There is no Forge connection or automatic import of saved tests. Your team supplies the decisions, and your release workflow decides whether to enforce the check.
+Compare an approved baseline with the output of a new router, locally or in CI. The command needs Node.js 24 and the repository. It reads local JSON files and makes no network requests. It never connects to Forge or Jira: the shared tests reach it only as a file someone exported from Takeover. Your team supplies the decisions, and your release workflow decides whether to enforce the check.
 
 ## Run the examples
 
-From the repository root, run these separately. The first two commands intentionally exit with status 1.
+From the repository root, run these separately. The first, second and fourth commands intentionally exit with status 1.
 
 ```sh
 node scripts/check-routing.mjs --kafka
 node scripts/check-routing.mjs examples/routing/baseline.json examples/routing/retry.json
 node scripts/check-routing.mjs examples/routing/baseline.json examples/routing/transaction.json
+node scripts/check-routing.mjs --shared examples/routing/shared/takeover-tests.json examples/routing/shared/active.json examples/routing/shared/retry.json
+node scripts/check-routing.mjs --shared examples/routing/shared/takeover-tests.json examples/routing/shared/active.json examples/routing/shared/transaction.json
 ```
 
 - **Kafka.** The recorded version B improves from 37 to 39 matches out of 49. Four recommendations change. The check finds KAFKA-21244 without a preselected protected case.
 - **ShopFlow.** In this four-ticket illustration, both candidates fix SHOP-2 and SHOP-3. Only the second leaves the receipt email with Notifications. These files contain example predictions, not live model calls.
+- **Shared tests.** The three README tests SHOP-1, SHOP-2 and SHOP-3, as exported from Takeover. `retry` moves SHOP-1 to Payments and is blocked. `transaction` matches all three, 3 out of 3 against 1 out of 3 for the active router, and passes.
 
 ## Use your own data
 
@@ -31,3 +34,39 @@ node scripts/check-routing.mjs examples/routing/baseline.json examples/routing/t
 This command uses a stricter policy than the manual Jira review. Any regression blocks the command. The UI can accept an unprotected regression with a reason. Labels are compared without regard to case. Supply simple canonical labels without leading or trailing whitespace or a final period or exclamation mark. The tool does not look up component names in Jira.
 
 Review the `changed` keys alongside `failedTests`. The latter can include a protected mistake repeated by both versions. A pass describes only the supplied cases.
+
+## Check against the tests your team shared in Takeover
+
+```sh
+node scripts/check-routing.mjs --shared takeover-tests.json active.json candidate.json
+```
+
+- **`takeover-tests.json`** is the file exported from Takeover, unchanged. Choose **Team tests → Export tests for CI**. If the iframe blocks the download, open **No file? Copy the JSON** and save the text locally. The schema and project identify the file. Each row gives the issue key and expected team.
+
+  ```json
+  {"schema":"takeover-tests/v1","project":"SHOP","tests":[{"key":"SHOP-1","expected":"Notifications"}]}
+  ```
+
+- **`active.json`** holds what the router in production answers for those same tickets, as `[{"key":"SHOP-1","team":"Notifications"}]`. Produce it by running the current router. Do not copy the expected teams: the check needs the router's real answers to tell a new regression from an old mistake.
+- **`candidate.json`** has the same shape and holds the answers of the router you want to release. It must be a different file from `active.json`.
+
+Every shared test is protected. The command builds the baseline in memory and applies the exit codes above. It stops with status 2, before any comparison, unless all of these hold:
+
+- the export has exactly the fields `schema`, `project` and `tests`, with schema `takeover-tests/v1`;
+- each test has exactly `key` and `expected`, its key belongs to `project`, and no key repeats;
+- each prediction file is a JSON array of rows with exactly `key` and `team`, covering exactly the exported keys;
+- every label is a canonical team name as described above.
+
+**Privacy.** The export holds issue keys and team names, no titles, descriptions, people or reasons. Only a project administrator can export. If any shared test is on a ticket hidden from that person, Takeover refuses the export instead of leaving the test out. Treat the file as internal project data: keep it out of public repositories and CI logs that outsiders can read, because the output lists issue keys. None of these files needs a token or a secret.
+
+**Limits.** The check covers only the exported tests, so it does not replace a replay on a reserved set of tickets. An export is a snapshot. Export again after your team adds, edits or removes a test. The command does not verify that the keys still exist in Jira or that the export is recent.
+
+**In CI.** Commit or fetch the reviewed export as a build input. Then let the job generate both prediction files and fail on any nonzero exit:
+
+```yaml
+- run: node my-router.mjs --version active    --keys takeover-tests.json > active.json
+- run: node my-router.mjs --version candidate --keys takeover-tests.json > candidate.json
+- run: node scripts/check-routing.mjs --shared takeover-tests.json active.json candidate.json
+```
+
+`my-router.mjs` stands for your own router. It is not part of this repository.

@@ -1,0 +1,5 @@
+{"schema":"takeover-tests/v1","project":"SHOP","tests":[
+  {"key":"SHOP-1","expected":"Notifications"},
+  {"key":"SHOP-2","expected":"Payments"},
+  {"key":"SHOP-3","expected":"Payments"}
+]}
