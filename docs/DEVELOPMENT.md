@@ -13,7 +13,7 @@ npm run check           # TypeScript, frontend tests, production build into stat
 npm run dev -- --host 127.0.0.1
 ```
 
-Open the address Vite prints. The Kafka walkthrough is in the [README](../README.md#try-it-in-three-minutes) (step 7) and in [static/app/README.md](../static/app/README.md). The tests use bundled reference data. The optional browser checks need a local Chrome executable.
+Open the address Vite prints. The Kafka walkthrough is in the [README](../README.md#try-it-in-five-steps) (second extension) and in [static/app/README.md](../static/app/README.md). The tests use bundled reference data. The optional browser checks need a local Chrome executable.
 
 To see the Jira project page without Forge, open the dev server with `?fake-jira`: a development-only route runs the real project resolver against a fake SHOP project. Use `?fake-jira=empty` to preview onboarding and `?fake-jira=error` to check a refused read. These flags are absent from `vite build`.
 

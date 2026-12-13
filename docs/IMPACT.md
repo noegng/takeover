@@ -12,7 +12,7 @@ node scripts/measure-impact.mjs --json   # every figure, machine-readable
 node --test test/impact.test.mjs         # 9 tests pin every figure below
 ```
 
-The script computes nothing of its own. It feeds the recorded answers to the app's own engine (`static/app/src/decision.ts`, `routing.ts`). It also runs the ShopFlow example through the real `project` resolver (`src/project.mjs`) with an in-memory Jira and store. Fixtures are only read.
+Figures checked on commit `4a8f918`. The script computes nothing of its own. It feeds the recorded answers to the app's own engine (`static/app/src/decision.ts`, `routing.ts`). It also runs the ShopFlow example through the real `project` resolver (`src/project.mjs`) with an in-memory Jira and store. Fixtures are only read.
 
 ## 1. Apache Kafka: 49 decisions, three versions of the instructions
 

@@ -1,6 +1,6 @@
 # Architecture
 
-How Takeover answers "which decision of your team will this improvement break?", and which code does what. The ShopFlow project page asks it of a routing rule; the Kafka exercise asks it of a recorded agent version. For what has been checked on a live Jira site, see [VERIFICATION.md](VERIFICATION.md). Recommendations and pause run on the public demo and in local tests; they have not been seen on Forge.
+How Takeover answers "which decision of your team will this improvement break?", and which code does what. The ShopFlow project page asks it of a routing rule; the Kafka exercise asks it of a recorded agent version. For what has been checked on a live Jira site, see [VERIFICATION.md](VERIFICATION.md). The current version (commit `4a8f918`) runs on the public demo and was redeployed to Forge, as reported by the maintainer. Recommendations, pause and roles have not yet been seen inside Jira.
 
 ## The loop
 
@@ -8,7 +8,7 @@ How Takeover answers "which decision of your team will this improvement break?",
 2. **Decide.** A reviewer answers "is Jira right, or should another team own this?". The answer and a reason are stored as one shared test per project and ticket (Forge KVS).
 3. **Suggest.** When two corrections move tickets from the same component to the same new one and their titles share a word, a rule is proposed from a template. The reviewer can edit its keyword or phrase and its destination.
 4. **Measure.** The rule's literal words are applied to the historical titles. Only matching tickets count. For each one the table says whether the rule fixes it, already agrees, changes a decision recorded in Jira, or contradicts a shared test. No model runs.
-5. **Approve or reject.** The server repeats the measurement before it records a decision. A contradicted or unmeasured shared test blocks approval, and so does a shared test of the project that the caller cannot read with their own Jira access (the message does not reveal how many, which ticket or why). Rejection stays possible. Changing a Jira reference requires a reason. The rule, counts and reason are visible to everyone with project access, so reasons must not contain restricted details. In the published versions any user with project access can approve; see [Governance](#governance-local-not-yet-published) for the local change.
+5. **Approve or reject.** The server repeats the measurement before it records a decision. A contradicted or unmeasured shared test blocks approval, and so does a shared test of the project that the caller cannot read with their own Jira access (the message does not reveal how many, which ticket or why). Rejection stays possible. Changing a Jira reference requires a reason. The rule, counts and reason are visible to everyone with project access, so reasons must not contain restricted details. Only a project administrator can approve or reject; see [Governance](#governance).
 
 ## Recommendations
 
@@ -19,11 +19,11 @@ Each new approval records a decision and activates a rule in the same Forge KVS 
 - **Ask Rovo** which component should handle a ticket by key, or provide a proposed component for a verdict. The action invokes the same resolver as the page. Supplying an empty or invalid component gives a refusal. Omit it to request advice.
 - **Review a conflict** when matching terms point to different teams or a rule targets a removed component. Takeover recommends no team. Before approval the report lists unprotected historical tickets where the proposed term and another active term disagree. This warning only covers the measured titles. A saved test that the proposal contradicts still blocks approval.
 
-The measurement revision includes active rules, so an intervening change requires a new measurement. Concurrent approvals for a term are ordered by server timestamp and then activation ID. Reads of the active list use KVS queries. Visibility immediately after a write remains to be verified on Forge. In the published versions, project access is enough to approve or pause, with no separate approver role.
+The measurement revision includes active rules, so an intervening change requires a new measurement. Concurrent approvals for a term are ordered by server timestamp and then activation ID. Reads of the active list use KVS queries. Visibility immediately after a write remains to be verified on Forge. Pausing, like approving, is reserved to project administrators.
 
-## Governance (local, not yet published)
+## Governance
 
-The local build adds roles on top of the loop. It is not on the public demo or on Forge, and it has been checked with simulated Jira rights only.
+The current version adds roles on top of the loop. It is redeployed to Forge (reported by the maintainer) but has been checked with simulated Jira rights only. Earlier Forge versions, the ones seen in Jira, let anyone with project access approve or pause. The public demo plays a single user who can approve and pause.
 
 | Action | Who can do it |
 |---|---|
