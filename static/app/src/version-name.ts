@@ -5,7 +5,7 @@ export function localTime(id: string): string | null {
 }
 
 export function versionName(v: Pick<Version, 'id' | 'source'>): string {
-  if (v.source === 'recorded') return `Skill ${v.id}`;
+  if (v.source === 'recorded') return `Version ${v.id}`;
   const at = localTime(v.id);
   return at ? `Version ${at}` : 'Local version';
 }

@@ -1,6 +1,9 @@
 import { checkShopFlow } from './shop-flow.mjs';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
 
 const base = 'https://demo.invalid/takeover/';
@@ -61,7 +64,12 @@ try {
   await page.click('a.project-switch');
   await page.waitForSelector('.welcome');
   assert.equal(await page.$eval('.brand', el => el.getAttribute('aria-label')), 'Kafka demo home');
-  assert.match(await page.$eval('.welcome-copy', el => el.innerText), /Skill A matched Jira on KAFKA-21244/);
+  const home = await page.$eval('.welcome-copy', el => el.innerText);
+  assert.match(home, /Version B adds one line to Version A.*breaks KAFKA-21244/);
+  assert.doesNotMatch(home, /Skill [ABC]/);
+  assert.equal(await page.$eval('.welcome-bridge a', el => el.hash), '#project');
+  const current = 'nav[aria-label="Kafka demo"] [aria-current="page"]';
+  assert.deepEqual(await page.$$eval(current, links => links.map(el => el.hash)), ['#home']);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.click('.welcome-start a');
   await page.waitForSelector('.swipe-card');
@@ -106,6 +114,17 @@ async function checkProofTabs(browser, page) {
     for (const width of [1440, 390, 320]) {
       await tab.setViewport({ width, height: 844 });
       await tab.evaluate(() => document.fonts.ready.then(() => true));
+      if (href === './impact.html') {
+        const fits = await tab.$$eval('#regressions tbody tr', rows => rows.length === 7 && rows.every(row => {
+          const bottom = row.getBoundingClientRect().bottom;
+          return [...row.querySelectorAll('th, td')].every(cell => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            return range.getBoundingClientRect().bottom <= bottom + 1;
+          });
+        }));
+        assert.ok(fits, 'Kafka ticket text must stay inside its row at ' + width);
+      }
       assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), href + ' overflows at ' + width);
     }
     if (href === './jira.html') await checkViewer(tab);
@@ -139,6 +158,7 @@ async function checkGuidedChoices(page) {
   await page.waitForFunction(() => document.querySelector('.loop-guide-step.is-current')?.innerText.includes('retry'));
   assert.match(await page.$eval('.loop-rule', el => el.innerText), /Shared tests for SHOP-2, SHOP-3 specify Payments instead of Checkout/);
   assert.match(await page.$eval('.route-active', el => el.innerText), /Anyone in the project can measure a rule/);
+  await checkExport(page);
   for (const [term, verdict] of [['retry', 'Approval is blocked'], ['transaction', 'Ready for a decision']]) {
     const next = '#lp-check [data-act="guide-next"]';
     assert.equal(await page.$eval(next, el => el.innerText), `Next: measure “${term}”`);
@@ -206,6 +226,11 @@ async function checkViewer(tab) {
 }
 
 async function checkProtection(tab) {
+  await tab.focus('#verdict summary');
+  await tab.keyboard.press('Enter');
+  assert.ok(await tab.$('#verdict details[open]'));
+  await tab.keyboard.press('Space');
+  assert.equal(await tab.$('#verdict details[open]'), null);
   const replay = await tab.$eval('#regressions', el => el.innerText);
   for (const key of ['KAFKA-21244', 'KAFKA-20843', 'KAFKA-20875', 'KAFKA-20876']) {
     assert.ok(replay.includes(key), key + ' visible before selecting tests');
@@ -216,4 +241,37 @@ async function checkProtection(tab) {
   await tab.click('input[value="KAFKA-21244"]');
   for (const verdict of await verdicts()) assert.match(verdict, /Blocked by KAFKA-21244/);
   assert.match(await tab.$eval('[data-outcome] [data-version="C"]', el => el.innerText), /Detected 1 of 4/);
+}
+
+// Pass the actual browser download to CI. Neither the command nor the export sees a live Jira site.
+async function checkExport(page) {
+  const dir = await mkdtemp(join(tmpdir(), 'takeover-ci-'));
+  const client = await page.createCDPSession();
+  try {
+    await client.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir, eventsEnabled: true });
+    const downloaded = new Promise((resolve, reject) => {
+      setTimeout(() => reject(Error('Missing CI download')), 5000).unref();
+      client.on('Browser.downloadProgress', ({ state }) => {
+        if (state === 'completed') resolve();
+      });
+    });
+    await page.click('#pj-export');
+    await downloaded;
+    const file = join(dir, 'takeover-tests.json');
+    const json = await readFile(file, 'utf8');
+    assert.equal(await page.$eval('#pj-export-json', el => el.value), json);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'pj-export-msg');
+    const fixtures = 'examples/routing/shared/';
+    assert.deepEqual(JSON.parse(json), JSON.parse(await readFile(fixtures + 'takeover-tests.json', 'utf8')));
+    for (const [rule, status] of [['retry', 1], ['transaction', 0]]) {
+      const args = ['scripts/check-routing.mjs', '--shared', file, fixtures + 'active.json', fixtures + rule + '.json'];
+      const result = spawnSync(process.execPath, args, { encoding: 'utf8' });
+      assert.equal(result.status, status, result.stderr || result.stdout);
+    }
+    await page.click('[data-act="export-close"]');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'pj-export');
+  } finally {
+    await client.detach();
+    await rm(dir, { recursive: true, force: true });
+  }
 }

@@ -66,7 +66,7 @@ function progressSummary(state: AgentState, link = false) {
   const { baseline, active, held } = agentProgress(state);
   const tests = state.corrections.length;
   return `<section class="sheet stock"><h2>How your agent is doing</h2>
-    <p class="instructions"><strong>${active}/${TOTAL}</strong> match the original Jira decisions.${state.active.id === 'A' ? '' : ` Skill A matched ${baseline}/${TOTAL}.`}${tests ? ` With your saved decisions, the active agent matches <strong>${agreement(state,state.active)}/${TOTAL}</strong>.` : ''}</p>
+    <p class="instructions"><strong>${active}/${TOTAL}</strong> match the original Jira decisions.${state.active.id === 'A' ? '' : ` Version A matched ${baseline}/${TOTAL}.`}${tests ? ` With your saved decisions, the active agent matches <strong>${agreement(state,state.active)}/${TOTAL}</strong>.` : ''}</p>
     <p class="sec-note">${tests === 1 ? `The active agent ${held ? 'matches' : 'misses'} your saved decision. Every new version must match it.` : tests ? `${held} of ${tests} saved decisions already match the active agent. Every new version must match all ${tests}.` : 'Review a disagreement to create your first test.'}</p>
     ${link ? '<a class="text-btn" href="#agent">See instructions and saved decisions →</a>' : ''}</section>`;
 }
@@ -451,6 +451,14 @@ export function switchLink(onProject: boolean, key: string, demo: boolean): stri
   return `<a class="project-switch" href="#project"><span aria-hidden="true">←</span>&nbsp;${label}</a>`;
 }
 
+/** Kafka tabs with exactly one current page; Home is a tab so no other tab reads as current on the home page. */
+export function kafkaNav(page: string, returnTo: TicketOrigin): string {
+  const current = page === 'ticket' ? returnTo : page;
+  const tab = (id: TicketOrigin | 'home', label: string) =>
+    `<a href="#${id === 'home' ? 'home' : pageSlug(id)}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
+  return `<nav aria-label="Kafka demo">${tab('home','Home')}${tab('cards','Review')}${tab('inbox','Tickets')}${tab('review','Proposal')}${tab('history','History')}${tab('agent','Agent')}</nav>`;
+}
+
 function view(ui: Ui): string {
   const { vm } = ui;
   const g = guide(vm, ui.text);
@@ -458,15 +466,13 @@ function view(ui: Ui): string {
   const pending = ticketsFor(vm.state, '', 'pending');
   const started = !!(vm.state.corrections.length || vm.state.history.length || vm.examples?.length || ui.text !== (vm.candidate?.skill ?? active.skill));
   const page = !location.hash && !started ? 'home' : route();
-  const nav = (id: TicketOrigin, label: string) =>
-    `<a href="#${pageSlug(id)}"${(page === 'ticket' ? ui.returnTo : page) === id ? ' aria-current="page"' : ''}>${label}</a>`;
   const heading = (title: string, detail: string) => `<header class="page-head">
     <h1 tabindex="-1" id="ws-title">${esc(title)}</h1><p>${esc(detail)}</p></header>`;
   let content = '';
   if (page === 'project') {
     content = '<div id="project-host"></div>';
   } else if (page === 'home') {
-    content = homePage(pending.length, started, vm.localAvailable);
+    content = homePage(pending.length, started, vm.localAvailable, ui.project.key, import.meta.env.MODE === 'demo');
   } else if (page === 'cards') {
     content = cards(ui);
   } else if (page === 'inbox') {
@@ -513,10 +519,10 @@ function view(ui: Ui): string {
   const home = page === 'project' ? 'project' : 'home';
   return `<a class="skip-main" href="#main-content" data-act="skip-main">Skip to content</a>
   <header class="bar"><div class="container bar-row">
-    <div class="brand-group"><a class="brand" href="#${home}" aria-label="${home === 'project' ? 'Takeover project' : 'Kafka demo home'}"${page === home ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
+    <div class="brand-group"><a class="brand" href="#${home}" aria-label="${home === 'project' ? 'Takeover project' : 'Kafka demo home'}"${page === 'project' ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
       ${barContext(page === 'project', ui.project.key, demo)}
     </div>
-    ${page === 'project' ? switchLink(true, ui.project.key, demo) : `<nav aria-label="Kafka demo">${nav('cards','Review')}${nav('inbox','Tickets')}${nav('review','Proposal')}${nav('history','History')}${nav('agent','Agent')}</nav>`}
+    ${page === 'project' ? switchLink(true, ui.project.key, demo) : kafkaNav(page, ui.returnTo)}
   </div></header>
   <main id="main-content" tabindex="-1" class="container daily ${page === 'cards' ? 'cards-page' : ''}" data-key="${page}">
     <div aria-live="polite">${page === 'project' ? '' : ui.confirmReset ? '<p class="notice">Press Confirm reset within 12 seconds to clear local decisions and drafts.</p>' : ''}${page !== 'project' && vm.notice && !vm.notice.startsWith('Saved. Future proposals') && (page !== 'cards' || vm.notice.startsWith('Storage')) ? `<p class="notice">${esc(vm.notice)}</p>` : ''}</div>
@@ -656,7 +662,7 @@ function proposalSection(ui: Ui, g: Guide): string {
   const loaded = candidate?.source === 'recorded' ? candidate.id : null;
   const versions = (['A', 'B', 'C'] as const).map((id) => {
     const isActive = state.active.source === 'recorded' && state.active.id === id;
-    return `<button class="seg" type="button" data-act="load" data-id="${id}" aria-label="Skill ${id}${isActive ? ', active' : ''}" aria-pressed="${loaded === id}" aria-disabled="${isActive || !!busy}">${id}</button>`;
+    return `<button class="seg" type="button" data-act="load" data-id="${id}" aria-label="Version ${id}${isActive ? ', active' : ''}" aria-pressed="${loaded === id}" aria-disabled="${isActive || !!busy}">${id}</button>`;
   }).join('');
   const canSuggest = localAvailable && state.corrections.length > 0 && !busy;
   const canReplay = localAvailable && !busy && ui.text.trim().length > 0 && !replayed;

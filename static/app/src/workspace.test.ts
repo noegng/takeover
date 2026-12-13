@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { correct, evaluate, initialState, recordedVersion } from './decision.ts';
-import { barContext, switchLink, returnRow, ticketOrigin, nextInQueue, agentProgress, agreement, behaviourCells, decisionGate, guide, movedRows, provenance, versionName } from './workspace.ts';
+import { barContext, kafkaNav, switchLink, returnRow, ticketOrigin, nextInQueue, agentProgress, agreement, behaviourCells, decisionGate, guide, movedRows, provenance, versionName } from './workspace.ts';
 import type { AgentState, Version, ViewModel } from './takeover-types.ts';
 
 const protect = { issueKey: 'KAFKA-21244', team: 'group-coordinator', reason: 'Broker-side configuration' };
@@ -18,7 +18,7 @@ const first = () => vm(initialState(), B);
 
 test('first visit asks whether B replaces A and counts what moves', () => {
   const g = guide(first(), B.skill);
-  assert.equal(g.title, 'Should Skill B replace Skill A?');
+  assert.equal(g.title, 'Should Version B replace Version A?');
   assert.equal(g.next, 'It moves 4 of 49 past decisions: 3 fixes, 1 ticket broken.');
   assert.equal(g.step, 'decide');
 });
@@ -56,7 +56,7 @@ test('a conflict with a protected test blocks activation but not rejection', () 
   assert.equal(gate.needsReason, false);
   assert.equal(gate.reasonMissing, false);
   assert.equal(gate.reject, '');
-  assert.equal(guide(vm(state, B), B.skill).title, 'Skill B fails your saved test');
+  assert.equal(guide(vm(state, B), B.skill).title, 'Version B fails your saved test');
 });
 
 test('the active version cannot be activated again', () => {
@@ -97,7 +97,7 @@ test('agreement follows corrections before Jira', () => {
 });
 
 test('names and provenance never pass a local run off as recorded', () => {
-  assert.equal(versionName(B), 'Skill B');
+  assert.equal(versionName(B), 'Version B');
   assert.match(provenance(B), /^Recorded on 9 Dec 2026 with Qwen2\.5-7B-Instruct, not re-run here\.$/);
   assert.doesNotMatch(provenance(recordedVersion('C')), /9 Dec/);
   const local: Version = { ...B, id: 'local-2026-12-11T10:00:00.000Z', source: 'local' };
@@ -163,4 +163,22 @@ test('the bar names where the page sits and links both ways between the project 
   assert.match(barContext(false, 'OPS', false), /Jira project OPS<\/a>/);
   assert.match(barContext(false, '', false), /About Jira integration/);
   assert.doesNotMatch(barContext(false, '<b>', false), /<b>/);
+});
+
+test('the Kafka nav marks one current tab, Home on the home page, and never Agent there', () => {
+  const current = (html: string) => [...html.matchAll(/<a href="#([\w-]+)" aria-current="page">([^<]+)</g)].map(m => m[2]);
+  assert.deepEqual(current(kafkaNav('home', 'inbox')), ['Home']);
+  assert.match(kafkaNav('home', 'agent'), /<a href="#agent">Agent<\/a>/);
+  assert.deepEqual(current(kafkaNav('agent', 'inbox')), ['Agent']);
+  assert.deepEqual(current(kafkaNav('cards', 'inbox')), ['Review']);
+  assert.deepEqual(current(kafkaNav('ticket', 'review')), ['Proposal']);
+  assert.match(kafkaNav('home', 'inbox'), /^<nav aria-label="Kafka demo"><a href="#home"/);
+});
+
+test('Kafka pages name recorded versions Version A, B or C in visible text, never Skill', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const file of ['workspace.ts', 'review-surface.ts', 'version-name.ts', 'verdict-view.ts', 'coach-view.ts', 'ticket-guide.ts']) {
+    const code = (await readFile(new URL(file, import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    assert.doesNotMatch(code, /Skill [A-C$]/, file);
+  }
 });

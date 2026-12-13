@@ -30,9 +30,9 @@ test('B against A: focusable h1, before and after, an example ticket link and th
   const v = vm(initialState(), B);
   const r = v.report!;
   const html = verdictView(v);
-  assert.match(html, /<h1 id="ws-title" tabindex="-1">Skill B /);
-  assert.ok(text(html).includes(`Skill A ${r.before}/${r.total}`), 'before figure');
-  assert.ok(text(html).includes(`Skill B ${r.after}/${r.total}`), 'after figure');
+  assert.match(html, /<h1 id="ws-title" tabindex="-1">Version B /);
+  assert.ok(text(html).includes(`Version A ${r.before}/${r.total}`), 'before figure');
+  assert.ok(text(html).includes(`Version B ${r.after}/${r.total}`), 'after figure');
   assert.match(html, /data-act="jump"/);
   assert.match(html, /Limits:/);
   const key = r.conflicts[0] ?? r.lost[0] ?? r.gained[0];
@@ -45,7 +45,7 @@ test('a correction B contradicts is the failed test shown first', () => {
   const state = correct(initialState(), { issueKey: key, team: 'streams', reason: 'Owned by streams' });
   const html = verdictView(vm(state, B));
   assert.match(html, /class="verdict is-blocked"/);
-  assert.match(html, /Skill B fails one of your tests/);
+  assert.match(html, /Version B fails one of your tests/);
   assert.match(html, /Failed test/);
   assert.ok(html.includes(`href="#${key}"`));
   assert.ok(text(html).includes('0/1 hold'));
@@ -56,7 +56,7 @@ test('tickets beyond the examples are counted apart from the examples', () => {
   const v = { ...vm(state, B), report: report({ before: 10, after: 12, changed: ['KAFKA-21738', 'KAFKA-21726'], gained: ['KAFKA-21738', 'KAFKA-21726'] }), examples: ['KAFKA-21738'] };
   const t = text(verdictView(v));
   assert.ok(t.includes('Beyond your 1 example 1 fixed, 0 broken'), t);
-  assert.match(t, /Skill B fixes 2 tickets and breaks none/);
+  assert.match(t, /Version B fixes 2 tickets and breaks none/);
   assert.match(t, /Example fix/);
   assert.ok(!text(verdictView({ ...v, examples: [] })).includes('Beyond your'));
 });
@@ -107,7 +107,7 @@ test('a rejected candidate shows the earlier decision with its snapshot and a li
   assert.match(html, /class="verdict-earlier"/);
   assert.match(html, /href="#history"/);
   const t = text(html);
-  assert.match(t, /You rejected Skill B on 1[12] Dec: 37 to 39 of 49 against Skill A, 1 ticket broken, 0 tests failed\./);
+  assert.match(t, /You rejected Version B on 1[12] Dec: 37 to 39 of 49 against Version A, 1 ticket broken, 0 tests failed\./);
   assert.ok(html.includes('Loses &#60;b&#62;KAFKA-21244'), 'reason is escaped');
   assert.ok(!t.includes('scores above differ'), 'same situation, no warning');
   // Nothing changed for another candidate or without history.
@@ -119,7 +119,7 @@ test('the earlier decision warns when the tests changed since', () => {
   const rejected = decide(initialState(), B, 'reject', '', '2026-12-11T12:00:00.000Z');
   const later = correct(rejected, { issueKey: 'KAFKA-21244', team: recordedVersion('A').answers['KAFKA-21244']!, reason: 'Broker-side' });
   const t = text(verdictView(vm(later, B)));
-  assert.match(t, /You rejected Skill B/);
+  assert.match(t, /You rejected Version B/);
   assert.match(t, /scores above differ now/);
   assert.ok(!t.includes('Reason:'), 'no empty reason');
 });

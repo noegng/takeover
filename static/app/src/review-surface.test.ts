@@ -75,12 +75,47 @@ test('home explains the human decision and adapts to progress and replay availab
 test('home shares the ShopFlow promise and states what is recorded, left and kept apart', () => {
   const fresh = homePage(12, false, false);
   assert.match(fresh, /Which decisions would <em>change/);
-  assert.match(fresh, /Skill A matched Jira on KAFKA-21244\. Skill B disagrees\. A test can block a routing rule in ShopFlow or a recorded agent version here/);
-  assert.ok(fresh.indexOf('KAFKA-21244') < fresh.indexOf('A test can block'));
   assert.match(fresh, /<strong>12 of 49<\/strong> past tickets/);
   assert.match(fresh, /12 of 49 tickets to review/);
-  assert.match(fresh, /Skill A matched 37\/49 Jira decisions, Skill B 39\/49/);
+  assert.match(fresh, /Version A matched 37\/49 Jira decisions and Version B 39\/49/);
   assert.match(fresh, /no AI runs on this page/);
-  assert.match(fresh, /stay in this browser, apart from ShopFlow and from Jira/);
   assert.doesNotMatch(homePage(12, false, true), /no AI runs/);
+});
+
+test('home names the three recorded versions, never skills', () => {
+  for (const html of [homePage(12, false, false), homePage(12, false, true), homePage(0, true, false, 'SHOP', true)]) {
+    assert.doesNotMatch(html, /Skill/);
+    assert.match(html, /Version A/);
+  }
+  assert.match(homePage(12, false, false), /Versions A, B and C/);
+  assert.match(homePage(12, false, false), /AI, Version A/);
+});
+
+test('home tells the incident and the added line before naming the broken ticket', () => {
+  const lead = homePage(12, false, false).match(/<p class="lead">([\s\S]*?)<\/p>/)![1]!;
+  assert.match(lead, /Version B adds one line to Version A to fix the incident KAFKA-21298/);
+  assert.ok(lead.indexOf('KAFKA-21298') < lead.indexOf('KAFKA-21244'), 'incident before the broken ticket');
+  assert.match(lead, /KAFKA-21244, a ticket Version A routed like the person who triaged it/);
+});
+
+test('home bridges to the ShopFlow demo, the Jira project, or the Jira integration', () => {
+  const bridge = (html: string) => html.match(/<p class="welcome-bridge">([\s\S]*?)<\/p>/)![1]!;
+  const demo = bridge(homePage(12, false, false, 'SHOP', true));
+  assert.match(demo, /In ShopFlow, a saved decision blocks a routing rule\. Here it blocks a new version of an AI router/);
+  assert.match(demo, /<a class="paper-link" href="#project">Open the ShopFlow demo<\/a>/);
+  assert.match(bridge(homePage(12, false, false, 'OPS', false)), /href="#project">Open Jira project OPS<\/a>/);
+  assert.match(bridge(homePage(12, false, false)), /href="#project">About Jira integration<\/a>/);
+  assert.doesNotMatch(homePage(12, false, false, '<b>', false), /<b>/);
+  const html = homePage(12, false, false, 'SHOP', true);
+  assert.doesNotMatch(html.match(/<div class="welcome-start">[\s\S]*?<\/div>/)![0], /#project/, 'the start link stays the first link of .welcome-start');
+});
+
+test('home separates recorded answers from tests saved here and tests stored by Forge', () => {
+  const fact = (html: string, dt: string) => html.match(new RegExp(`<dt>${dt}</dt><dd>([\\s\\S]*?)</dd>`))![1]!;
+  const forge = homePage(12, false, false, 'OPS', false);
+  assert.match(fact(forge, 'Recorded answers'), /not re-run/);
+  assert.match(fact(forge, 'Your tests'), /Tests you save here stay in this browser/);
+  assert.match(fact(forge, 'Your tests'), /Forge stores the tests of Jira project OPS for that project\. They are not used here/);
+  assert.match(fact(homePage(12, false, false, 'SHOP', true), 'Your tests'), /ShopFlow tests live in the memory of its tab/);
+  assert.match(fact(homePage(12, false, false), 'Your tests'), /In Jira, Forge stores each project’s tests/);
 });

@@ -108,21 +108,38 @@ const total = recordedRouting.cases.length;
 const regressions = recordedRouting.cases.filter(c => c.answers[0] === c.jira && c.answers[1] !== c.jira);
 const matched = (i: number) => recordedRouting.cases.filter(c => c.answers[i] === c.jira).length;
 
-/** First Kafka page: the promise shared with ShopFlow, then what is recorded, what is left and where decisions are kept. */
-export function homePage(pending: number, started: boolean, local: boolean) {
+/** Where the Kafka home leads back to: the ShopFlow demo (public build), the Jira project (Forge), or the integration page. */
+function shopflowBridge(key: string, demo: boolean) {
+  const label = !key ? 'About Jira integration' : demo ? 'Open the ShopFlow demo' : `Open Jira project ${escape(key)}`;
+  return `<p class="welcome-bridge">In ShopFlow, a saved decision blocks a routing rule. Here it blocks a new version of an AI router, recorded on real Kafka tickets. <a class="paper-link" href="#project">${label}</a></p>`;
+}
+
+/** Tests saved on this page stay in the browser; ShopFlow keeps its own in tab memory and Forge stores each Jira project's. */
+function testsKept(key: string, demo: boolean) {
+  const elsewhere = !key ? 'In Jira, Forge stores each project’s tests.'
+    : demo ? 'ShopFlow tests live in the memory of its tab. In Jira, Forge stores each project’s tests.'
+    : `Forge stores the tests of Jira project ${escape(key)} for that project.`;
+  return `Tests you save here stay in this browser. ${elsewhere} They are not used here.`;
+}
+
+/** First Kafka page: the incident and the added line, the bridge to ShopFlow, then what is recorded, left and kept apart. */
+export function homePage(pending: number, started: boolean, local: boolean, key = '', demo = false) {
   const action = !pending ? 'Compare versions' : started ? 'Resume review' : 'Start reviewing';
   const progress = pending ? `${pending} of ${total} tickets to review` : 'All disagreements reviewed';
+  const scores = `on ${recordedDay} with ${recordedRouting.model}, Version A matched ${matched(0)}/${total} Jira decisions and Version B ${matched(1)}/${total}`;
   const results = local
-    ? `Skill A and Skill B were recorded on ${recordedDay} with ${recordedRouting.model}. A rule you write here is replayed by the local model on this computer.`
-    : `Recorded on ${recordedDay} with ${recordedRouting.model}: Skill A matched ${matched(0)}/${total} Jira decisions, Skill B ${matched(1)}/${total}. Compare recorded versions here; no AI runs on this page.`;
+    ? `Versions A, B and C are recorded, not re-run: ${scores}. A version you write here is replayed by the local model on this computer.`
+    : `Versions A, B and C are recorded, not re-run: ${scores}. Compare the recorded versions here; no AI runs on this page.`;
+  const broken = regressions.map(c => escape(c.issueKey)).join(', ');
   return `<section class="welcome">
     <div class="welcome-copy">
       <h1 id="ws-title" tabindex="-1">Which decisions would <em>change?</em></h1>
-      <p>${regressions.length ? `Skill A matched Jira on ${regressions.map(c => escape(c.issueKey)).join(', ')}. Skill B disagrees. ` : ''}A test can block a routing rule in ShopFlow or a recorded agent version here.</p>
+      <p class="lead">Version B adds one line to Version A to fix the incident ${escape(recordedRouting.incident)}. It matches more Jira decisions${broken ? `, yet breaks ${broken}, a ticket Version A routed like the person who triaged it` : ''}.</p>
+      ${shopflowBridge(key, demo)}
       <dl class="welcome-facts">
         <div><dt>To review</dt><dd>${pending ? `<strong>${pending} of ${total}</strong> past tickets: the AI and the person who routed them disagree.` : `All ${total} past tickets reviewed.`}</dd></div>
-        <div><dt>Results</dt><dd>${results}</dd></div>
-        <div><dt>Your data</dt><dd>Decisions stay in this browser, apart from ShopFlow and from Jira.</dd></div>
+        <div><dt>Recorded answers</dt><dd>${results}</dd></div>
+        <div><dt>Your tests</dt><dd>${testsKept(key, demo)}</dd></div>
       </dl>
       <div class="welcome-start"><a class="btn btn-ink" href="#${pending ? 'review-cards' : 'proposal'}">${action} ${icon('arrow')}</a><span>${progress}</span></div>
     </div>
@@ -131,7 +148,7 @@ export function homePage(pending: number, started: boolean, local: boolean) {
       <div class="sample-paper">
         <span class="fig">KAFKA-21298 · Bug</span>
         <h2>${escape(ticketGuide('KAFKA-21298').plain)}</h2>
-        <dl><div><dt>AI, Skill A</dt><dd>Group Coordinator</dd></div><div><dt>Jira reviewer</dt><dd>Streams</dd></div></dl>
+        <dl><div><dt>AI, Version A</dt><dd>Group Coordinator</dd></div><div><dt>Jira reviewer</dt><dd>Streams</dd></div></dl>
         <p>If you choose Streams, a future version that picks Group Coordinator for this ticket will be blocked.</p>
       </div>
       <p class="sample-note">You decide. Jira stays unchanged.</p>
