@@ -2,9 +2,15 @@
 
 What has been checked, by whom and when, and what has not. Dates are 2026.
 
-**In short.** On 13 Dec, on the development site, the Forge app built from commit `e10ed9c` passed all 16 steps of the administrator review on six real demo tickets: blocked rule, rejection, safer option, approval, recommendation, pause, history and recent activity, read back after reloads, Jira tickets unchanged. One account did it, first as a project member, then as a project administrator, so sharing between two people is not proven. On the production site SHOP is empty: the first-visit screen, sample mode and the Kafka exercise were seen there. The fixes B1–B3 made after `e10ed9c` are tested locally only. Rovo is not available on our sites, so no Rovo answer exists. No team measurement exists.
+**In short.** On 13 Dec, on the development site, the Forge app built from commit `e10ed9c` passed all 16 steps of the administrator review on six real demo tickets: blocked rule, rejection, safer option, approval, recommendation, pause, history and recent activity, read back after reloads, Jira tickets unchanged. One account did it, first as a project member, then as a project administrator, so sharing between two people is not proven. On the production site SHOP is empty: the first-visit screen, sample mode and the Kafka exercise were seen there. The fixes B1–B3 made after `e10ed9c` were verified on the public demo and await a repeat check inside Jira. Rovo is not available on our sites, so no Rovo answer exists. No team measurement exists.
 
 "Reported" means the maintainer told us and the repository holds no log of it. Screenshots are in `docs/images/` or described where they come from.
+
+## Release 1afccfa, 13 Dec
+
+Forge reported successful deployments to development (2.9.0) and production (2.6.0). Both installations were up to date. The last in-product Jira review covers `e10ed9c`.
+
+All 247 backend and 321 interface tests passed, along with TypeScript, both builds and both local Chromium checks. On Vercel, 31 HTML, CSS, JS, JPG and PNG files matched the build byte for byte. At 1440 and 390 px, Chromium replayed ShopFlow and decoded all 17 gallery images without horizontal overflow. After pause, activity updated immediately and the empty rules panel explained past approvals. Each guided **Next** measured the requested rule without adding a decision.
 
 ## Public browser demo
 
@@ -95,7 +101,7 @@ Project administrators alone approve, reject or pause rules and replace or retir
 
 ## Not seen, or not checked
 
-- **The fixes B1–B3 inside Jira.** Tested locally only. Forge KVS transactions and the secret storage that keeps one pseudonym key per project are exercised in Jira by one account only, never under concurrent writes.
+- **The fixes B1–B3 inside Jira.** Checked on the public demo with simulated tickets. Forge KVS transactions and the secret storage that keeps one pseudonym key per project are exercised in Jira by one account only, never under concurrent writes.
 - **Two real Jira accounts**: an administrator and a member on the same project, sharing tests and rule decisions, and one account refused a test on a ticket it cannot open. Simulated only; in Jira one account was a member, then an administrator.
 - **SHOP with tickets on the production site.** SHOP is empty there.
 - **Rovo.** The action `check-team-decision` and its agent are shipped and tested offline. Rovo is not available on our sites, so no live answer has been seen. See [ROVO.md](ROVO.md).

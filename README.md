@@ -75,7 +75,7 @@ In the current version, project administrators approve, reject or pause rules an
 | **Kafka exercise** (demo and Jira app) | 49 real Apache Kafka decisions and **recorded** answers of three prompt versions | None. No model is called | Recorded 9–10 Dec 2026, [provenance](docs/PROVENANCE.md) |
 | **Forge app `e10ed9c`, development site** | Six real ShopFlow demo tickets read from Jira | Reads Jira as the signed-in user | 16 of 16 steps passed with one account, first a member, then a project administrator. Screenshots below. [Record](docs/VERIFICATION.md#real-jira) |
 | **Forge app, production site** | Empty SHOP project; sample mode (six fictitious tickets in memory) and the Kafka exercise | Reads Jira as the signed-in user | Screenshots. Administrator rights confirmed through Jira's API only: there is nothing to administer |
-| **Fixes after `e10ed9c`** (B1–B3) | Pause listed in recent activity without a reload, an inactive approval explained, **Next** runs the measure | Simulated Jira | Offline tests and Chromium on the local build. Not yet reviewed in Jira |
+| **Fixes after `e10ed9c`** (B1–B3) | Pause listed in recent activity without a reload, an inactive approval explained, **Next** runs the measure | Simulated Jira | Checked locally and on the public demo. Deployed to Forge, awaiting review in Jira |
 | **Two roles** | The six ShopFlow tickets, one member and one administrator | Simulated Jira and storage, real resolver | Nine steps replayed offline by `node scripts/verify-sharing.mjs`. [Checklist for two real accounts](docs/SHARING.md) |
 | **Rovo action** | Same project service as the page | Simulated Jira | Offline tests and `node scripts/verify-rovo.mjs`. Rovo is not available on our sites, so it has never answered live. [Details](docs/ROVO.md) |
 
@@ -110,7 +110,7 @@ The Kafka exercise on the production site. B is blocked because it breaks KAFKA-
 ## Limits
 
 - **In Jira, one site with tickets.** The full review ran on the development site only. On the production site SHOP is empty, so administrator actions there were checked through Jira's API, not in the app.
-- **Fixes not yet seen in Jira.** B1–B3 pass offline and in Chromium on the local build only.
+- **Fixes not yet seen in Jira.** B1–B3 pass in the public demo with simulated tickets. The screenshots predate these fixes.
 - **Two accounts.** In Jira, one account was a member, then an administrator. Sharing between two people is tested with simulated users only. A shared test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app. A refresh detects a changed ticket before saving an older draft. Two writes arriving at the same instant can still race.
 - **Rovo.** Tested offline only; no live answer exists.
 - **Literal words, routing only.** The rule check matches words in titles, not a model's behaviour. A synthetic seventh ticket shows `transaction` also matching a database deadlock that belongs to Checkout; protecting it blocks the rule.
