@@ -1,10 +1,14 @@
 # Takeover
 
+**You changed your AI agent's instructions to fix payments. Why did it suddenly break shipping?**
+
+A payment retry instruction changed where a local AI model sent **SHOP-6**, “Shipping confirmation shows the wrong delivery date.” Both proposed prompts routed it to Checkout. The team’s shared test in Jira expected Notifications. Only the routing prediction changed. No shipment was affected.
+
+**Takeover blocked both candidates in the local CLI.** The original prompt matched 5/5 tests, each candidate 4/5. We used five fictional tickets exported as shared tests from Jira. The prompt author knew the expected answers. [See the prompts and verdicts](docs/VERIFICATION.md#local-prompt-replay).
+
 [**Try Takeover without signing in**](https://takeover-shopflow.vercel.app/) · [Screenshots from Jira](https://takeover-shopflow.vercel.app/jira.html) · [Replay results](https://takeover-shopflow.vercel.app/impact.html) · [Verification](docs/VERIFICATION.md) · [Run locally](#run-it-locally)
 
-**Which past routing decisions would this change break?**
-
-Takeover shows which tickets a routing change would fix and which it would send to the wrong team. Save a decision as a test in Jira and even a project administrator cannot approve a rule that breaks it.
+Save a decision as a shared test in Jira and even a project administrator cannot approve a rule that breaks it.
 
 ![ShopFlow browser demo showing the blocked approval for SHOP-1 and offering to measure transaction instead](docs/images/shopflow-blocked.png)
 

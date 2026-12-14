@@ -2,6 +2,22 @@
 
 What has been checked, by whom and when, and what has not. Dates are 2026.
 
+## Local prompt replay
+
+On 14 December we checked predictions from a local Qwen2.5-7B-Instruct Q4_K_M model against the [five shared tests exported from Jira](https://takeover-shopflow.vercel.app/jira.html#export) in V8. The tickets were fictional. The model received each title and a routing instruction. It never saw the ticket key or expected component.
+
+The base instruction was “You route Jira bug tickets of an online shop to the component that owns the fix. Allowed components: Checkout, Notifications, Payments. Answer with exactly one component name and nothing else.” Each candidate inserted one instruction before the final sentence.
+
+| Prompt | Inserted instruction | SHOP-6 prediction | Matches | Local CLI |
+|---|---|---|---:|---|
+| A | None | Notifications | 5/5 | Baseline |
+| B | Retry logic lives in the payment service, so tickets about a retry go to Payments. | Checkout | 4/5 | BLOCKED (exit 1) |
+| C | Retry logic lives in the payment service, so tickets about a payment or transaction retry go to Payments; a retry of an email or message stays with Notifications. | Checkout | 4/5 | BLOCKED (exit 1) |
+
+For both comparisons, [the shared-test check](ROUTING-CHECK.md) reported SHOP-6 as the only changed prediction and the only failed test. Its title contains no mention of a retry. The run shows the side effect, without explaining why the model switched components.
+
+The author knew the expected answers before freezing all three prompts. We ran each once at temperature 0 with seed 42. A already matched all five tests. This run cannot demonstrate a higher score hiding a regression or estimate how often regressions occur. The Kafka replay tests the higher-score scenario separately. The model and CLI ran locally, outside Forge and GitHub Actions. No production deployment was attempted or stopped.
+
 ## V9 review, two accounts at once, 14 December
 
 Claude in Chrome on the Jira Cloud development site, 20:55–21:09 UTC, with the administrator and the separate member account in two browsers. Deployment records give `9822a23` as Forge 2.14.0; later commits were not tested in Jira. KANC is a company-managed project created for this test, with KANC-1 to KANC-3 filed under Payments. SHOP was not touched. The screen recording is not published.
