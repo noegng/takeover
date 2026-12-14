@@ -366,6 +366,9 @@ footer .back{margin-left:0}
  .figures{grid-template-columns:minmax(0,1fr)}
  .figure,.figure + .figure{padding:12px 0;border-left:0}
  .figure + .figure{border-top:1px solid var(--line)}
+ .contents ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .contents li:last-child:nth-child(odd){grid-column:1/-1}
+ .contents a{width:100%;min-width:0;min-height:48px;padding:8px 12px;border-radius:12px;font-size:16px;line-height:1.25}
  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  table,tbody,tr,th,td{display:block;width:100%}
  tbody tr{border-bottom:1px solid var(--rule)}

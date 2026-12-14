@@ -73,6 +73,9 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.click('.welcome-start a');
   await page.waitForSelector('.swipe-card');
+  const progress = await page.$eval('.coach-head .coach-why', el => el.innerText);
+  assert.match(progress, /5 disagreements in this session.*7 more after it/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   console.log('Static SHOP replay passed, including proof tabs that keep the decisions, reset, mobile and isolated asset requests.');
 } finally {
@@ -115,6 +118,11 @@ async function checkProofTabs(browser, page) {
       await tab.setViewport({ width, height: 844 });
       await tab.evaluate(() => document.fonts.ready.then(() => true));
       if (href === './impact.html') {
+        if (width < 640) {
+          const linksFit = await tab.$$eval('.contents a', links => links.length === 5 && links.every(link =>
+            link.getBoundingClientRect().height >= 48 && link.scrollWidth <= link.clientWidth));
+          assert.ok(linksFit, 'replay contents links must fit and be at least 48px tall at ' + width);
+        }
         const fits = await tab.$$eval('#regressions tbody tr', rows => rows.length === 7 && rows.every(row => {
           const bottom = row.getBoundingClientRect().bottom;
           return [...row.querySelectorAll('th, td')].every(cell => {

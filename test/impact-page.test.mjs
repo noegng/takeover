@@ -377,3 +377,15 @@ test('the method checks sit under one heading the contents list can reach', () =
   const at = html.indexOf('id="method"');
   assert.ok(at > html.indexOf('<section id="exercise"') && at < html.indexOf('<section id="held-out"'));
 });
+
+test('on a phone the contents list gives each part a larger target in a compact two-column grid that cannot overflow', () => {
+  const at = html.indexOf('@media (max-width:640px){');
+  const mobile = html.slice(at, html.indexOf('\n}', at));
+  assert.match(mobile, /\.contents ol\{[^}]*display:grid[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  const link = mobile.match(/\.contents a\{([^}]*)\}/)?.[1] ?? '';
+  const height = Number(link.match(/min-height:(\d+)px/)?.[1]);
+  assert.ok(height >= 48, `phone targets ${height}px`);
+  assert.match(link, /width:100%/, 'the whole cell is the target');
+  assert.match(link, /min-width:0/, 'long labels wrap inside the cell');
+  assert.match(mobile, /\.contents li:last-child:nth-child\(odd\)\{grid-column:1\/-1\}/, 'an odd last part fills its row');
+});

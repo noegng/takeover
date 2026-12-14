@@ -8,17 +8,17 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const count = (n: number, one: string) => `<span class="fig">${n}</span> ${n === 1 ? one : `${one}s`}`;
 
-/** Replaces the deck header: the promise, why these tickets, and progress through this session. */
+/** Replaces the deck header: the promise, progress through this session, and how many disagreements wait after it. */
 export function coachHeader(done: number, total: number, remaining: number): string {
   const pips = Array.from({ length: total }, (_, i) => `<span class="${i < done ? 'is-done' : i === done ? 'is-now' : ''}"></span>`).join('');
   return `<header class="coach-head">
     <div class="coach-top"><span class="coach-promise">Review tickets</span>
-      <div class="round" title="${remaining} more tickets after this session">
+      <div class="round">
         <span role="status">${done} of ${total} reviewed</span>
         <div class="coach-pips" aria-hidden="true" style="--coach-steps:${Math.max(total, 1)}">${pips}</div>
       </div>
     </div>
-
+    <p class="coach-why">${count(total, 'disagreement')} in this session · ${remaining > 0 ? `<span class="fig">${remaining}</span> more after it` : 'none after it'}</p>
   </header>`;
 }
 
