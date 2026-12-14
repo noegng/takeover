@@ -56,7 +56,7 @@ Run each router separately on the same tickets to produce [active and candidate 
 node scripts/check-routing.mjs --shared takeover-tests.json active.json candidate.json
 ```
 
-Try the [ShopFlow files](examples/routing/shared/) with `retry.json` as the candidate (blocked) or `transaction.json` (passes). The export is a snapshot. Refresh it after the team changes a test.
+**Try it without Jira.** Run `bash examples/routing/ci-check.sh` with Node 24. The [example router](examples/routing/router.mjs) predicts teams from fictional titles. The [workflow](.github/workflows/routing-check.yml) passes only when `retry` fails on SHOP-1 and `transaction` passes. It uses three saved tests. Refresh your own export whenever the team changes a test.
 
 ## Install the Forge app in Jira
 

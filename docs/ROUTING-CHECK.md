@@ -61,12 +61,21 @@ Every shared test is protected. The command builds the baseline in memory and ap
 
 **Limits.** The check covers only the exported tests, so it does not replace a replay on a reserved set of tickets. An export is a snapshot. Export again after your team adds, edits or removes a test. The command does not verify that the keys still exist in Jira or that the export is recent.
 
-**In CI.** Commit or fetch the reviewed export as a build input. Then let the job generate both prediction files and fail on any nonzero exit:
+**In CI.** Commit or fetch the reviewed export as a build input. Then let the job generate both prediction files from your router and fail on any nonzero exit. The repository runs this on ShopFlow with a reference router, [examples/routing/router.mjs](../examples/routing/router.mjs). Each version is an ordered list of rules of the form "the title mentions X → team", matched like the Takeover simulation. The router reads the ticket titles in [tickets.json](../examples/routing/shared/tickets.json) and only the keys of the export, never its expected teams. It exits 2 rather than guess when no rule matches.
 
-```yaml
-- run: node my-router.mjs --version active    --keys takeover-tests.json > active.json
-- run: node my-router.mjs --version candidate --keys takeover-tests.json > candidate.json
-- run: node scripts/check-routing.mjs --shared takeover-tests.json active.json candidate.json
+```sh
+node examples/routing/router.mjs --version active      --keys examples/routing/shared/takeover-tests.json --tickets examples/routing/shared/tickets.json > active.json
+node examples/routing/router.mjs --version retry       --keys examples/routing/shared/takeover-tests.json --tickets examples/routing/shared/tickets.json > retry.json
+node examples/routing/router.mjs --version transaction --keys examples/routing/shared/takeover-tests.json --tickets examples/routing/shared/tickets.json > transaction.json
+node scripts/check-routing.mjs --shared examples/routing/shared/takeover-tests.json active.json retry.json        # exit 1, SHOP-1
+node scripts/check-routing.mjs --shared examples/routing/shared/takeover-tests.json active.json transaction.json  # exit 0
 ```
 
-`my-router.mjs` stands for your own router. It is not part of this repository.
+[ci-check.sh](../examples/routing/ci-check.sh) runs these steps in a temporary folder. It succeeds only if `retry` exits 1 with `failedTests` exactly `SHOP-1` and `transaction` exits 0 with none. A router error, an input error (exit 2) or any other verdict fails it. The [workflow](../.github/workflows/routing-check.yml) runs the same command with a read-only token, no secret and no dependency install. To run it locally:
+
+```sh
+bash examples/routing/ci-check.sh
+node --test test/routing-demo.test.mjs
+```
+
+Replace `router.mjs` with your own router and `tickets.json` with your input. Keep the export and the gate.

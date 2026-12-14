@@ -1,0 +1,8 @@
+[
+  {"key":"SHOP-1","title":"Receipt email retry sends two notifications"},
+  {"key":"SHOP-2","title":"Card transaction duplicated after retry"},
+  {"key":"SHOP-3","title":"Retry creates a pending transaction for a declined payment"},
+  {"key":"SHOP-4","title":"Transaction settlement report misses refunds"},
+  {"key":"SHOP-5","title":"Promo code disappears when cart quantity changes"},
+  {"key":"SHOP-6","title":"Shipping confirmation shows the wrong delivery date"}
+]

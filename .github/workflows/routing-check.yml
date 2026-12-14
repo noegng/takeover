@@ -1,0 +1,27 @@
+# ShopFlow routing gate: offline, no secret, no npm install, read-only token.
+# Fails unless check-routing --shared blocks retry on SHOP-1 (exit 1) and passes transaction (exit 0).
+name: Routing check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shopflow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Reference router and check-routing tests
+        run: node --test test/routing-demo.test.mjs test/check-routing.test.mjs
+      - name: Block retry, pass transaction
+        run: bash examples/routing/ci-check.sh
