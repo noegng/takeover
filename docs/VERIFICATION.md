@@ -2,9 +2,19 @@
 
 What has been checked, by whom and when, and what has not. Dates are 2026.
 
+## V9 review, two accounts at once, 14 December
+
+Claude in Chrome on the Jira Cloud development site, 20:55–21:09 UTC, with the administrator and the separate member account in two browsers. Deployment records give `9822a23` as Forge 2.14.0; later commits were not tested in Jira. KANC is a company-managed project created for this test, with KANC-1 to KANC-3 filed under Payments. SHOP was not touched. The screen recording is not published.
+
+| Scenario | Observed | Boundary |
+|---|---|---|
+| C · stale form on KANC-3 | Both accounts opened **Correct** from the same state. The administrator saved Ledger; 67 s later the member saved Payments from the older form and got "This ticket or its test changed. Reload it before saving." After reload, one test: KANC-3 → Ledger, the administrator's. | Sequential requests, not concurrent ones |
+| D · save against approval on KANC-1 | The administrator measured `ledger sync` → Ledger (KANC-1 and KANC-2 would change, 0 tests contradicted). The member saved a test keeping KANC-1 on Payments while the administrator clicked Approve. The member's screen shows Saving… from about 21:07:00.4 to 21:07:05 on a `time.is` UTC clock; the administrator's Approve click was sent between 21:06:59.718 and 21:07:00.316 on the machine clock, with the button disabled afterwards. The member's test was saved. The approval was refused: "Tickets or shared tests changed since this measure. Measure the rule again before deciding." Measuring again: "Approval is blocked. The rule contradicts 1 shared test" (KANC-1). | Overlap seen on screen only, across two clocks whose offset was not measured. No network or server trace. The refusal comes from the app's stale-measure check; whether a storage conflict or retry happened underneath is unknown, as is why the save took about 5 s |
+| Final state | After the administrator's reload: two tests, two activity entries, no active rule. The three Jira tickets kept their components and `updated` dates. | |
+
 ## V8 review, 14 December
 
-Claude in Chrome on the Jira Cloud development site, project SHOP, 10:25–10:35 UTC, with an administrator and a separate member account. Deployment records give `9822a23` as Forge 2.14.0; the app shows no build number. Production was not opened. [Export screenshots](../static/app/public/jira.html#export).
+Claude in Chrome on the Jira Cloud development site, project SHOP, 10:25–10:35 UTC, with an administrator and a separate member account. Deployment records give `9822a23` as Forge 2.14.0; the app shows no build number. Production was not opened. [Export screenshots](https://takeover-shopflow.vercel.app/jira.html#export).
 
 | Check | Observed | Boundary |
 |---|---|---|
@@ -134,7 +144,7 @@ Project administrators alone approve, reject or pause rules and replace or retir
 
 ## Not seen, or not checked
 
-- **Concurrent writes in Forge.** The two accounts used successive sessions in the same browser. In V8, no isolated project with tickets was available to try them.
+- **Concurrent writes in Forge.** V7 and V8 used successive sessions. V9 saw an apparent on-screen overlap in KANC, but no network or server record shows overlapping requests, a storage conflict or a retry.
 - **Restricted actions.** The member did not attempt a prohibited write directly. Access to a restricted ticket remains unverified on site.
 - **SHOP with tickets on the production site.** SHOP is empty there.
 - **Rovo.** The action `check-team-decision` and its agent are shipped and tested offline. Rovo is not available on our sites, so no live answer has been seen. See [ROVO.md](ROVO.md).
