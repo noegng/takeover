@@ -617,7 +617,7 @@ test('the public demo opens the gallery and the results in a new isolated tab, s
     assert.match(attrs, /rel="noopener"/);
     assert.match(attrs, /aria-describedby="pj-proof-note"/);
   }
-  assert.match(text(proof), /Both open in a new tab, so your decisions stay here\./);
+  assert.match(text(proof), /New tabs keep your decisions here\./);
   assert.match(proof, /id="pj-proof-note"/);
 });
 
@@ -641,6 +641,48 @@ test('the first screen presents one check, with a routing rule and a recorded ag
     assert.doesNotMatch(head, /your routing agent|agent goes live/);
   }
   assert.match(pages[0]!, /ShopFlow demo · Sample tickets · Six fictitious tickets, not a Jira site\./, 'the demo still says it is not Jira');
+});
+
+// ── The recorded Kafka case on the public first screen (JURY-9822a23, priority 2) ──
+const kafkaCard = (html: string) => /<aside class="project-kafka"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? '';
+
+test('the public demo shows on its first screen that Version B scores higher yet breaks a ticket, and that protecting it blocks B', async () => {
+  const { recordedRouting } = await import('./routing-data.ts');
+  const { correct, evaluate, initialState, recordedVersion } = await import('./decision.ts');
+  // Recounted here from the recording, so the card cannot carry a typed figure.
+  const cases = recordedRouting.cases;
+  const matches = (i: 0 | 1) => cases.filter((c) => c.answers[i] === c.jira).length;
+  const broken = cases.filter((c) => c.answers[0] === c.jira && c.answers[1] !== c.jira);
+  assert.deepEqual([matches(0), matches(1), cases.length, broken.map((c) => c.issueKey)], [37, 39, 49, ['KAFKA-21244']]);
+  const guarded = broken.reduce((s, c) => correct(s, { issueKey: c.issueKey, team: c.jira, reason: 'Protected' }), initialState());
+  assert.deepEqual(evaluate(guarded, recordedVersion('B')).conflicts, ['KAFKA-21244'], 'the engine blocks B once the ticket is protected');
+
+  const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: true });
+  const card = kafkaCard(s.host.innerHTML);
+  assert.ok(card, 'the Kafka case is drawn on the public first screen');
+  assert.match(card, /aria-labelledby="pj-kafka-title"/);
+  const words = text(card);
+  assert.match(words, /Real Kafka tickets · recorded 9 Dec 2026/);
+  assert.match(words, /Version B scores higher, yet breaks KAFKA-21244/);
+  assert.match(words, /Version A 37\/49 Version B 39\/49 \+2/);
+  assert.match(words, /Save KAFKA-21244 as a test and Version B is blocked\./);
+  assert.match(card, /<a [^>]*href="#home"[^>]*>Open the Kafka case/);
+  const head = /<header class="project-head[^"]*">([\s\S]*?)<\/header>/.exec(s.host.innerHTML)?.[1] ?? '';
+  assert.ok(head.includes(card), 'the case sits in the header, above the ShopFlow walkthrough');
+});
+
+test('inside Jira and in a sample review outside the public demo, the Kafka case card is not drawn', () => {
+  for (const options of [{ sample: true, publicDemo: false }, { publicDemo: false }]) {
+    const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, options);
+    assert.equal(kafkaCard(s.host.innerHTML), '');
+  }
+});
+
+test('the public demo header says once that decisions stay in this tab', () => {
+  const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: true });
+  const head = text(/<header class="project-head[^"]*">([\s\S]*?)<\/header>/.exec(s.host.innerHTML)?.[1] ?? '');
+  assert.equal(head.match(/your decisions/g)?.length, 1, head);
+  assert.match(head, /Six fictitious tickets, not a Jira site\. Reload to reset\./);
 });
 
 test('the tab title and description ask the same question as the page', async () => {

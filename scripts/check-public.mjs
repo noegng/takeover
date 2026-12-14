@@ -147,6 +147,12 @@ async function checkProofTabs(browser, page) {
 async function checkGuidedChoices(page) {
   await page.waitForSelector('.loop-guide-go');
   await page.evaluate(() => document.fonts.ready.then(() => true));
+  const { width, height } = page.viewport();
+  assert.equal(await page.$eval('.project-kafka-link', el => el.hash), '#home');
+  for (const selector of ['.project-kafka-link', '.loop-guide-go']) {
+    const bottom = await page.$eval(selector, el => el.getBoundingClientRect().bottom);
+    assert.ok(bottom > 0 && bottom <= height, selector + ' ends at ' + bottom + ' on ' + width + 'px');
+  }
   assert.equal(await page.$eval('.brand', el => el.hash), '#project');
   await page.click('.loop-guide-go');
   await page.click('#lp-save');

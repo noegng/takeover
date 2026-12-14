@@ -4,6 +4,7 @@
 // Governance (JURY-V2): `inspect` says whether this person can manage. Anyone saves the first test of a ticket;
 // replacing or retiring it is offered to administrators only. The server enforces it on every call.
 import { checkOrigin, describeSuggestion, parseSuggestion, type Advice } from './routing-advice.ts';
+import { kafkaCaseView } from './kafka-case.ts';
 import { teamName } from './teams.ts';
 import { CI_COMMAND, EXPORT_FILE, downloadJson, exportText, parseExport } from './test-export.ts';
 
@@ -134,8 +135,9 @@ function skeleton(projectKey: string, sample: boolean, publicDemo: boolean): str
     <p class="project-promise">Which past routing decisions would this change break?</p>
     <p>Saved decisions can block a routing rule here or a recorded agent version in Kafka. No live agent or Jira Automation runs here.</p>
     ${demo ? `
-    <p><strong>ShopFlow demo · Sample tickets</strong> · Six fictitious tickets, not a Jira site. Only this tab sees your decisions. Reload to reset.</p>
-    <p class="project-proof"><a href="./jira.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See it in Jira</a><a href="./impact.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See replay results</a><span class="project-proof-note" id="pj-proof-note">Both open in a new tab, so your decisions stay here.</span></p>`
+    ${kafkaCaseView()}
+    <p><strong>ShopFlow demo · Sample tickets</strong> · Six fictitious tickets, not a Jira site. Reload to reset.</p>
+    <p class="project-proof"><a href="./jira.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See it in Jira</a><a href="./impact.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See replay results</a><span class="project-proof-note" id="pj-proof-note">New tabs keep your decisions here.</span></p>`
     : sample ? `
     <p>Six fictitious tickets. The walkthrough below takes you from one decision to a rule your team can trust.</p>`
     : `<p>Confirm or correct a ticket’s component. Each choice becomes a shared test. When a pattern repeats, try a rule on past tickets before your team decides.</p>`}
