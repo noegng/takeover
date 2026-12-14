@@ -409,7 +409,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
   const supportView = (r: Report) => {
     if (!r.support.length) return '';
     const others = r.examples.filter((e) => !r.support.includes(e.key)).map((e) => e.key);
-    return `<p class="loop-support">Corrections behind this rule: ${r.support.map(esc).join(', ')}. ${others.length ? `Other tickets it mentions: ${others.map(esc).join(', ')}.` : 'It mentions no other ticket.'}</p>`;
+    return `<p class="loop-support">Corrections behind this rule: ${r.support.map(esc).join(', ')}. ${others.length ? `Other tickets matching “${esc(r.rule.term)}”: ${others.map(esc).join(', ')}.` : 'It mentions no other ticket.'}</p>`;
   };
   /** A safer wording found by the server; measuring it is a new measure, and approving it still needs a decision. */
   const alternativeView = (r: Report) => {
@@ -875,7 +875,11 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
         break;
       }
       case 'loop-term': {
+        // A chip is a word the selected pattern's corrections share: it also restores where they moved to.
+        // The person can still pick another component afterwards.
         state.term = data.term ?? '';
+        const p = state.ruleSource;
+        if (p?.terms.includes(state.term)) state.ruleTeam = p.to;
         if (state.report || state.measuring) clearReport();
         drawRule();
         focus('#lp-term');

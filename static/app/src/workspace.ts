@@ -472,7 +472,7 @@ function view(ui: Ui): string {
   if (page === 'project') {
     content = '<div id="project-host"></div>';
   } else if (page === 'home') {
-    content = homePage(pending.length, started, vm.localAvailable, ui.project.key, import.meta.env.MODE === 'demo');
+    content = homePage(vm.state, started, vm.localAvailable, ui.project.key, import.meta.env.MODE === 'demo');
   } else if (page === 'cards') {
     content = cards(ui);
   } else if (page === 'inbox') {

@@ -116,7 +116,7 @@ ShopFlow (`#project`) and the recorded Kafka demo (`#home`, `#review-cards`, `#t
 - Kafka nav: plain Gochi Hand words; the current page is yellow (`--taste-accent`) with an ink frame, like the pressed "To review" filter. No per-tab colours.
 - Titles: page titles are hand-written (welcome, page heads, verdict, session end, ticket page); ticket titles stay in the body face. Gochi Hand uses `font-display: block` so titles never swap face after load.
 - Accent: yellow is the one accent (highlighted word, current tab, margin note, "To review"). Mint and lilac stay inside the robot sketch only.
-- Kafka home facts, between two ink rules: "To review" (`N of 49` past tickets where the AI and the person disagree), "Results" (recorded date and model, Skill A 37/49 and Skill B 39/49, "no AI runs on this page"; with the local model, says replays run on this computer), "Your data" (kept in this browser, apart from ShopFlow and Jira). Numbers come from `routing-data.ts`, never typed.
+- Kafka home shows three facts. “To review” separates the original Version A disagreements from the remaining queue after saved tests or a version change. “Recorded answers” gives the date, model and scores, and identifies local replays when available. “Your tests” explains browser storage and how it differs from ShopFlow and Jira. Derive counts from the recording and current review state.
 
 ## Jira project page (#project)
 

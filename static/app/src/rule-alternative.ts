@@ -55,7 +55,7 @@ export function describeAlternative(a: Alternative, support: string[]): { lead: 
   return {
     lead: `“${a.rule.term}” → ${a.rule.team} keeps the corrections behind this rule (${support.join(', ')}) and contradicts no shared test.`,
     outside: keys.length
-      ? `Other tickets it mentions: ${keys.join(', ')} already ${keys.length === 1 ? 'agrees' : 'agree'}. ${beyond}`
+      ? `Other tickets matching “${a.rule.term}”: ${keys.join(', ')} already ${keys.length === 1 ? 'agrees' : 'agree'}. ${beyond}`
       : extra.length ? beyond : 'It mentions no other ticket, so nothing beyond those corrections is measured.',
     caution: `Measured on ${a.measured} past titles. Not evidence that it holds on new tickets. Measuring it approves nothing.`,
   };

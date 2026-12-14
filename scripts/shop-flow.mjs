@@ -24,7 +24,10 @@ export async function checkShopFlow(page, capture) {
   };
 
   // Manual measure: "retry" is blocked and offers a safer wording.
+  await page.click('label:has([name="loop-rule-team"][value="Notifications"])');
   await page.click('[data-term="retry"]');
+  assert.equal(await page.$eval('[name="loop-rule-team"]:checked', el => el.value), 'Payments',
+    'choosing a proposed term restores the target of its corrections');
   await page.click('#lp-measure');
   await measured('retry');
   assert.equal(await blocked(), true);
@@ -37,9 +40,10 @@ export async function checkShopFlow(page, capture) {
   }, { timeout: 1500 });
   if (capture) await capture(page, 'shop-blocked');
   assert.match(await report(), /fixes 2/i);
+  assert.match(await page.$eval('#lp-report .loop-support', el => el.innerText), /Other tickets matching “retry”: SHOP-1/);
   const offer = await page.$eval('#lp-alternative', el => el.innerText);
   assert.match(offer, /“transaction” → Payments keeps the corrections behind this rule \(SHOP-2, SHOP-3\)/);
-  assert.match(offer, /Other tickets it mentions: SHOP-4 already agrees/);
+  assert.match(offer, /Other tickets matching “transaction”: SHOP-4 already agrees/);
   assert.match(offer, /Measuring it approves nothing/);
   await nothingApproved();
 
@@ -50,7 +54,7 @@ export async function checkShopFlow(page, capture) {
   assert.equal(await blocked(), false);
   const viaOffer = await report();
   assert.match(viaOffer, /fixes 2/i);
-  assert.match(await page.$eval('#lp-report .loop-support', el => el.innerText), /^Corrections behind this rule: SHOP-2, SHOP-3\. Other tickets it mentions: SHOP-4\.$/);
+  assert.match(await page.$eval('#lp-report .loop-support', el => el.innerText), /^Corrections behind this rule: SHOP-2, SHOP-3\. Other tickets matching “transaction”: SHOP-4\.$/);
   await nothingApproved();
 
   // Measuring the same words by hand gives the same report.

@@ -1,6 +1,8 @@
 import { owners } from './teams.ts';
 import { recordedRouting, type RecordedRoutingCase } from './routing-data.ts';
 import { ticketGuide } from './ticket-guide.ts';
+import { ticketsFor } from './inbox.ts';
+import { versionName } from './version-name.ts';
 import type { AgentState } from './takeover-types.ts';
 
 const escape = (s: string) => s.replace(/[&<>"']/g, ch => ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : `&#${ch.charCodeAt(0)};`);
@@ -122,8 +124,20 @@ function testsKept(key: string, demo: boolean) {
   return `Tests you save here stay in this browser. ${elsewhere} They are not used here.`;
 }
 
+/** Version A's recorded disagreements never change; what is left to review moves with saved tests and the active version. */
+function toReview(state: AgentState, pending: number) {
+  const initial = `<strong>${total - matched(0)} of ${total}</strong> past tickets: the AI (Version A) and the person who routed them disagree.`;
+  const saved = state.corrections.length;
+  const switched = state.active.source !== 'recorded' || state.active.id !== 'A';
+  if (!saved && !switched) return initial;
+  const after = saved ? ` after ${saved} saved test${saved === 1 ? '' : 's'}` : '';
+  const active = switched ? ` with ${escape(versionName(state.active))} active` : '';
+  return `${initial} ${pending || 'None'} left to review${after}${active}.`;
+}
+
 /** First Kafka page: the incident and the added line, the bridge to ShopFlow, then what is recorded, left and kept apart. */
-export function homePage(pending: number, started: boolean, local: boolean, key = '', demo = false) {
+export function homePage(state: AgentState, started: boolean, local: boolean, key = '', demo = false) {
+  const pending = ticketsFor(state, '', 'pending').length;
   const action = !pending ? 'Compare versions' : started ? 'Resume review' : 'Start reviewing';
   const progress = pending ? `${pending} of ${total} tickets to review` : 'All disagreements reviewed';
   const scores = `on ${recordedDay} with ${recordedRouting.model}, Version A matched ${matched(0)}/${total} Jira decisions and Version B ${matched(1)}/${total}`;
@@ -137,7 +151,7 @@ export function homePage(pending: number, started: boolean, local: boolean, key 
       <p class="lead">Version B adds one line to Version A to fix the incident ${escape(recordedRouting.incident)}. It matches more Jira decisions${broken ? `, yet breaks ${broken}, a ticket Version A routed like the person who triaged it` : ''}.</p>
       ${shopflowBridge(key, demo)}
       <dl class="welcome-facts">
-        <div><dt>To review</dt><dd>${pending ? `<strong>${pending} of ${total}</strong> past tickets: the AI and the person who routed them disagree.` : `All ${total} past tickets reviewed.`}</dd></div>
+        <div><dt>To review</dt><dd>${toReview(state, pending)}</dd></div>
         <div><dt>Recorded answers</dt><dd>${results}</dd></div>
         <div><dt>Your tests</dt><dd>${testsKept(key, demo)}</dd></div>
       </dl>

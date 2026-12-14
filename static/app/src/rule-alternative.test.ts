@@ -39,12 +39,12 @@ test('an alternative is accepted only when it is safer and keeps every supportin
 test('the wording separates the corrections behind it from other tickets and claims no generalisation', () => {
   const a = describeAlternative(ALT, ['SHOP-2', 'SHOP-3']);
   assert.equal(a.lead, '“transaction” → Payments keeps the corrections behind this rule (SHOP-2, SHOP-3) and contradicts no shared test.');
-  assert.equal(a.outside, 'Other tickets it mentions: SHOP-4 already agrees. It fixes no ticket beyond those corrections.');
+  assert.equal(a.outside, 'Other tickets matching “transaction”: SHOP-4 already agrees. It fixes no ticket beyond those corrections.');
   assert.match(a.caution, /Measured on 6 past titles\. Not evidence that it holds on new tickets\. Measuring it approves nothing\./);
   const none = describeAlternative({ ...ALT, outside: [] }, ['SHOP-2', 'SHOP-3']);
   assert.equal(none.outside, 'It mentions no other ticket, so nothing beyond those corrections is measured.');
   const two = describeAlternative({ ...ALT, outside: [ALT.outside[0]!, { key: 'SHOP-9', title: 't', outcome: 'agrees' as const }] }, ['SHOP-2', 'SHOP-3']);
-  assert.match(two.outside, /^Other tickets it mentions: SHOP-4, SHOP-9 already agree\./);
+  assert.match(two.outside, /^Other tickets matching “transaction”: SHOP-4, SHOP-9 already agree\./);
 });
 
 test('inconsistent counts or overlapping evidence cannot support an alternative', () => {

@@ -707,9 +707,9 @@ test('a blocked retry measure keeps its verdict first and offers transaction, me
   const html = ui.html();
   assert.ok(html.indexOf('id="lp-verdict"') < html.indexOf('id="lp-alternative"'), 'the blocked verdict comes before the alternative');
   assert.match(ui.read(), /Approval is blocked\./);
-  assert.match(ui.read(), /Corrections behind this rule: SHOP-2, SHOP-3\./);
+  assert.match(ui.read(), /Corrections behind this rule: SHOP-2, SHOP-3\. Other tickets matching “retry”: SHOP-1\./, 'V8-4: each list names its own rule');
   assert.match(ui.read(), /Safer option: “transaction” → Payments keeps the corrections behind this rule \(SHOP-2, SHOP-3\) and contradicts no shared test\./);
-  assert.match(ui.read(), /Other tickets it mentions: SHOP-4 already agrees\. It fixes no ticket beyond those corrections\./);
+  assert.match(ui.read(), /Other tickets matching “transaction”: SHOP-4 already agrees\. It fixes no ticket beyond those corrections\./);
   assert.match(ui.read(), /Not evidence that it holds on new tickets/);
   assert.match(html, /data-act="loop-alternative"[^>]*>Measure “transaction”<\/button>/);
   ui.click('loop-alternative');
@@ -735,6 +735,67 @@ test('a malformed alternative is dropped and the blocked verdict stays', async (
   await ui.settle();
   assert.match(ui.read(), /Approval is blocked\./);
   assert.doesNotMatch(ui.html(), /lp-alternative|loop-alternative/);
+});
+
+// ── V8-2: a word chip measures the destination of its own pattern, with five tests and several patterns ───────────
+
+/** The five shared tests of the V8 Jira site, saved through the real ShopFlow resolver. */
+async function shopWithFiveTests() {
+  const call = await shopWithTests();
+  for (const [key, team] of [['SHOP-5', 'Checkout'], ['SHOP-6', 'Notifications']] as const) {
+    const { decisions } = await call({ op: 'routing' }) as { decisions: { key: string; revision: string }[] };
+    await call({ op: 'save', key, team, reason: 'Team decision.', revision: decisions.find((x) => x.key === key)!.revision });
+  }
+  return call;
+}
+/** A second pattern served first, sharing “retry” but leading to Notifications. */
+const EMAILS = { from: 'Checkout', to: 'Notifications', tickets: ['SHOP-1', 'SHOP-6'], terms: ['retry', 'email'] };
+const withEmails = (real: (p: Payload) => Promise<Record<string, unknown>>) => async (p: Payload) => {
+  const out = await real(p);
+  if (p.op === 'routing' && Array.isArray(out.patterns)) out.patterns = [EMAILS, ...out.patterns];
+  return out;
+};
+const lastMeasure = (ui: ReturnType<typeof mount>) => ui.calls.filter((c) => c.op === 'simulate').at(-1);
+
+for (const sample of [true, false]) {
+  test(`a word chip measures its pattern’s component even after another was selected (sample ${sample})`, async () => {
+    const ui = mount(await shopWithFiveTests(), { sample });
+    await ui.settle();
+    assert.match(ui.html(), /data-act="loop-term" data-term="retry"/);
+    ui.type('loop-rule-team', 'Notifications');
+    ui.click('loop-term', { term: 'retry' });
+    assert.match(ui.html(), /value="Payments" checked/, 'the chip selects the component its corrections moved to');
+    ui.submit('loop-rule');
+    await ui.settle();
+    assert.deepEqual(lastMeasure(ui), { op: 'simulate', rule: { term: 'retry', team: 'Payments' } });
+  });
+}
+
+test('with several patterns, each chip follows the selected pattern, never a fixed component', async () => {
+  const ui = mount(withEmails(await shopWithFiveTests()), { sample: false });
+  await ui.settle();
+  assert.match(ui.read(), /1 other pattern: Checkout → Payments/);
+  ui.click('loop-term', { term: 'retry' });
+  ui.submit('loop-rule');
+  await ui.settle();
+  assert.deepEqual(lastMeasure(ui), { op: 'simulate', rule: { term: 'retry', team: 'Notifications' } }, 'the first pattern leads to Notifications');
+
+  ui.click('loop-pattern', { index: '1' });
+  ui.type('loop-rule-team', 'Checkout');
+  ui.click('loop-term', { term: 'retry' });
+  ui.submit('loop-rule');
+  await ui.settle();
+  assert.deepEqual(lastMeasure(ui), { op: 'simulate', rule: { term: 'retry', team: 'Payments' } }, 'the chip of Checkout → Payments measures Payments');
+});
+
+test('a component chosen after the chip is kept, and the chip is only a word suggestion', async () => {
+  const ui = mount(await shopWithFiveTests(), { sample: false });
+  await ui.settle();
+  ui.click('loop-term', { term: 'retry' });
+  ui.type('loop-rule-team', 'Checkout');
+  ui.submit('loop-rule');
+  await ui.settle();
+  assert.deepEqual(lastMeasure(ui), { op: 'simulate', rule: { term: 'retry', team: 'Checkout' } });
 });
 
 // ── ShopFlow guide: it claims only what the person can see now ─────────────────────────────────────────────────────
