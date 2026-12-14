@@ -30,14 +30,15 @@ Serve only `dist/public/` over HTTPS. The demo uses an in-memory project and the
 
 | Command | Needs | Writes |
 |---|---|---|
-| `npm test` (root) | nothing | nothing |
+| `npm test` (root) | Node 24, Bash for the routing demo | temporary test fixtures outside the checkout |
+| `bash examples/routing/ci-check.sh` | Node 24 and Bash, no dependency installation | temporary predictions and verdicts removed on exit |
 | `npm run check` (`static/app`) | `static/app` dependencies | `static/app/dist/` (build) |
 | `node scripts/verify-rovo.mjs` | nothing, no network | nothing; prints each prompt of [ROVO.md](ROVO.md) and the line the action returns |
 | `node scripts/measure-impact.mjs` (`--json`) | nothing, no network | nothing; prints the figures of [IMPACT.md](IMPACT.md) |
 | `npm run setup -- --app-id <ari>` | a real Forge app id | `manifest.yml` at the root (git-ignored) |
 | `npm run setup -- --prepare-registration` | nothing, no network | an unregistered, git-ignored `manifest.yml` without app id or LLM module; keeps an existing manifest |
 | `npm run build:public` | `static/app` dependencies | `dist/public/` |
-| `npm run check:public` | `dist/public/`, `CHROME_PATH` | nothing |
+| `npm run check:public` | `dist/public/`, `CHROME_PATH` | temporary ShopFlow download removed after the CLI check |
 | `npm run check:project` | `npm run build` in `static/app`, `CHROME_PATH` | screenshots in `dist/validation/frames/` (git-ignored), or `FRAMES_DIR` |
 | `node scripts/demo-cut.mjs` | the frames above, `CHROME_PATH`, macOS `say`, `ffmpeg`, `ffprobe` | `FRAMES_DIR` and `takeover-rehearsal.mp4` in its parent (default `dist/validation/`) |
 | `npm run record:*`, `node scripts/provenance-fixtures.mjs` (`static/app`) | the private `spikes/` folder next to the checkout, or `SPIKES_DIR` | files in `static/app/src/` or `static/app/fixtures/provenance/` only; a clear error without `spikes/` |

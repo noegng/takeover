@@ -2,6 +2,20 @@
 
 What has been checked, by whom and when, and what has not. Dates are 2026.
 
+## V8 review, 14 December
+
+Claude in Chrome on the Jira Cloud development site, project SHOP, 10:25–10:35 UTC, with an administrator and a separate member account. Deployment records give `9822a23` as Forge 2.14.0; the app shows no build number. Production was not opened. [Export screenshots](../static/app/public/jira.html#export).
+
+| Check | Observed | Boundary |
+|---|---|---|
+| Export for CI, administrator | **Team tests → Export tests for CI** is available on load. The downloaded `takeover-tests.json` (409 bytes) holds schema `takeover-tests/v1`, project SHOP and five tests: keys and expected components only, no title, reason, pseudonym, account id or timestamp. The **No file? Copy the JSON** text equals the file. Exporting adds no activity, and closing returns focus to the button. | Window about 1470 px wide |
+| Member view | `ADMINISTER_PROJECTS` false. Same five tests, no export button. The member measures `transaction` but sees no Approve or Reject, and cannot replace the SHOP-1 test. Nothing was written. | |
+| CLI on the real export | Run locally with `scripts/check-routing.mjs` from `9822a23`. `retry` is blocked by SHOP-1, exit 1. `transaction` raises matches from 3 to 5 of 5, exit 0. A missing row, the same file twice and an extra field each exit 2. | Predictions from a local deterministic keyword router that reads the Jira titles and never the expected components. Not an AI agent, not GitHub Actions. A renamed copy of the active file is accepted as candidate. |
+| Writes through the project fence | Approval of `transaction` → Payments at 10:28 UTC, pause at 10:29 UTC, both read back after a full reload. SHOP-4 got Payments from the approved rule, then no recommendation. | Two successive writes by one account. Neither the fence counter nor the refusal of a concurrent write was observed. |
+| Jira unchanged | The six tickets keep their components and `updated` dates. Final state: 5 tests, 7 decisions, 11 activity entries, no active rule. | |
+
+Not tested in V8: concurrent writes, because no isolated project with tickets was available; 390 px and a physical phone; production. Findings on `9822a23`: in Jira, clicking the `retry` suggestion preselects Notifications instead of Payments; after two local corrections the Kafka home reports 10 of 49 disagreements where A and the reference disagree on 12. Subsequent local tests cover the suggested component, separate ticket lists for each term and the distinction between 12 original disagreements and 10 remaining reviews. These fixes have not been retested inside Jira.
+
 ## V7 · Two accounts exchanged changes, 13 December
 
 All five [development site checks](SHARING.md) passed on `4eb3699`. The administrator read the member’s new SHOP-5 test. The member saw the effect of approval and pause on SHOP-4 and had no Pause button while the rule was active. Three changes were saved in Forge. Jira components and ticket update timestamps remained unchanged.
@@ -106,6 +120,7 @@ Run on the `7d75a28` build: 244 backend and 311 interface tests pass, with TypeS
 | The Rovo handler gives the page's verdicts | `node scripts/verify-rovo.mjs` and the Rovo tests, against the same project service with simulated Jira and storage |
 | The registered manifest matches the template without the LLM module | `test/manifest.test.mjs` |
 | The impact figures | `node scripts/measure-impact.mjs` and `test/impact.test.mjs` |
+| The ShopFlow CI gate: the reference router produces three prediction files for three fictional tests, `retry` exits 1 on SHOP-1 and `transaction` exits 0 | `bash examples/routing/ci-check.sh` and `node --test test/routing-demo.test.mjs test/check-routing.test.mjs`, run locally. The [workflow](../.github/workflows/routing-check.yml) runs the same commands. [GitHub Actions passed on `75a9ab6`](https://github.com/noegng/takeover/actions/runs/49311387418) |
 | B1–B3, after `e10ed9c`: a pause appears in recent activity without a reload; the history explains an approval whose rule is no longer active; **Next: measure …** runs the measure without approving | Tests against doubles and Chromium on the local build. See the V4 review above for subsequent checks |
 
 ### Governance: what the tests pin, and what they do not
@@ -119,7 +134,7 @@ Project administrators alone approve, reject or pause rules and replace or retir
 
 ## Not seen, or not checked
 
-- **Concurrent writes in Forge.** The two accounts used successive sessions in the same browser.
+- **Concurrent writes in Forge.** The two accounts used successive sessions in the same browser. In V8, no isolated project with tickets was available to try them.
 - **Restricted actions.** The member did not attempt a prohibited write directly. Access to a restricted ticket remains unverified on site.
 - **SHOP with tickets on the production site.** SHOP is empty there.
 - **Rovo.** The action `check-team-decision` and its agent are shipped and tested offline. Rovo is not available on our sites, so no live answer has been seen. See [ROVO.md](ROVO.md).

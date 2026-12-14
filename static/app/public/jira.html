@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Takeover in Jira Cloud · screenshots</title>
-<meta name="description" content="Screenshots of Takeover installed as a Jira Cloud app built on Forge: shared decisions across two accounts, labelled simulations inside Jira, and the public demo.">
+<meta name="description" content="Screenshots of Takeover installed as a Jira Cloud app built on Forge: shared tests exported for CI, shared decisions across two accounts, labelled simulations inside Jira, and the public demo.">
 <link rel="icon" href="./favicon.svg">
 <style>
 @font-face{font-family:Gochi;src:url('./type/gochi-hand.woff2');font-display:swap}
@@ -58,11 +58,37 @@ html:has(#viewer[open]){overflow:hidden}
 <header><strong>Takeover</strong><a href="./">Back to the ShopFlow demo</a></header>
 <p class="platform">Takeover for Jira Cloud · Built on Forge</p>
 <h1>Takeover inside Jira</h1>
-<p class="lead">See a rule blocked on six Jira development tickets, then <a href="#sharing">follow a decision across two accounts</a>. The first walkthrough used one account on b302f21. The sharing check used 4eb3699. Both ran on 13 December 2026. Select a screenshot to zoom in.</p>
+<p class="lead">See an administrator <a href="#export">export the shared tests for CI</a>, a rule blocked on six Jira development tickets, then <a href="#sharing">a decision followed across two accounts</a>. The export check used 9822a23 on 14 December 2026. The walkthrough with one account used b302f21 and the sharing check 4eb3699, both on 13 December 2026. Select a screenshot to zoom in.</p>
+
+<section id="export">
+<h2>Real Jira, development site, export for CI</h2>
+<p>An administrator exported the five shared tests as a JSON file of ticket keys and expected components. The CI check then ran on that file on a local computer, not on GitHub Actions: it blocked “retry” and passed “transaction”. A member on a separate account saw the same tests but no export button. The six tickets kept their components and update timestamps.</p>
+<figure>
+<a class="shot" href="./jira/v8-01.png"><img src="./jira/v8-01.png" width="1145" height="756" alt="Team tests after Export tests for CI: takeover-tests.json, 5 tests, only ticket keys and expected components, the command node scripts/check-routing.mjs --shared takeover-tests.json active.json candidate.json, and a No file? Copy the JSON link."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · administrator</span>
+<p>The administrator exports the five shared tests: ticket keys and expected components, no titles, reasons or names. The panel gives the CI command to run on the file.</p>
+</figcaption>
+</figure>
+<figure>
+<a class="shot" href="./jira/v8-02.png"><img src="./jira/v8-02.png" width="1062" height="747" loading="lazy" alt="Member view of Team tests: SHOP-5 Checkout, SHOP-6 Notifications, SHOP-3 and SHOP-2 Payments, SHOP-1 Notifications, and no Export tests for CI button."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · member</span>
+<p>A project member sees the same five tests, but no export button.</p>
+</figcaption>
+</figure>
+<figure>
+<a class="shot" href="./jira/v8-03.png"><img src="./jira/v8-03.png" width="1145" height="756" loading="lazy" alt="Approved: route tickets whose title mentions transaction to Payments, active now, nothing written to Jira. Rule decisions in SHOP lists the approval of 14 Dec 2026 by Member aadeee, measured on 6 tickets, contradicting 0 shared tests."></a>
+<figcaption>
+<span class="shot-label">Real Jira Cloud · development site · administrator</span>
+<p>The administrator approves “transaction” → Payments. The approval is still active after a full reload, until the pause a minute later. Nothing is written to Jira.</p>
+</figcaption>
+</figure>
+</section>
 
 <h2>Real Jira, development site, one account</h2>
 <figure>
-<a class="shot" href="./jira/v4-01.png"><img src="./jira/v4-01.png" width="1400" height="850" alt="Takeover tab of the ShopFlow Jira project on the development site, marked Dév. The routing review counts 2 to review, 2 corrected, 2 confirmed and 6 tickets in all."></a>
+<a class="shot" href="./jira/v4-01.png"><img src="./jira/v4-01.png" width="1400" height="850" loading="lazy" alt="Takeover tab of the ShopFlow Jira project on the development site, marked Dév. The routing review counts 2 to review, 2 corrected, 2 confirmed and 6 tickets in all."></a>
 <figcaption>
 <span class="shot-label">Real Jira Cloud · development site · one account</span>
 <p>Takeover as a tab on a real Jira Cloud project (development install): six SHOP tickets read with the user’s own permissions.</p>

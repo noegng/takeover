@@ -28,7 +28,9 @@ No model runs during the rule check or the recommendation. In Jira, approving a 
 
 **Where Jira Automation fits.** Takeover reviews a proposed change before you put it to work. It neither reads nor controls Jira Automation rules. Applying an approved rule there is a separate manual step.
 
-**Verified in Jira with two accounts (V7).** A member saved a test for SHOP-5. The administrator saw it after reload and approved a rule for transaction tickets. The member then saw SHOP-4 recommended to Payments until the administrator paused the rule. [Both accounts in Jira](https://takeover-shopflow.vercel.app/jira.html#sharing) · [V7 record](docs/SHARING.md) · [Verification status](docs/VERIFICATION.md).
+**Verified in Jira on `9822a23` (V8, 14 Dec).** On the development site, a project administrator exported the five shared tests for CI: the file held only ticket keys and expected components. A member, on a separate Atlassian account, saw the same tests but no export button, could measure a rule and could neither approve it nor replace the SHOP-1 test. The administrator then approved `transaction` and paused it. Both writes persisted after reload, and the six Jira tickets were unchanged. [Export screenshots](static/app/public/jira.html#export) · [V8 record](docs/VERIFICATION.md#v8-review-14-december)
+
+Earlier, in V7, a member saved a test the administrator read back, and saw the approved rule's recommendation until the pause. [Both accounts in Jira](https://takeover-shopflow.vercel.app/jira.html#sharing) · [V7 record](docs/SHARING.md)
 
 ## Reproduce the Kafka result, locally or in CI
 
@@ -56,7 +58,9 @@ Run each router separately on the same tickets to produce [active and candidate 
 node scripts/check-routing.mjs --shared takeover-tests.json active.json candidate.json
 ```
 
-**Try it without Jira.** Run `bash examples/routing/ci-check.sh` with Node 24. The [example router](examples/routing/router.mjs) predicts teams from fictional titles. The [workflow](.github/workflows/routing-check.yml) passes only when `retry` fails on SHOP-1 and `transaction` passes. It uses three saved tests. Refresh your own export whenever the team changes a test.
+**On a real export (V8).** The five-test file downloaded from the development site was checked locally with the CLI of `9822a23`. `retry` was blocked by SHOP-1 (exit 1), `transaction` passed (exit 0), and three malformed inputs exited 2. The predictions came from a local deterministic keyword router that reads the Jira titles, not from an AI agent. This ran on a laptop, not in GitHub Actions.
+
+**Try it without Jira.** Run `bash examples/routing/ci-check.sh` with Node 24. The [example router](examples/routing/router.mjs) predicts teams from fictional titles. The [workflow](.github/workflows/routing-check.yml) passes only when `retry` fails on SHOP-1 and `transaction` passes. It uses three fictional saved tests, separate from the five-test export above. [GitHub Actions passed on `75a9ab6`](https://github.com/noegng/takeover/actions/runs/49311387418). Refresh your own export whenever the team changes a test.
 
 ## Install the Forge app in Jira
 
@@ -74,7 +78,7 @@ Project administrators approve, reject or pause rules and replace or retire test
 |---|---|---|---|
 | **Browser demo** | Six fictional ShopFlow tickets, in memory per tab, one simulated user who can approve and pause | None | Replayed in Chromium on the public URL at 1440 and 390 px. [Record](docs/VERIFICATION.md#public-browser-demo) |
 | **Kafka exercise** (demo and Jira app) | 49 real Apache Kafka decisions and **recorded** answers of three prompt versions | None. No model is called | Recorded 9–10 Dec 2026, [provenance](docs/PROVENANCE.md) |
-| **Forge, development** | Six real ShopFlow demo tickets | Reads Jira as the signed-in user | Administrator review, pause, history after reload. [Record](docs/VERIFICATION.md#real-jira) |
+| **Forge, development** | Six real ShopFlow demo tickets | Reads Jira as the signed-in user | Administrator review, pause, history after reload. V8 on `9822a23`: export of five tests, member view, approval and pause after reload. [Record](docs/VERIFICATION.md#v8-review-14-december) |
 | **Forge, production** | Empty project, sample mode and recorded Kafka exercise | Reads the empty project. Sample decisions stay in memory | Onboarding and guide tested. No live production routing decisions |
 | **Two accounts (V7)** | Six tickets in the same development project | Successive sessions in one browser | [Member test, administrator approval and pause](docs/SHARING.md), all three persisted in Forge |
 | **Rovo action** | Same project service as the page | Simulated Jira | Offline tests and `node scripts/verify-rovo.mjs`. Never answered live. [Details](docs/ROVO.md) |
@@ -84,7 +88,7 @@ Jira screenshots: development site [overview](static/app/public/jira/v4-01.png),
 ## Limits
 
 - **In Jira, one site with tickets.** The full review ran on the development site only. On production SHOP is empty, so administrator actions there were checked through Jira's API, not in the app.
-- **Concurrency.** The two accounts took turns. A refresh detects a changed ticket before saving an older draft. The project version check has been tested with overlapping writes against a simulated Forge store. Concurrent writes on a live site remain unverified. A test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app.
+- **Concurrency.** The two accounts took turns. A refresh detects a changed ticket before saving an older draft. The project version check has been tested with overlapping writes against a simulated Forge store. Concurrent writes on a live site remain unverified: V8 found no isolated project with tickets to test them. A test on a ticket nobody can open anymore keeps blocking approvals and cannot be retired from the app.
 - **Rovo.** Tested offline only; no live answer exists.
 - **Literal words, routing only.** The rule check matches words in titles, not a model's behaviour. A synthetic seventh ticket shows `transaction` also matching a database deadlock that belongs to Checkout; protecting it blocks the rule.
 - **Small recorded samples.** 49 Kafka cases, one 7B model, temperature 0. The reference is one person's decision (15 accounts made the 49) and can be wrong.

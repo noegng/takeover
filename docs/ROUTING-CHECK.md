@@ -59,6 +59,8 @@ Every shared test is protected. The command builds the baseline in memory and ap
 
 **Privacy.** The export holds issue keys and team names, no titles, descriptions, people or reasons. Only a project administrator can export. If any shared test is on a ticket hidden from that person, Takeover refuses the export instead of leaving the test out. Treat the file as internal project data: keep it out of public repositories and CI logs that outsiders can read, because the output lists issue keys. None of these files needs a token or a secret.
 
+**Observed on a real export.** On 14 December, the five tests exported from our Jira development site were checked locally. Predictions came from a deterministic keyword router reading the ticket titles. `retry` exited 1 on SHOP-1 and `transaction` exited 0. [Record](VERIFICATION.md#v8-review-14-december).
+
 **Limits.** The check covers only the exported tests, so it does not replace a replay on a reserved set of tickets. An export is a snapshot. Export again after your team adds, edits or removes a test. The command does not verify that the keys still exist in Jira or that the export is recent.
 
 **In CI.** Commit or fetch the reviewed export as a build input. Then let the job generate both prediction files from your router and fail on any nonzero exit. The repository runs this on ShopFlow with a reference router, [examples/routing/router.mjs](../examples/routing/router.mjs). Each version is an ordered list of rules of the form "the title mentions X → team", matched like the Takeover simulation. The router reads the ticket titles in [tickets.json](../examples/routing/shared/tickets.json) and only the keys of the export, never its expected teams. It exits 2 rather than guess when no rule matches.
@@ -77,5 +79,7 @@ node scripts/check-routing.mjs --shared examples/routing/shared/takeover-tests.j
 bash examples/routing/ci-check.sh
 node --test test/routing-demo.test.mjs
 ```
+
+This gate uses three fictional tests, not a Jira export. [GitHub Actions passed on `75a9ab6`](https://github.com/noegng/takeover/actions/runs/49311387418).
 
 Replace `router.mjs` with your own router and `tickets.json` with your input. Keep the export and the gate.

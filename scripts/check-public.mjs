@@ -88,7 +88,7 @@ async function checkProofTabs(browser, page) {
   const [before, at] = [await loop(), page.url()];
   assert.match(before, /Approved.*transaction.*Payments/s);
   for (const [href, ready] of [
-    ['./jira.html', () => document.querySelectorAll('main img').length === 19 && [...document.images].every(img => img.complete && img.naturalWidth > 0)],
+    ['./jira.html', () => document.querySelector('#export img') && [...document.images].every(img => img.complete && img.naturalWidth > 0)],
     ['./impact.html', () => document.querySelectorAll('.figure .num').length === 3],
   ]) {
     const opened = new Promise((resolve, reject) => {
@@ -204,6 +204,10 @@ async function checkGuidedChoices(page) {
 }
 
 async function checkViewer(tab) {
+  const total = await tab.$$eval('main a.shot', shots => shots.length);
+  const added = await tab.$$eval('#export a.shot', shots => shots.length);
+  assert.ok(added > 0, 'V8 shows the real export');
+  assert.equal(total, 19 + added, 'keep the V4 and V7 evidence alongside the export');
   await tab.click('a.shot');
   await tab.waitForSelector('#viewer[open]');
   // Zoomed in, the image follows a mouse drag (N4); a plain click still zooms back out.
@@ -225,7 +229,7 @@ async function checkViewer(tab) {
   await tab.waitForFunction(() => !document.querySelector('#viewer').classList.contains('is-zoomed'));
   await tab.click('#viewer [data-act="zoom"]');
   await tab.click('#viewer [data-act="next"]');
-  assert.match(await tab.$eval('#viewer-count', el => el.textContent), /2 of 19/);
+  assert.match(await tab.$eval('#viewer-count', el => el.textContent), new RegExp(`2 of ${total}$`));
   // Closing after browsing returns to the last screenshot shown, not the one opened (N3).
   for (let step = 0; step < 3; step++) await tab.click('#viewer [data-act="next"]');
   await tab.keyboard.press('Escape');

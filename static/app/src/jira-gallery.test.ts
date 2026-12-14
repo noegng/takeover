@@ -17,12 +17,13 @@ test('the Jira gallery loads only local files', () => {
 });
 
 const older = Array.from({ length: 14 }, (_, i) => `v4-${String(i + 1).padStart(2, '0')}`);
-const names = [...older.slice(0, 9), 'v7-01', 'v7-02', 'v7-03', 'v7-04', 'v7-05', ...older.slice(9)];
-const shotPattern = /<a class="shot" href="\.\/jira\/(v[47]-\d\d)\.png"><img src="\.\/jira\/\1\.png"/;
+const exported = ['v8-01', 'v8-02', 'v8-03'];
+const names = [...exported, ...older.slice(0, 9), 'v7-01', 'v7-02', 'v7-03', 'v7-04', 'v7-05', ...older.slice(9)];
+const shotPattern = /<a class="shot" href="\.\/jira\/(v[478]-\d\d)\.png"><img src="\.\/jira\/\1\.png"/;
 
-test('the gallery shows the 19 validated V4 and V7 screenshots in order, and nothing else', () => {
+test('the gallery opens on the 3 V8 export screenshots, then the 19 validated V4 and V7 ones in order, and nothing else', () => {
   assert.deepEqual(figures.map((figure) => shotPattern.exec(figure)?.[1]), names);
-  assert.doesNotMatch(html, /\.\/jira\/(?!v[47]-\d\d\.png)/, 'no archived screenshot is shown any more');
+  assert.doesNotMatch(html, /\.\/jira\/(?!v[478]-\d\d\.png)/, 'no archived screenshot is shown any more');
 });
 
 test('each screenshot declares the pixel size of its file, so the copies stay untouched in shape', () => {
@@ -36,8 +37,9 @@ test('each screenshot declares the pixel size of its file, so the copies stay un
   }
 });
 
-// Three families: real Jira (one account), simulation inside Jira, public demo. Each label says which.
+// Three families: real Jira (V8 roles, one account, two accounts, production), simulation inside Jira, public demo. Each label says which.
 const kinds = [
+  { family: /^Real Jira Cloud · development site · (administrator|member)$/, count: 3 },
   { family: /^Real Jira Cloud · development site · one account$/, count: 9 },
   { family: /^Real Jira Cloud · development site · two accounts$/, count: 5 },
   { family: /^Real Jira Cloud · production site · one account$/, count: 1 },
@@ -48,14 +50,14 @@ const labelOf = (figure: string) => /class="shot-label[^"]*">([^<]+)</.exec(figu
 
 test('every screenshot says whether it is real Jira, a simulation inside Jira or the public demo', () => {
   for (const { family, count } of kinds) assert.equal(figures.filter((figure) => family.test(labelOf(figure))).length, count, String(family));
-  assert.equal(figures.length, 19);
-  // 1-9 development, 10-14 sharing, 15 production, 16-17 simulation, 18-19 public.
+  assert.equal(figures.length, 22);
+  // 1-3 V8 export, 4-12 development, 13-17 sharing, 18 production, 19-20 simulation, 21-22 public.
   const order = figures.map((figure) => kinds.findIndex(({ family }) => family.test(labelOf(figure))));
-  assert.deepEqual(order, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 3, 3, 4, 4]);
+  assert.deepEqual(order, [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 4, 4, 5, 5]);
 });
 
 test('simulations and the public demo say what they are made of, and never claim to be Jira data', () => {
-  const [sample, recorded, demoImpact, demoGallery] = figures.slice(15);
+  const [sample, recorded, demoImpact, demoGallery] = figures.slice(18);
   assert.match(sample ?? '', /fictitious[\s\S]*memory|memory[\s\S]*fictitious/);
   assert.match(sample ?? '', /alt="Sample mode/);
   assert.match(recorded ?? '', /Recorded replay[\s\S]*no model/);
@@ -79,14 +81,15 @@ const sections = html.split('<h2>').slice(1).map((part) => ({
 }));
 
 test('real Jira, simulations and the public demo stay in their own sections, in that order', () => {
-  assert.deepEqual(sections.map(({ labels }) => labels.length), [9, 5, 1, 2, 2]);
+  assert.deepEqual(sections.map(({ labels }) => labels.length), [3, 9, 5, 1, 2, 2]);
   for (const [index, { heading, labels }] of sections.entries()) {
     const family = kinds[index]?.family;
     assert.ok(family && labels.every((label) => family.test(label)), heading);
   }
-  assert.match(sections[0]?.heading ?? '', /real Jira.*development.*one account/i);
-  assert.match(sections[3]?.heading ?? '', /simulation/i);
-  assert.match(sections[4]?.heading ?? '', /public demo.*not Jira/i);
+  assert.match(sections[0]?.heading ?? '', /real Jira.*development.*export/i);
+  assert.match(sections[1]?.heading ?? '', /real Jira.*development.*one account/i);
+  assert.match(sections[4]?.heading ?? '', /simulation/i);
+  assert.match(sections[5]?.heading ?? '', /public demo.*not Jira/i);
 });
 
 test('the page separates the earlier walkthrough from the sequential two-account check', () => {
@@ -96,6 +99,22 @@ test('the page separates the earlier walkthrough from the sequential two-account
   assert.match(html, /4eb3699/);
   assert.match(html, /two accounts took turns in one browser/i);
   assert.match(html, /SHOP-5[\s\S]*SHOP-4[\s\S]*after the pause/i);
+});
+
+test('the page opens on the V8 export: its commit and date, the member without export, and a CI run that stayed local', () => {
+  const lead = /<p class="lead">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '';
+  assert.match(lead, /href="#export"/);
+  assert.match(lead, /9822a23[\s\S]*14 December 2026/);
+  const main = html.slice(html.indexOf('<main'));
+  assert.ok(main.indexOf('<section id="export">') < main.indexOf('<h2>Real Jira, development site, one account'), 'V8 comes before V4');
+  const section = /<section id="export">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? '';
+  assert.match(section, /ticket keys and expected components/);
+  assert.match(section, /retry[\s\S]*transaction/);
+  assert.match(section, /not on GitHub Actions/);
+  assert.match(section, /member[\s\S]*no export button/i);
+  assert.match(section, /six tickets kept their components and update timestamps/i);
+  assert.match(figures[1] ?? '', /class="shot-label">Real Jira Cloud · development site · member</);
+  assert.doesNotMatch(figures[0] ?? '', /loading="lazy"/, 'the first screenshot loads at once');
 });
 
 test('the gallery shows no personal data: no e-mail, no site address, only the Takeover pseudonym', () => {
