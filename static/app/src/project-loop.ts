@@ -481,7 +481,7 @@ export function mountLoop(region: HTMLElement, invoke: Invoke, projectKey: strin
     return [
       { label: `Confirm ${SHOP.confirm}`, action: `confirm ${SHOP.confirm}`, done: !!confirmed && confirmed.team === state.data?.decisions.find((x) => x.key === SHOP.confirm)?.jira, go: () => reveal(SHOP.confirm, true) },
       { label: `Correct ${SHOP.correct.join(' and ')} to ${SHOP.team}`, action: `correct ${toFix[0] ?? SHOP.correct[0]}`, done: !toFix.length, go: () => reveal(toFix[0] ?? SHOP.correct[0]!, false, SHOP.team) },
-      { label: `Measure “${SHOP.broad}”`, action: `measure “${SHOP.broad}”`, done: state.measured.has(SHOP.broad) || decided(SHOP.broad), go: (run) => setRule(SHOP.broad, run) },
+      { label: `Measure “${SHOP.broad}” → ${SHOP.team}`, action: `measure “${SHOP.broad}”`, done: state.measured.has(SHOP.broad) || decided(SHOP.broad), go: (run) => setRule(SHOP.broad, run) },
       { label: `Measure “${SHOP.narrow}” and approve it`, action: ready ? `approve “${SHOP.narrow}”` : `measure “${SHOP.narrow}”`, done: active, go: (run) => (ready ? focus(decision) : setRule(SHOP.narrow, run)) },
       { label: 'Try a new title', action: 'try a new title', done: state.paymentsSeen, go: () => { offerExample(); focus('#route-title'); } },
     ];

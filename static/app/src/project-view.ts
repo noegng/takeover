@@ -5,6 +5,7 @@
 // replacing or retiring it is offered to administrators only. The server enforces it on every call.
 import { checkOrigin, describeSuggestion, parseSuggestion, type Advice } from './routing-advice.ts';
 import { kafkaCaseView } from './kafka-case.ts';
+import { qwenCaseView } from './qwen-case.ts';
 import { teamName } from './teams.ts';
 import { CI_COMMAND, EXPORT_FILE, downloadJson, exportText, parseExport } from './test-export.ts';
 
@@ -135,7 +136,10 @@ function skeleton(projectKey: string, sample: boolean, publicDemo: boolean): str
     <p class="project-promise">Which past routing decisions would this change break?</p>
     <p>Saved decisions can block a routing rule here or a recorded agent version in Kafka. No live agent or Jira Automation runs here.</p>
     ${demo ? `
+    <div class="project-cases">
+    ${qwenCaseView()}
     ${kafkaCaseView()}
+    </div>
     <p><strong>ShopFlow demo · Sample tickets</strong> · Six fictitious tickets, not a Jira site. Reload to reset.</p>
     <p class="project-proof"><a href="./jira.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See it in Jira</a><a href="./impact.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See replay results</a><span class="project-proof-note" id="pj-proof-note">New tabs keep your decisions here.</span></p>`
     : sample ? `

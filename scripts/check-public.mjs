@@ -154,6 +154,16 @@ async function checkGuidedChoices(page) {
     assert.ok(bottom > 0 && bottom <= height, selector + ' ends at ' + bottom + ' on ' + width + 'px');
   }
   assert.equal(await page.$eval('.brand', el => el.hash), '#project');
+  const inspect = '#pj-qwen-inspect summary';
+  await page.focus(inspect);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#pj-qwen-inspect[open]');
+  assert.equal(await page.$$eval('.project-qwen-table tbody tr', rows => rows.length), 5);
+  assert.deepEqual(await page.$$eval('.project-qwen-table .is-regressed th', cells => cells.map(c => c.textContent)), ['SHOP-6']);
+  assert.deepEqual(await page.$$eval('.project-qwen-miss', cells => cells.map(c => c.firstChild.textContent)), ['Checkout', 'Checkout']);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.keyboard.press('Enter');
+  assert.equal(await page.$('#pj-qwen-inspect[open]'), null);
   await page.click('.loop-guide-go');
   await page.click('#lp-save');
   for (const key of ['SHOP-2', 'SHOP-3']) {

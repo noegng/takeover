@@ -1,0 +1,22 @@
+[
+  {
+    "key": "SHOP-1",
+    "team": "Notifications"
+  },
+  {
+    "key": "SHOP-2",
+    "team": "Payments"
+  },
+  {
+    "key": "SHOP-3",
+    "team": "Payments"
+  },
+  {
+    "key": "SHOP-5",
+    "team": "Checkout"
+  },
+  {
+    "key": "SHOP-6",
+    "team": "Checkout"
+  }
+]

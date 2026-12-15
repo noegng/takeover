@@ -678,6 +678,33 @@ test('inside Jira and in a sample review outside the public demo, the Kafka case
   }
 });
 
+// ── The local Qwen replay (V11) comes first on the public home, then the Kafka case and the walkthrough ──
+const qwenCard = (html: string) => /<aside class="project-qwen"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? '';
+
+test('the public home shows the SHOP-6 Qwen replay before the Kafka case, and keeps the Kafka link and the walkthrough', async () => {
+  const { qwenCaseView } = await import('./qwen-case.ts');
+  const looped: string[] = [];
+  const loop: LoopMount = (region) => { looped.push('mounted'); region.innerHTML = '<p>walkthrough</p>'; return { refresh: () => {} }; };
+  const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', loop, { sample: true, publicDemo: true });
+  const html = s.host.innerHTML;
+  const head = /<header class="project-head[^"]*">([\s\S]*?)<\/header>/.exec(html)?.[1] ?? '';
+  const qwen = qwenCard(html);
+  assert.equal(qwen, qwenCaseView(), 'the page draws the shared module, not its own copy');
+  const cases = /<div class="project-cases">\s*(<aside[\s\S]*?<\/aside>\s*<aside[\s\S]*?<\/aside>)\s*<\/div>/.exec(head)?.[1] ?? '';
+  assert.ok(cases.indexOf(qwen) === 0 && cases.includes(kafkaCard(html)), 'Qwen first, then Kafka, together in the header');
+  assert.match(kafkaCard(html), /href="#home"[^>]*>Open the Kafka case/);
+  assert.deepEqual(looped, ['mounted']);
+  assert.ok(html.indexOf('walkthrough') > html.indexOf('</header>'));
+});
+
+test('inside Jira and in a sample review outside the public demo, the Qwen card is not drawn', () => {
+  for (const options of [{ sample: true, publicDemo: false }, { publicDemo: false }]) {
+    const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, options);
+    assert.equal(qwenCard(s.host.innerHTML), '');
+    assert.doesNotMatch(s.host.innerHTML, /project-cases/);
+  }
+});
+
 test('the public demo header says once that decisions stay in this tab', () => {
   const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: true });
   const head = text(/<header class="project-head[^"]*">([\s\S]*?)<\/header>/.exec(s.host.innerHTML)?.[1] ?? '');

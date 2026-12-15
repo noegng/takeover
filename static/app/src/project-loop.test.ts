@@ -597,7 +597,7 @@ test('the ShopFlow walkthrough shows its steps, the current one, and a button th
   ui.click('loop-cancel');
 
   for (const key of ['SHOP-2', 'SHOP-3']) await correct(ui, key, 'Payments', 'Payments owns captures.');
-  assert.match(text(guideStep(ui)), /3 Measure “retry”/);
+  assert.match(text(guideStep(ui)), /3 Measure “retry” → Payments/);
   ui.click('guide-next');
   assert.match(ui.html(), /name="loop-term" value="retry"/);
   assert.equal(ui.focused.at(-1), '#lp-measure');
