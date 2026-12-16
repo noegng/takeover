@@ -15,7 +15,7 @@ Save a decision as a shared test in Jira and even a project administrator cannot
 ## See the recorded Qwen regression
 
 1. Open the [demo](https://takeover-shopflow.vercel.app/). No account needed.
-2. On the home page, select **Inspect regression**: five rows show the recorded Qwen answers, with SHOP-6 broken by both candidates.
+2. On the home page, select **Inspect regression** to review five recorded predictions. Switch between prompts B and C on SHOP-6. Both predict Checkout. Select **See prompt change** to read the edit, then **Back to incident** to return.
 3. Replay it offline (Node 24, no model is run):
 
 ```sh

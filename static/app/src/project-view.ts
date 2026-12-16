@@ -5,7 +5,7 @@
 // replacing or retiring it is offered to administrators only. The server enforces it on every call.
 import { checkOrigin, describeSuggestion, parseSuggestion, type Advice } from './routing-advice.ts';
 import { kafkaCaseView } from './kafka-case.ts';
-import { qwenCaseView } from './qwen-case.ts';
+import { qwenCaseView, wireReplay } from './qwen-case.ts';
 import { teamName } from './teams.ts';
 import { CI_COMMAND, EXPORT_FILE, downloadJson, exportText, parseExport } from './test-export.ts';
 
@@ -131,20 +131,18 @@ function skeleton(projectKey: string, sample: boolean, publicDemo: boolean): str
   const demo = sample && publicDemo;
   return `<section class="project" aria-labelledby="ws-title">
   <header class="project-head">
-    ${demo ? '<p class="project-platform">Takeover for Jira Cloud · Built on Forge</p>' : ''}
-    <h1 id="ws-title" tabindex="-1">${sample && !publicDemo ? 'ShopFlow sample review' : `Routing review for ${key}`}</h1>
+    ${demo ? `
+    <div class="qr-line qr-links"><p class="project-platform">Takeover for Jira Cloud · Built on Forge</p>
+    <p class="project-proof"><a href="./jira.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See it in Jira</a><a href="./impact.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See replay results</a><span class="visually-hidden" id="pj-proof-note">New tabs keep your decisions here.</span></p></div>
+    <div class="project-cases">${qwenCaseView() || '<h1 id="ws-title" tabindex="-1">Which past routing decisions would this change break?</h1>'}</div>
+    <div class="qr-guide"><h2>Try a routing rule in ShopFlow</h2>
+    <p>Sample tickets · Six fictitious tickets, not a Jira site. Reload to reset.</p></div>` : `
+    <h1 id="ws-title" tabindex="-1">${sample ? 'ShopFlow sample review' : `Routing review for ${key}`}</h1>
     <p class="project-promise">Which past routing decisions would this change break?</p>
     <p>Saved decisions can block a routing rule here or a recorded agent version in Kafka. No live agent or Jira Automation runs here.</p>
-    ${demo ? `
-    <div class="project-cases">
-    ${qwenCaseView()}
-    ${kafkaCaseView()}
-    </div>
-    <p><strong>ShopFlow demo · Sample tickets</strong> · Six fictitious tickets, not a Jira site. Reload to reset.</p>
-    <p class="project-proof"><a href="./jira.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See it in Jira</a><a href="./impact.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See replay results</a><span class="project-proof-note" id="pj-proof-note">New tabs keep your decisions here.</span></p>`
-    : sample ? `
+    ${sample ? `
     <p>Six fictitious tickets. The walkthrough below takes you from one decision to a rule your team can trust.</p>`
-    : `<p>Confirm or correct a ticket’s component. Each choice becomes a shared test. When a pattern repeats, try a rule on past tickets before your team decides.</p>`}
+    : `<p>Confirm or correct a ticket’s component. Each choice becomes a shared test. When a pattern repeats, try a rule on past tickets before your team decides.</p>`}`}
   </header>
   <div data-region="loop"></div>
   <div class="project-grid" role="region" aria-labelledby="pj-h-lookup">
@@ -155,6 +153,7 @@ function skeleton(projectKey: string, sample: boolean, publicDemo: boolean): str
     </div>
     <div data-region="tests"></div>
   </div>
+  ${demo ? kafkaCaseView() : ''}
 </section>`;
 }
 
@@ -599,6 +598,8 @@ export function mountProject(host: HTMLElement, invoke: Invoke, projectKey: stri
 
   // ── wiring ───────────────────────────────────────────────────────────────
   host.innerHTML = skeleton(project, sample, publicDemo);
+  const replay = host.querySelector<HTMLElement>('.project-cases');
+  if (replay) wireReplay(replay, signal);
   drawKeyForm();
   drawTests();
   const loopRegion = loop ? host.querySelector<HTMLElement>('[data-region="loop"]') : null;

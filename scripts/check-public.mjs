@@ -31,6 +31,11 @@ try {
   const page = await browser.newPage();
   await serve(page);
   page.setDefaultTimeout(4000);
+  for (const [width, height] of [[1280, 800], [1366, 768], [1920, 1080]]) {
+    await page.setViewport({ width, height });
+    await page.goto(base);
+    await checkReplay(page);
+  }
   await page.setViewport({ width: 1440, height: 900 });
   await page.goto(base);
   await checkGuidedChoices(page);
@@ -144,26 +149,42 @@ async function checkProofTabs(browser, page) {
 }
 
 // Exercise both walkthrough entry points before the independent manual review.
-async function checkGuidedChoices(page) {
+async function checkReplay(page) {
   await page.waitForSelector('.loop-guide-go');
   await page.evaluate(() => document.fonts.ready.then(() => true));
   const { width, height } = page.viewport();
-  assert.equal(await page.$eval('.project-kafka-link', el => el.hash), '#home');
-  for (const selector of ['.project-kafka-link', '.loop-guide-go']) {
+  assert.equal(await page.$eval('a.project-switch', el => el.hash), '#home');
+  for (const selector of ['a.project-switch', '#pj-qwen-inspect', '.loop-guide-go']) {
     const bottom = await page.$eval(selector, el => el.getBoundingClientRect().bottom);
     assert.ok(bottom > 0 && bottom <= height, selector + ' ends at ' + bottom + ' on ' + width + 'px');
   }
   assert.equal(await page.$eval('.brand', el => el.hash), '#project');
-  const inspect = '#pj-qwen-inspect summary';
+  const inspect = '#pj-qwen-inspect';
+  const selected = '[data-act="qwen-ticket"][aria-pressed="true"]';
   await page.focus(inspect);
   await page.keyboard.press('Enter');
-  await page.waitForSelector('#pj-qwen-inspect[open]');
-  assert.equal(await page.$$eval('.project-qwen-table tbody tr', rows => rows.length), 5);
-  assert.deepEqual(await page.$$eval('.project-qwen-table .is-regressed th', cells => cells.map(c => c.textContent)), ['SHOP-6']);
-  assert.deepEqual(await page.$$eval('.project-qwen-miss', cells => cells.map(c => c.firstChild.textContent)), ['Checkout', 'Checkout']);
+  await page.waitForSelector('.qr-board');
+  assert.equal(await page.$$eval('.qr-list button', rows => rows.length), 5);
+  assert.equal(await page.$eval(selected, el => el.dataset.key), 'SHOP-6');
+  assert.equal(await page.$eval('.qr-wrong', el => el.textContent), 'Checkout');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.click('[data-act="qwen-prompt"][data-key="C"]');
+  await page.click('.qr-list [data-key="SHOP-1"]');
+  assert.equal(await page.$eval(selected, el => el.dataset.key), 'SHOP-1');
+  assert.equal(await page.$('.qr-wrong'), null);
+  await page.focus('.qr-detail summary');
   await page.keyboard.press('Enter');
-  assert.equal(await page.$('#pj-qwen-inspect[open]'), null);
+  assert.match(await page.$eval('.qr-detail details[open]', el => el.innerText), /Prompt C adds/);
+  await page.click('[data-act="qwen-back"]');
+  assert.ok(await page.$eval(inspect, el => document.activeElement === el));
+  assert.equal(await page.$eval('.qr-switch [aria-pressed="true"]', el => el.dataset.key), 'C');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.$eval(selected, el => el.dataset.key), 'SHOP-6');
+  await page.click('[data-act="qwen-back"]');
+}
+
+async function checkGuidedChoices(page) {
+  await checkReplay(page);
   await page.click('.loop-guide-go');
   await page.click('#lp-save');
   for (const key of ['SHOP-2', 'SHOP-3']) {

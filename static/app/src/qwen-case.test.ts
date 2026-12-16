@@ -37,32 +37,27 @@ test('each prompt shows only the sentence it adds to prompt A', () => {
   assert.deepEqual(addedSentences(A, A), []);
 });
 
-test('the card says it ran locally from the command line, scores 5/5 then 4/5, and names SHOP-6', () => {
+test('the incident compares a recorded edit with the test before opening the review', () => {
   const html = qwenCaseView();
-  const words = text(html);
-  assert.match(html, /^<aside class="project-qwen" aria-labelledby="pj-qwen-title">/);
-  assert.match(words, /Local CLI · Qwen2\.5-7B · 14 Dec 2026/);
-  assert.match(words, /Prompts B and C break SHOP-6/);
-  assert.match(words, /Prompt A 5\/5 Prompt B 4\/5 −1 Prompt C 4\/5 −1/);
-  assert.match(words, /Both payment prompt edits misroute a shipping confirmation\. One shared test blocks both\./);
+  assert.match(text(html), /fix payments.*break shipping/);
+  assert.match(text(html), /SHOP-6 Blocked Shipping confirmation shows the wrong delivery date/);
+  assert.match(text(html), /Shared test Notifications → Prompt B Checkout/);
+  assert.match(text(html), /5\/5 to 4\/5/);
+  assert.match(html, /<button [^>]*id="pj-qwen-inspect"/);
 });
 
-test('Inspect regression is a native disclosure: five rows, the broken answers named in words', () => {
-  const html = qwenCaseView();
-  const details = /<details class="project-qwen-detail" id="pj-qwen-inspect">[\s\S]*<\/details>/.exec(html)?.[0] ?? '';
-  assert.match(details, /<summary>Inspect regression<\/summary>/);
-  const body = /<tbody>([\s\S]*)<\/tbody>/.exec(details)?.[1] ?? '';
-  assert.equal(body.match(/<tr/g)?.length, 5);
-  const shop6 = /<tr[^>]*>(?:(?!<\/tr>)[\s\S])*SHOP-6[\s\S]*?<\/tr>/.exec(body)?.[0] ?? '';
-  assert.match(shop6, /class="is-regressed"/);
-  assert.equal(shop6.match(/class="project-qwen-miss"/g)?.length, 2);
-  assert.match(text(shop6), /SHOP-6 Notifications match Checkout \(fails\) Checkout \(fails\)/);
-  const words = text(details);
-  assert.match(words, /“Shipping confirmation shows the wrong delivery date”/);
-  assert.match(words, /Prompt B adds: “Retry logic lives in the payment service/);
-  assert.match(words, /check-routing --shared/);
-  assert.match(words, /node scripts\/replay-qwen\.mjs/);
-  assert.match(words, /fictitious/);
+test('both prompt reviews start on the regression and expose all five outcomes and the exact edit', () => {
+  for (const prompt of ['B', 'C'] as const) {
+    const html = qwenCaseView(recordedQwen, { review: true, prompt });
+    assert.equal(html.match(/data-act="qwen-ticket"/g)?.length, 5);
+    assert.match(html, /data-key="SHOP-6" aria-pressed="true"/);
+    assert.ok(text(html).includes(addedSentences(recordedQwen.prompts.A, recordedQwen.prompts[prompt]).join(' ')));
+    assert.match(text(html), /Qwen2.5-7B · 14 Dec 2026/);
+    assert.match(text(html), /node scripts\/replay-qwen.mjs/);
+    assert.match(text(html), /fictitious/);
+    const match = qwenCaseView(recordedQwen, { review: true, prompt, ticket: 'SHOP-1' });
+    assert.match(text(match), /SHOP-1 Match .*Shared test Notifications → Prompt [BC] Notifications/);
+  }
 });
 
 test('the card disappears if the recording ever stopped blocking a candidate', () => {

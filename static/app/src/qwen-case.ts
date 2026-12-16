@@ -71,50 +71,77 @@ export function addedSentences(base: string, prompt: string): string[] {
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-const key = (k: string) => `<span class="project-kafka-key">${esc(k)}</span>`;
-const list = (items: readonly string[]) => items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
-/** The card, or '' if the recording ever stopped blocking every candidate prompt. */
-export function qwenCaseView(run: QwenRun = recordedQwen): string {
+type Display = { review?: boolean; prompt?: Candidate; ticket?: string };
+
+export function qwenCaseView(run: QwenRun = recordedQwen, view: Display = {}): string {
   const { rows, comparisons } = qwenCase(run);
-  if (!comparisons.every((c) => c.verdict === 'BLOCKED' && c.regressions.length)) return '';
-  const broken = [...new Set(comparisons.flatMap((c) => c.regressions))];
-  const names = list(comparisons.map((c) => c.prompt));
-  const [base] = comparisons[0]!.score.matches;
-  const total = comparisons[0]!.score.total;
-  const figures = [`<div><dt>Prompt A</dt><dd>${base}/${total}</dd></div>`, ...comparisons.map((c) => {
-    const delta = c.score.matches[1] - c.score.matches[0];
-    return `<div><dt>Prompt ${c.prompt}</dt><dd>${c.score.matches[1]}/${total}${delta ? ` <span class="project-qwen-delta">${delta > 0 ? '+' : '−'}${Math.abs(delta)}</span>` : ''}</dd></div>`;
-  })].join('');
-  const cell = (team: string, expected: string) => team === expected
-    ? '<td>match</td>'
-    : `<td class="project-qwen-miss">${esc(team)}<span class="visually-hidden"> (fails)</span></td>`;
-  const body = rows.map((r) => `<tr${broken.includes(r.key) ? ' class="is-regressed"' : ''}><th scope="row">${esc(r.key)}</th><td>${esc(r.expected)}</td>${cell(r.answers.A, r.expected)}${cell(r.answers.B, r.expected)}${cell(r.answers.C, r.expected)}</tr>`).join('');
-  const moved = broken.map((k) => {
-    const row = rows.find((r) => r.key === k)!;
-    const title = run.titles.find((t) => t.key === k)?.title;
-    const to = [...new Set(comparisons.map((c) => row.answers[c.prompt]))];
-    return `${key(k)}${title ? `, “${esc(title)}”,` : ''} moves from ${esc(row.expected)} to ${esc(list(to))}.`;
-  }).join(' ');
-  const adds = comparisons.map((c) => `<li>Prompt ${c.prompt} adds: “${esc(addedSentences(run.prompts.A, run.prompts[c.prompt]).join(' '))}”</li>`).join('');
-  return `<aside class="project-qwen" aria-labelledby="pj-qwen-title">
-      <p class="project-kafka-label">Local CLI · ${MODEL} · ${RECORDED_ON}</p>
-      <h2 id="pj-qwen-title">Prompts ${names.replace(/ /g, '\u00a0')} break ${broken.map(key).join(', ')}</h2>
-      <dl class="project-qwen-figures">${figures}</dl>
-      <p>Both payment prompt edits misroute a shipping confirmation. One shared test blocks both.</p>
-      <details class="project-qwen-detail" id="pj-qwen-inspect">
-        <summary>Inspect regression</summary>
-        <div class="project-qwen-body">
-        <p>${moved}</p>
-        <div class="project-qwen-scroll" role="region" aria-label="Recorded answers" tabindex="0">
-          <table class="project-qwen-table">
-            <thead><tr><th scope="col">Ticket</th><th scope="col">Test</th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th></tr></thead>
-            <tbody>${body}</tbody>
-          </table>
-        </div>
-        <ul>${adds}</ul>
-        <p>${MODEL} answered on a laptop; <code>check-routing --shared</code> compared each prompt with A. The ${total} tests pair Jira ticket keys with expected components. Titles are fictitious. Re-check the recorded answers with <code>node scripts/replay-qwen.mjs</code>.</p>
-        </div>
-      </details>
-    </aside>`;
+  if (!comparisons.every(c => c.verdict === 'BLOCKED' && c.regressions.length)) return '';
+  const prompt = view.prompt ?? 'B';
+  const { score, regressions } = comparisons.find(c => c.prompt === prompt)!;
+  const selected = view.review && view.ticket ? view.ticket : regressions[0];
+  const row = rows.find(r => r.key === selected)!;
+  const title = (key: string) => esc(run.titles.find(t => t.key === key)?.title ?? key);
+  const result = (r: Row) => r.answers[prompt] === r.expected
+    ? '<span class="qr-match">Match</span>' : '<span class="qr-fail">Blocked</span>';
+  const scores = score.matches.map(n => `${n}/${score.total}`).join(' to ');
+  const switcher = `<div class="qr-switch" role="group" aria-label="Compare prompt A with">
+    ${comparisons.map(c => `<button type="button" data-act="qwen-prompt" data-key="${c.prompt}" aria-pressed="${prompt === c.prompt}">Prompt ${c.prompt}</button>`).join('')}
+  </div>`;
+  const ticket = `<div class="qr-line"><span class="qr-id">${esc(row.key)}</span>${result(row)}</div>
+    <h2>${title(row.key)}</h2>
+    <div class="qr-routing">
+      <div>Shared test<strong>${esc(row.expected)}</strong></div>
+      <span aria-hidden="true">→</span>
+      <div>Prompt ${prompt}<strong class="${row.expected === row.answers[prompt] ? '' : 'qr-wrong'}">${esc(row.answers[prompt])}</strong></div>
+    </div>`;
+  const incident = () => `<div class="qr-hero">
+    <div>
+      <h1 id="ws-title" tabindex="-1">You changed your AI agent’s instructions to fix payments.<br>Why did it suddenly <span>break shipping?</span></h1>
+      <p>Both edits sent a shipping ticket to the wrong team. One shared test caught the change.</p>
+      <div class="qr-actions"><button type="button" id="pj-qwen-inspect" data-act="qwen-inspect">Inspect regression</button>Recorded Qwen replay</div>
+    </div>
+    <div class="qr-paper">${ticket}<div class="qr-line">${switcher}<span class="qr-score">${scores}</span></div></div>
+  </div>`;
+  const review = () => `<div class="qr-line qr-heading">
+      <div><h1 id="ws-title" tabindex="-1">One prompt edit. One broken test.</h1>
+      <p>Recorded Qwen predictions for five ShopFlow tickets. Matches fell from ${scores}.</p></div>${switcher}
+    </div>
+    <div class="qr-board">
+      <div class="qr-list" role="group" aria-label="Select a recorded ticket">
+        <div aria-hidden="true"><span>Ticket</span><span>Ticket summary</span><span>Test result</span></div>
+        ${rows.map(r => `<button type="button" data-act="qwen-ticket" data-key="${esc(r.key)}" aria-pressed="${r === row}">
+          <span class="qr-id">${esc(r.key)}</span><span>${title(r.key)}</span>${result(r)}</button>`).join('')}
+      </div>
+      <div class="qr-detail">${ticket}
+        <details><summary>See prompt change</summary>
+          <p>Prompt A predicted ${esc(row.answers.A)}. Prompt ${prompt} adds “${esc(addedSentences(run.prompts.A, run.prompts[prompt]).join(' '))}”</p>
+          <p>Local CLI · ${MODEL} · ${RECORDED_ON}. The titles are fictitious. Recheck the recorded answers with <code>node scripts/replay-qwen.mjs</code>.</p>
+        </details>
+      </div>
+    </div>
+    <button type="button" data-act="qwen-back">← Back to incident</button>`;
+  return `<aside class="project-qwen" aria-labelledby="ws-title">${view.review ? review() : incident()}</aside>`;
+}
+
+export function wireReplay(root: HTMLElement, signal: AbortSignal): void {
+  const view: Display = {};
+  root.addEventListener('click', event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-act]');
+    if (!button) return;
+    const { act, key } = button.dataset;
+    if (act === 'qwen-prompt' && (key === 'B' || key === 'C')) view.prompt = key;
+    else if (act === 'qwen-ticket' && key) view.ticket = key;
+    else if (act === 'qwen-inspect' || act === 'qwen-back') {
+      view.review = act === 'qwen-inspect';
+      delete view.ticket;
+    } else return;
+    const expanded = root.querySelector('details')?.open;
+    root.innerHTML = qwenCaseView(recordedQwen, view);
+    const details = root.querySelector('details');
+    if (details && expanded) details.open = true;
+    const focus = key ? `[data-act="${act}"][aria-pressed="true"]` : view.review ? '#ws-title' : '#pj-qwen-inspect';
+    root.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
+    if (!key) root.scrollIntoView({ block: 'nearest' });
+  }, { signal });
 }
