@@ -83,8 +83,12 @@ export function qwenCaseView(run: QwenRun = recordedQwen, view: Display = {}): s
   const row = rows.find(r => r.key === selected)!;
   const title = (key: string) => esc(run.titles.find(t => t.key === key)?.title ?? key);
   const result = (r: Row) => r.answers[prompt] === r.expected
-    ? '<span class="qr-match">Match</span>' : '<span class="qr-fail">Blocked</span>';
-  const scores = score.matches.map(n => `${n}/${score.total}`).join(' to ');
+    ? '<span class="qr-match">Passed</span>' : '<span class="qr-fail">Failed</span>';
+  const [before, after] = score.matches;
+  const scores = `<div class="qr-score" aria-live="polite" aria-atomic="true">
+    <span>Prompt ${prompt} blocked</span>
+    <strong><span class="visually-hidden">Tests passed, A versus ${prompt}: </span>${before}/${score.total} → <b>${after}/${score.total}</b></strong>
+  </div>`;
   const switcher = `<div class="qr-switch" role="group" aria-label="Compare prompt A with">
     ${comparisons.map(c => `<button type="button" data-act="qwen-prompt" data-key="${c.prompt}" aria-pressed="${prompt === c.prompt}">Prompt ${c.prompt}</button>`).join('')}
   </div>`;
@@ -98,24 +102,29 @@ export function qwenCaseView(run: QwenRun = recordedQwen, view: Display = {}): s
   const incident = () => `<div class="qr-hero">
     <div>
       <h1 id="ws-title" tabindex="-1">You changed your AI agent’s instructions to fix payments.<br>Why did it suddenly <span>break shipping?</span></h1>
-      <p>Both edits sent a shipping ticket to the wrong team. One shared test caught the change.</p>
+      <p>Two different prompts made the same mistake. A shared test caught both in a replay.</p>
       <div class="qr-actions"><button type="button" id="pj-qwen-inspect" data-act="qwen-inspect">Inspect regression</button>Recorded Qwen replay</div>
     </div>
-    <div class="qr-paper">${ticket}<div class="qr-line">${switcher}<span class="qr-score">${scores}</span></div></div>
+    <div class="qr-paper">${ticket}<div class="qr-line">${switcher}${scores}</div></div>
   </div>`;
   const review = () => `<div class="qr-line qr-heading">
       <div><h1 id="ws-title" tabindex="-1">One prompt edit. One broken test.</h1>
-      <p>Recorded Qwen predictions for five ShopFlow tickets. Matches fell from ${scores}.</p></div>${switcher}
+      <p>Compare the two edits. Both produced the same five predictions.</p></div>
+      <div class="qr-controls">${switcher}${scores}</div>
     </div>
     <div class="qr-board">
       <div class="qr-list" role="group" aria-label="Select a recorded ticket">
-        <div aria-hidden="true"><span>Ticket</span><span>Ticket summary</span><span>Test result</span></div>
+        <div aria-hidden="true"><span>Ticket</span><span>Ticket summary</span><span>Result</span></div>
         ${rows.map(r => `<button type="button" data-act="qwen-ticket" data-key="${esc(r.key)}" aria-pressed="${r === row}">
           <span class="qr-id">${esc(r.key)}</span><span>${title(r.key)}</span>${result(r)}</button>`).join('')}
       </div>
       <div class="qr-detail">${ticket}
-        <details><summary>See prompt change</summary>
-          <p>Prompt A predicted ${esc(row.answers.A)}. Prompt ${prompt} adds “${esc(addedSentences(run.prompts.A, run.prompts[prompt]).join(' '))}”</p>
+        <div class="qr-edit" aria-live="polite">
+          <strong>Prompt ${prompt} adds</strong>
+          <p>“${esc(addedSentences(run.prompts.A, run.prompts[prompt]).join(' '))}”</p>
+        </div>
+        <details><summary>How this replay ran</summary>
+          <p>Prompt A predicted ${esc(row.answers.A)} for ${esc(row.key)}.</p>
           <p>Local CLI · ${MODEL} · ${RECORDED_ON}. The titles are fictitious. Recheck the recorded answers with <code>node scripts/replay-qwen.mjs</code>.</p>
         </details>
       </div>

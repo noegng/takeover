@@ -599,27 +599,12 @@ test('the page states its promise before the walkthrough', () => {
   assert.match(text(real.host.innerHTML), /Routing review for PAY Which past routing decisions would this change break\?/);
 });
 
-test('the public demo says on its first screen that it is a Jira Cloud app on Forge, with links to Jira screenshots and replay results', () => {
+test('the public demo first screen leads with the question and the guide; Forge and proof links live in the workspace bar', () => {
   const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: true });
   const page = text(s.host.innerHTML);
-  assert.match(page, /^ ?Takeover for Jira Cloud · Built on Forge See it in Jira See replay results New tabs keep your decisions here\. You changed your AI agent’s instructions/);
+  assert.match(page, /^ ?You changed your AI agent’s instructions/);
   assert.match(page, /Try a routing rule in ShopFlow Sample tickets · Six fictitious tickets/);
-  assert.match(s.host.innerHTML, /<a [^>]*href="\.\/jira\.html"[^>]*>See it in Jira<\/a>/);
-  assert.match(s.host.innerHTML, /<a [^>]*href="\.\/impact\.html"[^>]*>See replay results<\/a>/);
-});
-
-test('the public demo opens the gallery and the results in a new isolated tab, said in words, so the decisions stay', () => {
-  const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: true });
-  const proof = /<p class="project-proof">(.*?)<\/p>/s.exec(s.host.innerHTML)?.[1] ?? '';
-  const links = [...proof.matchAll(/<a ([^>]*)>/g)].map(([, attrs = '']) => attrs);
-  assert.deepEqual(links.map(attrs => /href="([^"]*)"/.exec(attrs)?.[1]), ['./jira.html', './impact.html']);
-  for (const attrs of links) {
-    assert.match(attrs, /target="_blank"/);
-    assert.match(attrs, /rel="noopener"/);
-    assert.match(attrs, /aria-describedby="pj-proof-note"/);
-  }
-  assert.match(text(proof), /New tabs keep your decisions here\./);
-  assert.match(proof, /id="pj-proof-note"/);
+  assert.doesNotMatch(s.host.innerHTML, /jira\.html|impact\.html|Built on Forge|project-proof|qr-links|pj-proof-note/);
 });
 
 test('inside Jira and in a sample review outside the public demo, the page links to neither the gallery nor the replay results', () => {
@@ -706,10 +691,10 @@ test('inside Jira and in a sample review outside the public demo, the Qwen card 
   }
 });
 
-test('the public demo header says once that decisions stay in this tab', () => {
+test('the public demo header leaves the new-tab note to the bar nav, and still says the sample is not a Jira site', () => {
   const s = setup(() => ({ ok: true, tests: [] }), 'SHOP', undefined, { sample: true, publicDemo: true });
   const head = text(/<header class="project-head[^"]*">([\s\S]*?)<\/header>/.exec(s.host.innerHTML)?.[1] ?? '');
-  assert.equal(head.match(/your decisions/g)?.length, 1, head);
+  assert.doesNotMatch(head, /your decisions/);
   assert.match(head, /Six fictitious tickets, not a Jira site\. Reload to reset\./);
 });
 

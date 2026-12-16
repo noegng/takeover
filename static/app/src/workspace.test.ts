@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { correct, evaluate, initialState, recordedVersion } from './decision.ts';
-import { barContext, kafkaNav, switchLink, returnRow, ticketOrigin, nextInQueue, agentProgress, agreement, behaviourCells, decisionGate, guide, movedRows, provenance, versionName } from './workspace.ts';
+import { barContext, kafkaNav, projectNav, switchLink, returnRow, ticketOrigin, nextInQueue, agentProgress, agreement, behaviourCells, decisionGate, guide, movedRows, provenance, versionName } from './workspace.ts';
 import type { AgentState, Version, ViewModel } from './takeover-types.ts';
 
 const protect = { issueKey: 'KAFKA-21244', team: 'group-coordinator', reason: 'Broker-side configuration' };
@@ -153,16 +153,38 @@ test('ticket impact opens with risks and keeps unchanged saved tests accessible'
 });
 
 test('the bar names where the page sits and links both ways between the project and the Kafka demo', () => {
-  assert.equal(barContext(true, 'SHOP', true), '<span class="bar-context">Sample project <strong>SHOP</strong></span>');
+  assert.equal(barContext(true, 'SHOP', true), '<span class="bar-context">Sample project <strong>SHOP</strong> · Jira Cloud app, built on Forge</span>');
   assert.match(barContext(true, 'OPS', false), /Jira project <strong>OPS<\/strong>/);
   assert.equal(barContext(true, '', false), '');
   assert.match(switchLink(true, 'SHOP', true), /class="project-switch" href="#home">Kafka demo/);
+  assert.match(barContext(true, 'SHOP', true), /built on Forge/);
+  assert.doesNotMatch(barContext(true, 'OPS', false), /Forge/);
   const kafka = barContext(false, 'SHOP', true);
   assert.match(kafka, /Recorded demo <strong>Kafka<\/strong>/);
   assert.match(kafka, /class="project-switch" href="#project"><span aria-hidden="true">←<\/span>&nbsp;ShopFlow demo/);
   assert.match(barContext(false, 'OPS', false), /Jira project OPS<\/a>/);
   assert.match(barContext(false, '', false), /About Jira integration/);
   assert.doesNotMatch(barContext(false, '<b>', false), /<b>/);
+});
+
+test('the public demo bar holds one nav: Kafka demo, then the two proofs in new isolated tabs, said in words', () => {
+  const nav = projectNav('SHOP', true);
+  assert.match(nav, /^<nav class="project-nav" aria-label="Demo">/);
+  const links = [...nav.matchAll(/<a ([^>]*)>([^<]*)/g)].map(m => ({ attrs: m[1] ?? '', label: (m[2] ?? '').replace(/&nbsp;/g, ' ').trim() }));
+  assert.deepEqual(links.map(l => l.label), ['Kafka demo', 'See it in Jira', 'See replay results']);
+  assert.deepEqual(links.map(l => /href="([^"]*)"/.exec(l.attrs)?.[1]), ['#home', './jira.html', './impact.html']);
+  for (const l of links.slice(1)) {
+    assert.match(l.attrs, /target="_blank"/);
+    assert.match(l.attrs, /rel="noopener"/);
+    assert.match(l.attrs, /aria-describedby="pj-proof-note"/);
+    assert.match(l.attrs, /class="project-proof"/);
+  }
+  assert.match(nav, /<span class="visually-hidden" id="pj-proof-note">New tabs keep your decisions here\.<\/span>/);
+});
+
+test('outside the public demo the project bar keeps the single Kafka link and no proof links', () => {
+  assert.equal(projectNav('OPS', false), switchLink(true, 'OPS', false));
+  assert.doesNotMatch(projectNav('OPS', false), /jira\.html|impact\.html|pj-proof-note/);
 });
 
 test('the Kafka nav marks one current tab, Home on the home page, and never Agent there', () => {

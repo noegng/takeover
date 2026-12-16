@@ -23,12 +23,16 @@ body:has(main[data-key="project"]) { padding: 0; background: var(--taste-ground)
 .project-head h1:focus { outline: none; }
 .project-head h1:focus-visible, .project-card h2:focus-visible, .project-msg:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
 .project-head p { max-width: 62ch; color: var(--color-ink-2); font-size: var(--text-lg); line-height: 1.5; }
-/* Public demo only: where the app runs, then the two proofs a juror looks for. Mono, like the bar's Kafka link. */
-.project-head .project-platform { font: 14px/1.4 var(--taste-mono); color: var(--color-muted); }
-.project-head .project-proof { display: flex; flex-wrap: wrap; column-gap: var(--space-lg); }
-.project-proof a { display: inline-flex; align-items: center; min-height: 44px; font: 14px/1.3 var(--taste-mono); color: var(--color-accent-2); text-underline-offset: 4px; }
-.project-proof a::after { content: "\00a0↗"; content: "\00a0↗" / ""; }
-.project-proof a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.ws .bar nav.project-nav { display: flex; flex-shrink: 0; width: auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: var(--space-lg); }
+.ws .bar nav.project-nav a { padding-inline: 0; display: inline-flex; align-items: center; min-height: 44px; font: 14px/1.3 var(--taste-mono); color: var(--color-accent-2); text-underline-offset: 4px; white-space: nowrap; }
+.project-proof::after { content: "\00a0↗"; content: "\00a0↗" / ""; }
+.project-nav a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+@media (max-width: 1100px) {
+  .ws:has(> main[data-key="project"]) .bar-row:has(.project-nav) { flex-wrap: wrap; row-gap: 0; padding-block: var(--space-xs); }
+  .ws:has(> main[data-key="project"]) .bar-row:has(.project-nav) .project-nav { width: 100%; justify-content: flex-start; column-gap: var(--space-md); }
+  .ws .bar nav.project-nav a { font: 500 13px/1.3 var(--font-body); flex: none; }
+  .bar-row:has(.project-nav) .bar-context { font-size: 12px; }
+}
 .project-kafka { display: grid; gap: var(--space-sm); padding: var(--space-lg); background: var(--color-cotton); border: 1.5px solid var(--taste-ink); border-radius: 12px; }
 .project-kafka p { margin: 0; max-width: none; font-size: var(--text-md); line-height: 1.45; color: var(--color-ink); }
 .project-kafka .project-kafka-label { font: 14px/1.4 var(--taste-mono); color: var(--color-muted); }
@@ -210,9 +214,10 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
 .project-export textarea { width: 100%; font: 13px/1.5 var(--taste-mono); }
 
 /* Public demo. The incident and the review share one space above the live walkthrough. */
+.ws .bar-row:has(.project-nav) { max-width: calc(1512px + 2 * var(--page-pad)); margin-inline: auto; }
 .project:has(.project-cases) { max-width: 1512px; margin-inline: auto; gap: 20px; }
 .project-head:has(.project-cases) { padding-top: 8px; gap: 0; grid-template-columns: minmax(0, 1fr); }
-.qr-line, .qr-actions, .qr-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.qr-line, .qr-actions, .qr-switch, .qr-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .qr-line { justify-content: space-between; }
 .project-head .qr-line p, .project-head .project-qwen p, .project-head .qr-guide p { margin: 0; }
 .qr-hero { display: grid; grid-template-columns: minmax(0,.94fr) minmax(0,1.06fr); gap: 5%; align-items: center; padding-block: clamp(32px,3.8vw,64px); }
@@ -220,7 +225,11 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
 .qr-hero h1 span { white-space: nowrap; background: linear-gradient(175deg, transparent 58%, var(--taste-accent) 58% 89%, transparent 89%); }
 .project-head .qr-hero p { margin-block: 20px; max-width: 46ch; }
 .qr-actions, .qr-routing, .qr-score, .qr-id { color: var(--color-muted); font: 14px/1.4 var(--taste-mono); }
-.qr-id, .qr-score { font-size: 16px; color: var(--color-ink); }
+.qr-id { font-size: 16px; color: var(--color-ink); }
+.qr-controls { gap: clamp(16px, 2.5vw, 40px); }
+.qr-score { display: grid; justify-items: end; gap: 2px; color: var(--color-broken); }
+.qr-score strong { font: 600 clamp(24px, 2.1vw, 34px)/1.15 var(--taste-mono); color: var(--taste-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qr-score b { color: var(--color-broken); font-weight: inherit; }
 .project-qwen button, .project-qwen summary { min-height: 44px; cursor: pointer; color: var(--color-ink); font: 600 16px/1.3 var(--font-body); }
 .project-qwen button { background: transparent; padding: 8px 16px; border-radius: 8px; border: 1.5px solid var(--taste-ink); }
 .project-qwen button:hover { background: var(--taste-mint); }
@@ -239,9 +248,9 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
 .qr-routing strong { display: block; font: 600 clamp(20px,1.8vw,30px)/1.4 var(--font-body); color: var(--color-fixed); }
 .qr-routing .qr-wrong { color: var(--color-broken); }
 .qr-routing > span { font-size: 26px; }
-.qr-switch { gap: 4px; }
-.qr-switch button { padding: 0 10px; font: 15px var(--taste-mono); border-color: transparent; }
-.qr-switch button[aria-pressed=true] { border-color: var(--taste-ink); background: var(--taste-accent); }
+.qr-switch { gap: 2px; border-radius: 9px; background: var(--taste-ground); padding: 3px; }
+.qr-switch button { padding: 0 10px; font: 15px var(--taste-mono); white-space: nowrap; border: 0; }
+.qr-switch button[aria-pressed=true] { color: var(--color-cotton); background: var(--taste-ink); }
 .qr-guide { border-top: 1.5px solid var(--taste-ink); padding-top: 22px; }
 .qr-guide h2 { font-size: 36px; margin-bottom: 6px; }
 .project-head .qr-guide p { color: var(--color-muted); font-size: 16px; }
@@ -249,7 +258,7 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
 .project-head .qr-heading h1 { max-width: none; }
 .project-head .qr-heading p { max-width: none; margin-top: 8px; }
 .qr-board { display: grid; grid-template-columns: 1.2fr 1fr; margin-bottom: 16px; }
-.qr-list { border-right: 1px solid var(--taste-ink); }
+.qr-list { display: grid; grid-auto-rows: 1fr; grid-template-rows: auto; border-right: 1px solid var(--taste-ink); }
 .qr-list > div, .qr-list button { display: grid; grid-template-columns: 76px 1fr 90px; gap: 12px; align-items: center; text-align: left; padding: 12px 20px; }
 .qr-list > div { background: var(--taste-ink); color: var(--color-cotton); border-top-left-radius: 11px; font: 14px var(--taste-mono); }
 .qr-list button { width: 100%; min-height: 68px; border: none; border-top: 1px solid var(--taste-line); border-radius: 0; font-weight: 500; }
@@ -257,15 +266,18 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
 .qr-list button[aria-pressed=true] { background: var(--taste-accent); box-shadow: inset 5px 0 var(--taste-ink); }
 .qr-list button:focus-visible { outline-offset: -4px; }
 .qr-list span:last-child { justify-self: end; }
+.qr-edit { padding-left: 14px; border-left: 3px solid var(--taste-accent); }
+.qr-edit strong { font: 500 14px/1.5 var(--taste-mono); }
+.project-head .qr-edit p { margin-top: 4px; font-size: 16px; line-height: 1.45; }
+.qr-detail details { margin-top: 8px; }
 .qr-detail summary { padding-block: 10px; text-decoration: underline; text-underline-offset: 4px; }
 .project-head .qr-detail details p { margin-top: 10px; font-size: 16px; overflow-wrap: anywhere; }
 .project-qwen > button { margin-bottom: 20px; }
 @media (max-width: 960px) {
   .qr-hero, .qr-board { grid-template-columns: minmax(0,1fr); gap: 20px; }
-  .qr-list { border-right: 0; }
+  .qr-list { grid-auto-rows: auto; border-right: 0; }
   .qr-list > div { border-radius: 11px 11px 0 0; }
   .qr-list button:last-child { border-radius: 0; }
-  .qr-links { gap: 0; }
 }
 @media (max-width: 640px) {
   .project:has(.project-cases) { gap: 10px; }
@@ -274,14 +286,17 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
   .qr-heading { padding-block: 10px 20px; }
   .project-head .qr-hero p { font-size: 14px; line-height: 1.35; }
   .qr-hero { gap: 14px; padding-block: 4px 16px; }
-  .qr-actions, .project-head .qr-links .project-platform { font-size: 12px; }
+  .qr-actions { font-size: 12px; }
   .qr-paper, .qr-detail { padding: 12px; }
   .qr-paper h2, .qr-detail h2, .qr-guide h2 { margin: 6px 0; font-size: 24px; }
   .qr-routing { gap: 4px; padding-block: 8px; margin-bottom: 8px; }
   .qr-routing strong { font-size: clamp(14px,4.4vw,18px); }
   .qr-routing > span { font-size: 16px; }
   .qr-switch button { font-size: 13px; padding-inline: 5px; }
-  .qr-score, .qr-id { font-size: 13px; }
+  .qr-id { font-size: 13px; }
+  .qr-score { font-size: 11px; }
+  .qr-score strong { font-size: 18px; }
+  .qr-controls { width: 100%; justify-content: space-between; gap: 8px; }
   .qr-guide { padding-top: 4px; }
   .project-head .qr-guide p { font-size: 14px; }
   .qr-list > div, .qr-list button { grid-template-columns: 52px 1fr 62px; gap: 6px; font-size: 13px; padding: 8px; }
@@ -292,7 +307,16 @@ label .project-hint { display: inline; margin: 0; font-weight: 400; }
   .qr-actions { gap: 6px; font-family: var(--font-body); }
 }
 @media (min-width: 961px) and (max-height: 820px) {
-  .qr-hero { padding-block: 22px; }
+  .qr-hero { padding-block: 34px; }
   .project-head .qr-hero h1 { font-size: clamp(38px, 3.5vw, 46px); }
   .qr-guide { padding-top: 16px; }
+}
+
+/* Keep the walkthrough secondary to Inspect regression. */
+@media (min-width: 1101px) {
+  .project:has(.project-cases) .loop-guide ol { gap: 14px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .project:has(.project-cases) .loop-guide-step { min-height: 76px; padding: 12px; gap: 10px; }
+  .project:has(.project-cases) .loop-guide-step.is-current { background: var(--color-cotton); border-color: var(--taste-ink); }
+  .project:has(.project-cases) .is-current .loop-guide-n { background: var(--taste-accent); }
+  .project:has(.project-cases) .loop-guide-go { min-height: 44px; }
 }

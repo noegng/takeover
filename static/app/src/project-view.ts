@@ -132,8 +132,6 @@ function skeleton(projectKey: string, sample: boolean, publicDemo: boolean): str
   return `<section class="project" aria-labelledby="ws-title">
   <header class="project-head">
     ${demo ? `
-    <div class="qr-line qr-links"><p class="project-platform">Takeover for Jira Cloud · Built on Forge</p>
-    <p class="project-proof"><a href="./jira.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See it in Jira</a><a href="./impact.html" target="_blank" rel="noopener" aria-describedby="pj-proof-note">See replay results</a><span class="visually-hidden" id="pj-proof-note">New tabs keep your decisions here.</span></p></div>
     <div class="project-cases">${qwenCaseView() || '<h1 id="ws-title" tabindex="-1">Which past routing decisions would this change break?</h1>'}</div>
     <div class="qr-guide"><h2>Try a routing rule in ShopFlow</h2>
     <p>Sample tickets · Six fictitious tickets, not a Jira site. Reload to reset.</p></div>` : `

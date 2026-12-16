@@ -105,7 +105,7 @@ async function checkProofTabs(browser, page) {
         target.page().then(async tab => (await serve(tab), { tab, url })).then(resolve, reject);
       });
     });
-    await page.click(`.project-proof a[href="${href}"]`);
+    await page.click(`a.project-proof[href="${href}"]`);
     const { tab, url } = await opened;
     assert.equal(url, new URL(href, base).href);
     // Puppeteer attaches interception after the popup's first request: load it again, served from dist/public.
@@ -159,6 +159,14 @@ async function checkReplay(page) {
     assert.ok(bottom > 0 && bottom <= height, selector + ' ends at ' + bottom + ' on ' + width + 'px');
   }
   assert.equal(await page.$eval('.brand', el => el.hash), '#project');
+  if (width >= 1280) {
+    const centers = await page.$$eval('.brand, .project-nav a', links => links.map(link => {
+      const box = link.getBoundingClientRect();
+      return box.y + box.height / 2;
+    }));
+    assert.equal(centers.length, 4);
+    assert.ok(Math.max(...centers) - Math.min(...centers) < 3, 'Desktop navigation should occupy one row');
+  }
   const inspect = '#pj-qwen-inspect';
   const selected = '[data-act="qwen-ticket"][aria-pressed="true"]';
   await page.focus(inspect);
@@ -168,13 +176,17 @@ async function checkReplay(page) {
   assert.equal(await page.$eval(selected, el => el.dataset.key), 'SHOP-6');
   assert.equal(await page.$eval('.qr-wrong', el => el.textContent), 'Checkout');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(await page.$$eval('.qr-list .qr-fail', els => els.map(el => el.textContent)), ['Failed']);
+  assert.match(await page.$eval('.qr-edit', el => el.innerText), /Prompt B adds/);
   await page.click('[data-act="qwen-prompt"][data-key="C"]');
+  assert.match(await page.$eval('.qr-edit', el => el.innerText), /Prompt C adds[\s\S]*stays with Notifications/);
+  assert.equal(await page.$('.qr-detail details[open]'), null);
   await page.click('.qr-list [data-key="SHOP-1"]');
   assert.equal(await page.$eval(selected, el => el.dataset.key), 'SHOP-1');
   assert.equal(await page.$('.qr-wrong'), null);
   await page.focus('.qr-detail summary');
   await page.keyboard.press('Enter');
-  assert.match(await page.$eval('.qr-detail details[open]', el => el.innerText), /Prompt C adds/);
+  assert.match(await page.$eval('.qr-detail details[open]', el => el.innerText), /Prompt A predicted Notifications for SHOP-1/);
   await page.click('[data-act="qwen-back"]');
   assert.ok(await page.$eval(inspect, el => document.activeElement === el));
   assert.equal(await page.$eval('.qr-switch [aria-pressed="true"]', el => el.dataset.key), 'C');

@@ -440,7 +440,7 @@ function route() {
 
 /** Where the page sits: the Jira or sample project, or the recorded Kafka demo. Same slot and style on both sides. */
 export function barContext(onProject: boolean, key: string, demo: boolean): string {
-  if (onProject) return key ? `<span class="bar-context">${demo ? 'Sample project' : 'Jira project'} <strong>${esc(key)}</strong></span>` : '';
+  if (onProject) return key ? `<span class="bar-context">${demo ? 'Sample project' : 'Jira project'} <strong>${esc(key)}</strong>${demo ? ' · Jira Cloud app, built on Forge' : ''}</span>` : '';
   return `<span class="bar-context">Recorded demo <strong>Kafka</strong></span>${switchLink(false, key, demo)}`;
 }
 
@@ -449,6 +449,13 @@ export function switchLink(onProject: boolean, key: string, demo: boolean): stri
   if (onProject) return '<a class="project-switch" href="#home">Kafka demo&nbsp;<span aria-hidden="true">→</span></a>';
   const label = !key ? 'About Jira integration' : demo ? 'ShopFlow demo' : `Jira project ${esc(key)}`;
   return `<a class="project-switch" href="#project"><span aria-hidden="true">←</span>&nbsp;${label}</a>`;
+}
+
+/** Proof links open separately so the in-memory walkthrough stays intact. */
+export function projectNav(key: string, demo: boolean): string {
+  if (!demo) return switchLink(true, key, demo);
+  const proof = (href: string, label: string) => `<a class="project-proof" href="${href}" target="_blank" rel="noopener" aria-describedby="pj-proof-note">${label}</a>`;
+  return `<nav class="project-nav" aria-label="Demo">${switchLink(true, key, demo)}${proof('./jira.html', 'See it in Jira')}${proof('./impact.html', 'See replay results')}<span class="visually-hidden" id="pj-proof-note">New tabs keep your decisions here.</span></nav>`;
 }
 
 /** Kafka tabs with exactly one current page; Home is a tab so no other tab reads as current on the home page. */
@@ -522,7 +529,7 @@ function view(ui: Ui): string {
     <div class="brand-group"><a class="brand" href="#${home}" aria-label="${home === 'project' ? 'Takeover project' : 'Kafka demo home'}"${page === 'project' ? ' aria-current="page"' : ''}>Takeover${penSketch}</a>
       ${barContext(page === 'project', ui.project.key, demo)}
     </div>
-    ${page === 'project' ? switchLink(true, ui.project.key, demo) : kafkaNav(page, ui.returnTo)}
+    ${page === 'project' ? projectNav(ui.project.key, demo) : kafkaNav(page, ui.returnTo)}
   </div></header>
   <main id="main-content" tabindex="-1" class="container daily ${page === 'cards' ? 'cards-page' : ''}" data-key="${page}">
     <div aria-live="polite">${page === 'project' ? '' : ui.confirmReset ? '<p class="notice">Press Confirm reset within 12 seconds to clear local decisions and drafts.</p>' : ''}${page !== 'project' && vm.notice && !vm.notice.startsWith('Saved. Future proposals') && (page !== 'cards' || vm.notice.startsWith('Storage')) ? `<p class="notice">${esc(vm.notice)}</p>` : ''}</div>

@@ -40,9 +40,10 @@ test('each prompt shows only the sentence it adds to prompt A', () => {
 test('the incident compares a recorded edit with the test before opening the review', () => {
   const html = qwenCaseView();
   assert.match(text(html), /fix payments.*break shipping/);
-  assert.match(text(html), /SHOP-6 Blocked Shipping confirmation shows the wrong delivery date/);
+  assert.match(text(html), /SHOP-6 Failed Shipping confirmation shows the wrong delivery date/);
   assert.match(text(html), /Shared test Notifications → Prompt B Checkout/);
-  assert.match(text(html), /5\/5 to 4\/5/);
+  assert.match(text(html), /5\/5 → 4\/5/);
+  assert.match(text(html), /Prompt B blocked/);
   assert.match(html, /<button [^>]*id="pj-qwen-inspect"/);
 });
 
@@ -51,12 +52,16 @@ test('both prompt reviews start on the regression and expose all five outcomes a
     const html = qwenCaseView(recordedQwen, { review: true, prompt });
     assert.equal(html.match(/data-act="qwen-ticket"/g)?.length, 5);
     assert.match(html, /data-key="SHOP-6" aria-pressed="true"/);
-    assert.ok(text(html).includes(addedSentences(recordedQwen.prompts.A, recordedQwen.prompts[prompt]).join(' ')));
+    const visible = html.split('<details>')[0]!;
+    assert.equal(visible.match(/class="qr-match"/g)?.length, 4);
+    assert.equal(visible.match(/class="qr-fail"/g)?.length, 2);
+    assert.ok(text(visible).includes('Prompt ' + prompt + ' blocked'));
+    assert.ok(text(visible).includes(addedSentences(recordedQwen.prompts.A, recordedQwen.prompts[prompt]).join(' ')));
     assert.match(text(html), /Qwen2.5-7B · 14 Dec 2026/);
     assert.match(text(html), /node scripts\/replay-qwen.mjs/);
     assert.match(text(html), /fictitious/);
     const match = qwenCaseView(recordedQwen, { review: true, prompt, ticket: 'SHOP-1' });
-    assert.match(text(match), /SHOP-1 Match .*Shared test Notifications → Prompt [BC] Notifications/);
+    assert.match(text(match), /SHOP-1 Passed .*Shared test Notifications → Prompt [BC] Notifications/);
   }
 });
 
