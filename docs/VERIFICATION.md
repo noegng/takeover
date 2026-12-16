@@ -18,6 +18,16 @@ For both comparisons, [the shared-test check](ROUTING-CHECK.md) reported SHOP-6 
 
 The author knew the expected answers before freezing all three prompts. We ran each once at temperature 0 with seed 42. A already matched all five tests. This run cannot demonstrate a higher score hiding a regression or estimate how often regressions occur. The Kafka replay tests the higher-score scenario separately. The model and CLI ran locally, outside Forge and GitHub Actions. No production deployment was attempted or stopped.
 
+### Reproduce it
+
+- **Offline, no model:** `node scripts/replay-qwen.mjs` re-runs the shared-test check on the recorded predictions and expects both B and C to be BLOCKED on SHOP-6.
+- **Recorded raw answers:** [`raw-answers.json`](../static/app/fixtures/qwen-v11/raw-answers.json) holds the 15 model outputs (prompt, ticket key, answer), with no titles, logs or Jira export. `test/rerun-qwen.test.mjs` checks that they match the replayed predictions.
+- **New inference, optional:** start llama.cpp yourself with the model already on disk, for example `llama-server -m qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf --host 127.0.0.1 --port 18521 -c 2048 -ngl 99`. Then run `node scripts/rerun-qwen.mjs --server http://127.0.0.1:18521`. The script sends the same 15 requests, prints the build and model file name the server reports, and compares the answers word for word. It exits with 0 when all answers are identical, 1 when any answer differs and 2 for a usage or server error. It accepts loopback addresses only and downloads nothing.
+
+Historical parameters recorded in the frozen protocol of 14 December: Qwen2.5-7B-Instruct Q4_K_M (split GGUF, first file named above), llama.cpp `llama-server` 1.0.0 build 12359, `-c 2048 -ngl 99`, temperature 0, seed 42, `max_tokens` 8, one pass. The protocol does not record the llama.cpp commit, the model file checksum, the hardware or the operating system.
+
+On 16 December, a rerun on the author's machine reported build `b12359-b1b770d90` and the same model file name. It returned all 15 answers unchanged (exit 0). That commit describes the current environment, so we cannot prove it was used on 14 December. On different hardware, with a different build or quantisation, answers may differ, and a difference would not invalidate the recorded run.
+
 ## V9 review, two accounts at once, 14 December
 
 Claude in Chrome on the Jira Cloud development site, 20:55–21:09 UTC, with the administrator and the separate member account in two browsers. Deployment records give `9822a23` as Forge 2.14.0; later commits were not tested in Jira. KANC is a company-managed project created for this test, with KANC-1 to KANC-3 filed under Payments. SHOP was not touched. The screen recording is not published.
