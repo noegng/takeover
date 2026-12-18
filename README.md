@@ -2,11 +2,15 @@
 
 **You changed your AI agent's instructions to fix payments. Why did it suddenly break shipping?**
 
-A payment retry instruction changed where a local AI model sent **SHOP-6**, “Shipping confirmation shows the wrong delivery date.” Both proposed prompts routed it to Checkout. The team’s shared test in Jira expected Notifications. Only the routing prediction changed. No shipment was affected.
+Takeover turns Jira routing decisions into regression tests for rules and AI agents.
 
-**Takeover blocked both candidates in the local CLI.** The original prompt matched 5/5 tests, each candidate 4/5. We used five fictional tickets exported as shared tests from Jira. The prompt author knew the expected answers. [See the prompts and verdicts](docs/VERIFICATION.md#local-prompt-replay).
+On five fictional ShopFlow tickets, two different payment prompts produced the same mistake. Both sent SHOP-6, a shipping confirmation, to Checkout instead of Notifications. A local replay caught it. No shipment was affected.
 
-Save a decision as a shared test in Jira and even a project administrator cannot approve a rule that breaks it.
+**Would you ship an update that scored higher?** On 49 real Apache Kafka tickets, recorded predictions improved from 37 to 39 matches. Three fixes hid one regression. Version B lost KAFKA-21244, a ticket version A got right.
+
+In Jira, a shared test can stop even a project administrator from approving a rule. The optional command-line check is stricter. It blocks any new regression in the supplied cases, even without a protected test.
+
+[Inspect the local replay](docs/VERIFICATION.md#local-prompt-replay) · Prompt A matched 5/5, B and C each matched 4/5. The prompt author knew the expected answers. Qwen ran locally, outside Jira.
 
 [**Open the demo**](https://takeover-shopflow.vercel.app/) · [Jira screenshots](https://takeover-shopflow.vercel.app/jira.html) · [Replay results](https://takeover-shopflow.vercel.app/impact.html) · [Verification](docs/VERIFICATION.md)
 
