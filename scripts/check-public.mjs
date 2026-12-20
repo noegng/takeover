@@ -181,6 +181,21 @@ async function checkReplay(page) {
   await page.click('[data-act="qwen-prompt"][data-key="C"]');
   assert.match(await page.$eval('.qr-edit', el => el.innerText), /Prompt C adds[\s\S]*stays with Notifications/);
   assert.equal(await page.$('.qr-detail details[open]'), null);
+  if (width >= 961) {
+    const heights = [];
+    const routingTops = [];
+    for (const key of ['SHOP-6', 'SHOP-1', 'SHOP-2', 'SHOP-3', 'SHOP-5']) {
+      await page.click(`.qr-list [data-key="${key}"]`);
+      const box = await page.evaluate(() => ({
+        board: document.querySelector('.qr-board').getBoundingClientRect().height,
+        routing: document.querySelector('.qr-routing').getBoundingClientRect().top,
+      }));
+      heights.push(box.board);
+      routingTops.push(box.routing);
+    }
+    assert.ok(Math.max(...heights) - Math.min(...heights) < 2, `qr-board height shifts across tickets at ${width}px: ${heights.join(', ')}`);
+    assert.ok(Math.max(...routingTops) - Math.min(...routingTops) < 2, `qr-routing shifts vertically across tickets at ${width}px: ${routingTops.join(', ')}`);
+  }
   await page.click('.qr-list [data-key="SHOP-1"]');
   assert.equal(await page.$eval(selected, el => el.dataset.key), 'SHOP-1');
   assert.equal(await page.$('.qr-wrong'), null);
